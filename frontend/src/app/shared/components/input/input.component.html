@@ -1,0 +1,19 @@
+<div class="field">
+  <label [for]="label">{{ label }}</label>
+  <input
+    #input
+    [type]="type"
+    [ngClass]="controlDir && controlDir?.control && controlDir?.control?.touched && controlDir.control.dirty ? (controlDir.control.invalid ? 'is-invalid' : 'is-valid') : null"
+    [disabled]="disabled"
+    (input)="onChange($any($event.target).value)"
+    (blur)="onTouched()"
+    [id]="label"
+    class="form-control"
+    [placeholder]="placeholder"
+  />
+  <div class="field-error" *ngIf="controlDir && controlDir.control && controlDir.control.invalid && controlDir.control.touched && controlDir.control.dirty">
+    <span *ngIf="controlDir?.control?.getError('required')">وارد کردن {{ label }} الزامی است</span>
+    <span *ngIf="controlDir?.control?.getError('minlength')">{{ label }} کوتاه‌تر از حد مجاز است</span>
+    <span *ngIf="controlDir?.control?.getError('maxlength')">{{ label }} طولانی‌تر از حد مجاز است</span>
+  </div>
+</div>

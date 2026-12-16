@@ -1,0 +1,55 @@
+<div class="page-shell auth-page">
+  <div class="auth-grid">
+    <div class="auth-card">
+      <span class="eyebrow"><span class="dot"></span> ورود اعضا</span>
+      <h1>به <span class="hl-marker">عینک مهندس</span> خوش آمدید</h1>
+      <p class="auth-sub">برای پیگیری سفارش‌ها، ذخیره آدرس‌ها و تکمیل سریع خرید وارد حساب خود شوید.</p>
+      <form [formGroup]="form" (ngSubmit)="onSubmit()">
+        <app-input formControlName="phoneNumber" label="شماره همراه" placeholder="مثلاً 09123456789"></app-input>
+        <app-input type="password" formControlName="password" label="کلمه عبور" placeholder="کلمه عبور خود را وارد کنید"></app-input>
+        <button class="btn-lux btn-lux-primary w-100 auth-submit" type="submit">
+          ورود به حساب
+          <span class="fas fa-arrow-left"></span>
+        </button>
+      </form>
+      <p class="auth-switch">حساب کاربری ندارید؟ <a routerLink="/account/register">همین حالا عضو شوید</a></p>
+    </div>
+
+    <div class="auth-art" aria-hidden="true">
+      <span class="art-orb orb-1"></span>
+      <span class="art-orb orb-2"></span>
+      <span class="art-sticker font-serif">MSN</span>
+      <svg viewBox="0 0 520 300" role="presentation">
+        <defs>
+          <linearGradient id="lFrame" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#3a342c" />
+            <stop offset="0.5" stop-color="#14130f" />
+            <stop offset="1" stop-color="#4a4034" />
+          </linearGradient>
+          <linearGradient id="lLens" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#cfe4ff" stop-opacity="0.85" />
+            <stop offset="1" stop-color="#7c6bd6" stop-opacity="0.4" />
+          </linearGradient>
+        </defs>
+        <g stroke="url(#lFrame)" stroke-width="10" stroke-linecap="round" fill="none">
+          <path d="M 74 150 L 20 136" />
+          <path d="M 446 150 L 500 136" />
+        </g>
+        <ellipse cx="162" cy="178" rx="92" ry="76" fill="url(#lLens)" stroke="url(#lFrame)" stroke-width="12" />
+        <ellipse cx="358" cy="178" rx="92" ry="76" fill="url(#lLens)" stroke="url(#lFrame)" stroke-width="12" />
+        <path d="M 250 158 Q 260 134 270 158" fill="none" stroke="url(#lFrame)" stroke-width="11" stroke-linecap="round" />
+        <g fill="#fff" opacity="0.45">
+          <ellipse cx="132" cy="152" rx="42" ry="10" transform="rotate(-27 132 152)" />
+          <ellipse cx="328" cy="152" rx="42" ry="10" transform="rotate(-27 328 152)" />
+        </g>
+        <circle cx="78" cy="148" r="5" fill="#ff4d24" />
+        <circle cx="442" cy="148" r="5" fill="#ff4d24" />
+      </svg>
+      <div class="art-copy">
+        <span class="art-tag"><span class="fas fa-camera-retro"></span> تست فریم مجازی</span>
+        <h3>وضوح، از اینجا شروع می‌شود</h3>
+        <p>با عضویت در عینک مهندس، اولین نفر از کالکشن‌های جدید و پیشنهادهای ویژه باخبر شوید و سفارش‌هایتان را پیگیری کنید.</p>
+      </div>
+    </div>
+  </div>
+</div>

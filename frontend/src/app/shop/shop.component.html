@@ -1,0 +1,98 @@
+<div class="page-shell shop-page">
+  <header class="shop-hero">
+    <div class="shop-hero-top" appReveal="fade">
+      <span class="micro">Collection — SS 1405</span>
+      <nav class="shop-cats" aria-label="دسته‌بندی سریع">
+        <a routerLink="/shop" [queryParams]="{ typeId: 1 }">زنانه</a>
+        <a routerLink="/shop" [queryParams]="{ typeId: 2 }">مردانه</a>
+        <a routerLink="/shop" [queryParams]="{ typeId: 3 }">کامپیوتر</a>
+      </nav>
+    </div>
+    <h1 appReveal="up" [appRevealDelay]="80">فروشگاه <span class="hl-marker">عینک</span></h1>
+    <div class="shop-hero-row" appReveal="up" [appRevealDelay]="170">
+      <p>فریم‌های اورجینال برندهای معتبر را بر اساس دسته‌بندی و برند مرور کن؛ روی هر فریم می‌توانی قبل از خرید تست مجازی انجام دهی.</p>
+      <a routerLink="/try-on" class="tryon-mini">
+        <span class="fas fa-camera-retro"></span>
+        تست فریم مجازی
+      </a>
+    </div>
+  </header>
+
+  <div class="shop-toolbar" appReveal="up" [appRevealDelay]="230">
+    <form class="search-line" (ngSubmit)="onSearch()">
+      <span class="fas fa-magnifying-glass search-ic"></span>
+      <input #search (keyup.enter)="onSearch()" type="search" placeholder="جستجو در کالکشن؛ نام فریم، برند یا دسته‌بندی..." aria-label="جستجو" />
+      <button class="search-submit" type="submit">جستجو</button>
+      <button class="reset-btn" type="button" (click)="onReset()" title="حذف فیلترها" aria-label="حذف فیلترها">
+        <span class="fas fa-rotate-left"></span>
+      </button>
+    </form>
+    <button class="filter-toggle" type="button" (click)="filtersOpen = !filtersOpen">
+      <span class="fas fa-sliders"></span>
+      فیلترها
+    </button>
+  </div>
+
+  <div class="shop-layout">
+    <aside class="shop-side" [class.open]="filtersOpen">
+      <div class="side-head">
+        <h3>فیلترها</h3>
+        <button type="button" class="side-close" (click)="filtersOpen = false" aria-label="بستن">
+          <span class="fas fa-times"></span>
+        </button>
+      </div>
+      <app-shop-filters (updateParams)="updateParams($event)"></app-shop-filters>
+    </aside>
+
+    <div class="side-overlay" *ngIf="filtersOpen" (click)="filtersOpen = false"></div>
+
+    <div class="shop-content">
+      <div class="result-bar" appReveal="fade">
+        <span *ngIf="!loading"><strong>{{ data?.count || 0 }}</strong> فریم</span>
+        <span *ngIf="loading">در حال بارگذاری کالکشن...</span>
+        <span class="result-note micro">Curated by MSN Optic</span>
+      </div>
+
+      <div class="products-grid" *ngIf="!loading && data?.result?.length">
+        <app-card-shop
+          *ngFor="let item of data?.result; let i = index; trackBy: trackById"
+          [product]="item"
+          appReveal="up"
+          [appRevealDelay]="(i % 3) * 75"
+        ></app-card-shop>
+      </div>
+
+      <div class="empty-state" *ngIf="!loading && !data?.result?.length" appReveal="up">
+        <span class="empty-icon"><span class="fas fa-glasses"></span></span>
+        <h3>عینکی با این مشخصات پیدا نشد</h3>
+        <p>فیلترها یا عبارت جستجو را تغییر بده تا نتایج بیشتری ببینی.</p>
+        <button type="button" class="btn-lux btn-lux-primary" (click)="onReset()">
+          <span class="fas fa-rotate-left"></span>
+          حذف همه فیلترها
+        </button>
+      </div>
+
+      <div class="products-grid" *ngIf="loading">
+        <div class="skeleton-card" *ngFor="let s of [1, 2, 3, 4, 5, 6]">
+          <div class="sk-media"></div>
+          <div class="sk-line sk-title"></div>
+          <div class="sk-line"></div>
+          <div class="sk-line sk-short"></div>
+        </div>
+      </div>
+
+      <div class="pagination-wrap" *ngIf="!loading && data?.result?.length" appReveal="fade">
+        <pagination
+          (pageChanged)="onPageChange($event)"
+          [totalItems]="data.count"
+          [itemsPerPage]="shopParams.pageSize"
+          [(ngModel)]="shopParams.pageIndex"
+          previousText="&lsaquo;"
+          nextText="&rsaquo;"
+          firstText="&laquo;"
+          lastText="&raquo;"
+        ></pagination>
+      </div>
+    </div>
+  </div>
+</div>

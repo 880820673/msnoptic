@@ -1,0 +1,41 @@
+<div class="page-shell">
+  <div class="result-card success" *ngIf="status === 'success'">
+    <span class="result-ic"><span class="fas fa-circle-check"></span></span>
+    <h2>پرداخت با موفقیت انجام شد</h2>
+    <p>از خرید شما سپاسگزاریم؛ سفارش ثبت شد و به‌زودی برای هماهنگی ارسال با شما تماس می‌گیریم.</p>
+    <div class="result-actions">
+      <a class="btn-lux btn-lux-primary" [routerLink]="['/profile/orders']"><span class="fas fa-box-open"></span> لیست سفارشات</a>
+      <a class="btn-lux btn-lux-ghost" [routerLink]="['/']"><span class="fas fa-house"></span> صفحه اصلی</a>
+    </div>
+  </div>
+
+  <div class="result-card failed" *ngIf="status === 'failed'">
+    <span class="result-ic"><span class="fas fa-circle-xmark"></span></span>
+    <h2>پرداخت با شکست روبرو شد</h2>
+    <p>مبلغی از حساب شما کسر نشده است. می‌توانی دوباره از سبد خرید اقدام کنی.</p>
+    <div class="result-actions">
+      <a class="btn-lux btn-lux-primary" [routerLink]="['/basket']"><span class="fas fa-shopping-bag"></span> بازگشت به سبد خرید</a>
+      <a class="btn-lux btn-lux-ghost" [routerLink]="['/']"><span class="fas fa-house"></span> صفحه اصلی</a>
+    </div>
+  </div>
+
+  <div class="result-card cancelled" *ngIf="status === 'cancelled'">
+    <span class="result-ic"><span class="fas fa-ban"></span></span>
+    <h2>شما از پرداخت انصراف دادید</h2>
+    <p>سفارش شما ثبت نشد؛ می‌توانی هر زمان از سبد خرید دوباره پرداخت را انجام دهی.</p>
+    <div class="result-actions">
+      <a class="btn-lux btn-lux-primary" [routerLink]="['/basket']"><span class="fas fa-shopping-bag"></span> بازگشت به سبد خرید</a>
+      <a class="btn-lux btn-lux-ghost" [routerLink]="['/']"><span class="fas fa-house"></span> صفحه اصلی</a>
+    </div>
+  </div>
+
+  <div class="result-card unknown" *ngIf="status !== 'success' && status !== 'failed' && status !== 'cancelled'">
+    <span class="result-ic"><span class="fas fa-hourglass-half"></span></span>
+    <h2>وضعیت تراکنش نامشخص است</h2>
+    <p>نتیجه تراکنش تا ۲۴ ساعت آینده مشخص می‌شود. در صورت کسر وجه، مبلغ به حساب شما بازگردانده خواهد شد.</p>
+    <div class="result-actions">
+      <a class="btn-lux btn-lux-primary" [routerLink]="['/profile/orders']"><span class="fas fa-box-open"></span> لیست سفارشات</a>
+      <a class="btn-lux btn-lux-ghost" [routerLink]="['/']"><span class="fas fa-house"></span> صفحه اصلی</a>
+    </div>
+  </div>
+</div>

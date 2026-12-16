@@ -1,0 +1,56 @@
+<div class="page-shell auth-page">
+  <div class="auth-grid">
+    <div class="auth-card">
+      <span class="eyebrow"><span class="dot"></span> عضویت در عینک مهندس</span>
+      <h1>ساخت <span class="hl-marker">حساب کاربری</span></h1>
+      <p class="auth-sub">در چند ثانیه عضو خانواده عینک مهندس شوید و از امکانات ویژه خرید بهره‌مند گردید.</p>
+      <form [formGroup]="form" (ngSubmit)="onSubmit()">
+        <app-input formControlName="phoneNumber" label="شماره همراه" placeholder="مثلاً 09123456789"></app-input>
+        <app-input type="password" formControlName="password" label="کلمه عبور" placeholder="یک کلمه عبور امن انتخاب کنید"></app-input>
+        <app-input formControlName="displayName" label="نام و نام خانوادگی" placeholder="مثلاً نگار محمدی"></app-input>
+        <button class="btn-lux btn-lux-primary w-100 auth-submit" type="submit">
+          عضویت در عینک مهندس
+          <span class="fas fa-arrow-left"></span>
+        </button>
+      </form>
+      <p class="auth-switch">قبلاً ثبت‌نام کرده‌اید؟ <a routerLink="/account/login">وارد حساب خود شوید</a></p>
+    </div>
+
+    <div class="auth-art" aria-hidden="true">
+      <span class="art-orb orb-1"></span>
+      <span class="art-orb orb-2"></span>
+      <span class="art-sticker font-serif">See</span>
+      <svg viewBox="0 0 520 300" role="presentation">
+        <defs>
+          <linearGradient id="rFrame" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#e9a68e" />
+            <stop offset="0.5" stop-color="#c47458" />
+            <stop offset="1" stop-color="#8f4a33" />
+          </linearGradient>
+          <linearGradient id="rLens" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#fff3ec" stop-opacity="0.85" />
+            <stop offset="1" stop-color="#ffb38f" stop-opacity="0.42" />
+          </linearGradient>
+        </defs>
+        <g stroke="url(#rFrame)" stroke-width="9" stroke-linecap="round" fill="none">
+          <path d="M 84 150 L 20 138" />
+          <path d="M 436 150 L 500 138" />
+        </g>
+        <rect x="68" y="102" width="176" height="120" rx="36" fill="url(#rLens)" stroke="url(#rFrame)" stroke-width="11" />
+        <rect x="276" y="102" width="176" height="120" rx="36" fill="url(#rLens)" stroke="url(#rFrame)" stroke-width="11" />
+        <path d="M 244 140 Q 260 112 276 140" fill="none" stroke="url(#rFrame)" stroke-width="11" stroke-linecap="round" />
+        <g fill="#fff" opacity="0.5">
+          <ellipse cx="142" cy="134" rx="44" ry="11" transform="rotate(-24 142 134)" />
+          <ellipse cx="350" cy="134" rx="44" ry="11" transform="rotate(-24 350 134)" />
+        </g>
+        <circle cx="84" cy="146" r="5" fill="#14130f" />
+        <circle cx="436" cy="146" r="5" fill="#14130f" />
+      </svg>
+      <div class="art-copy">
+        <span class="art-tag"><span class="fas fa-glasses"></span> کالکشن جدید ۱۴۰۵</span>
+        <h3>استایل شما، از انتخاب فریم درست</h3>
+        <p>با عضویت در عینک مهندس سفارش‌های خود را پیگیری کنید، فریم‌ها را به صورت مجازی تست کنید و از تخفیف‌های ویژه اعضا استفاده کنید.</p>
+      </div>
+    </div>
+  </div>
+</div>

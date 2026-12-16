@@ -1,0 +1,43 @@
+<article class="pcard" (pointermove)="onCardMove($event)" (pointerleave)="onCardLeave($event)">
+  <span class="pcard-glare" aria-hidden="true"></span>
+  <div class="pcard-media">
+    <a class="pcard-media-link" [routerLink]="['/shop', product?.id]" [attr.aria-label]="product?.title">
+      <img [src]="product?.pictureUrl" [alt]="product?.title" loading="lazy" />
+    </a>
+    <span class="pcard-brand">{{ product?.productBrand }}</span>
+    <div class="pcard-hover">
+      <a
+        class="pcard-ico"
+        [routerLink]="['/try-on']"
+        [queryParams]="{ product: product?.id }"
+        title="تست فریم مجازی"
+        aria-label="تست فریم مجازی"
+      >
+        <span class="fas fa-camera-retro"></span>
+      </a>
+      <button
+        type="button"
+        class="pcard-add"
+        [class.added]="added"
+        (click)="addItemToBasket()"
+        [title]="added ? 'به سبد اضافه شد' : 'افزودن به سبد خرید'"
+        [attr.aria-label]="'افزودن ' + product?.title + ' به سبد خرید'"
+      >
+        <span class="fas" [ngClass]="added ? 'fa-check' : 'fa-plus'"></span>
+      </button>
+    </div>
+  </div>
+  <div class="pcard-body">
+    <span class="pcard-cat">{{ product?.productType }}</span>
+    <h3 class="pcard-title">
+      <a [routerLink]="['/shop', product?.id]">{{ product?.title }}</a>
+    </h3>
+    <div class="pcard-foot">
+      <span class="pcard-price">
+        <strong>{{ product?.price | number }}</strong>
+        <small>تومان</small>
+      </span>
+      <a class="pcard-link" [routerLink]="['/shop', product?.id]">مشاهده <span class="fas fa-arrow-left"></span></a>
+    </div>
+  </div>
+</article>

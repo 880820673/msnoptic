@@ -1,0 +1,58 @@
+<div class="w-100 overflow-auto ff-IranSans" *ngIf="addresses.length > 0; else noItems">
+  <div class="sub-head">
+    <div>
+      <h3>آدرس‌های من</h3>
+      <p>آدرس تحویل سفارش را انتخاب کن.</p>
+    </div>
+    <button type="button" class="mini-add" (click)="AddNewAddress()">
+      <span class="fas fa-plus"></span>
+      افزودن آدرس جدید
+    </button>
+  </div>
+
+  <table class="table table-hover table-bordered text-center align-middle">
+    <thead>
+      <tr>
+        <th scope="col">#</th>
+        <th scope="col">نام</th>
+        <th scope="col">نام خانوادگی</th>
+        <th scope="col">موبایل</th>
+        <th scope="col">کد پستی</th>
+        <th scope="col">استان</th>
+        <th scope="col">شهر</th>
+        <th scope="col">آدرس کلی</th>
+        <th scope="col">دستورات</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="cursor-pointer" *ngFor="let item of addresses; let i = index" (click)="onChangeAddressShipping(i)">
+        <th>
+          <input class="form-check-input" type="radio" (change)="onChangeAddressShipping(i)" [checked]="i === indexAddressShipping" [value]="item.id" />
+        </th>
+        <td>{{ item.firstName }}</td>
+        <td>{{ item.lastName }}</td>
+        <td>{{ item.number }}</td>
+        <td>{{ item.postalCode }}</td>
+        <td>{{ item.state }}</td>
+        <td>{{ item.city }}</td>
+        <td>{{ item.fullAddress }}</td>
+        <td>
+          <button type="button" (click)="setToMainAddress(item?.id); $event.stopPropagation()" [class]="item.isMain ? 'btn-primary' : 'btn-outline-primary'" class="btn btn-sm">
+            پیش فرض
+          </button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<ng-template #noItems>
+  <div class="checkout-empty">
+    <span class="empty-ic"><span class="fas fa-location-dot"></span></span>
+    <h3>هنوز آدرسی ثبت نکرده‌اید</h3>
+    <p>برای ادامه خرید، آدرس تحویل سفارش را وارد کنید تا سفارش‌ها به مقصد درست ارسال شوند.</p>
+    <button type="button" class="btn-lux btn-lux-primary" (click)="AddNewAddress()">
+      <span class="fas fa-plus"></span>
+      ثبت آدرس جدید
+    </button>
+  </div>
+</ng-template>

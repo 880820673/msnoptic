@@ -1,0 +1,48 @@
+<div class="g3d" [ngClass]="'g3d--' + variant">
+  <canvas #canvas class="g3d-canvas" [class.is-ready]="ready" role="img" aria-label="نمای سه‌بعدی فریم عینک"></canvas>
+
+  <div class="g3d-loader" *ngIf="!ready && !webglError" aria-hidden="true">
+    <span class="g3d-loader-ring"></span>
+    <small>در حال آماده‌سازی نمایش سه‌بعدی...</small>
+  </div>
+
+  <div class="g3d-fallback" *ngIf="webglError">
+    <span class="fallback-ic"><span class="fas fa-glasses"></span></span>
+    <strong>نمایش سه‌بعدی در این مرورگر فعال نیست</strong>
+    <small>مرورگر خود را به‌روزرسانی کن یا از نسخه‌های جدید استفاده کن.</small>
+  </div>
+
+  <span class="g3d-badge" *ngIf="showBadge && variant === 'viewer' && !webglError">
+    <span class="cube-wrap"><span class="fas fa-cube"></span></span>
+    نمایش سه‌بعدی
+  </span>
+
+  <span class="g3d-hint" *ngIf="showHint && interactive && !webglError">
+    <span class="fas fa-hand-pointer"></span>
+    برای چرخش، فریم را بکش
+  </span>
+
+  <div class="g3d-lens" *ngIf="showLensToggle && !webglError">
+    <button
+      type="button"
+      *ngFor="let l of lensOptions"
+      [class.active]="activeLens === l.key"
+      (click)="setLens(l.key)"
+      [title]="'عدسی ' + l.label"
+    >
+      <span class="fas" [ngClass]="l.icon"></span>
+      <span>{{ l.label }}</span>
+    </button>
+  </div>
+
+  <button
+    type="button"
+    class="g3d-reset"
+    *ngIf="interactive && variant !== 'hero' && !webglError"
+    (click)="resetView()"
+    title="بازنشانی زاویه"
+    aria-label="بازنشانی زاویه"
+  >
+    <span class="fas fa-rotate-left"></span>
+  </button>
+</div>

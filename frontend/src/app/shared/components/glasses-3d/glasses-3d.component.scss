@@ -1,0 +1,251 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.g3d {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.g3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  outline: none;
+  touch-action: pan-y;
+}
+.g3d-canvas.is-ready {
+  opacity: 1;
+}
+
+.g3d-loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.g3d-loader-ring {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid rgba(14, 14, 14, 0.12);
+  border-top-color: var(--ink);
+  animation: spinSlow 0.9s linear infinite;
+}
+
+.g3d-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 20px;
+  color: var(--ink-soft);
+}
+.fallback-ic {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+.g3d-fallback strong {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.g3d-fallback small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* floating micro badge */
+.g3d-badge {
+  position: absolute;
+  z-index: 3;
+  top: 18px;
+  inset-inline-start: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink);
+  pointer-events: none;
+}
+.cube-wrap {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink);
+  color: #fff;
+  font-size: 9px;
+  animation: cubeWiggle 5s ease-in-out infinite;
+}
+
+/* drag hint */
+.g3d-hint {
+  position: absolute;
+  z-index: 3;
+  bottom: 18px;
+  inset-inline-end: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+.g3d-hint .fas {
+  font-size: 10px;
+  color: var(--ink);
+  animation: handSlide 2.4s ease-in-out infinite;
+}
+
+.g3d-reset {
+  position: absolute;
+  z-index: 3;
+  top: 18px;
+  inset-inline-end: 18px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+  transition: background 0.25s, color 0.25s, border-color 0.25s;
+}
+.g3d-reset:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+/* lens selector: hairline segmented control */
+.g3d-lens {
+  position: absolute;
+  z-index: 4;
+  top: 18px;
+  inset-inline-start: 50%;
+  transform: translateX(50%);
+  display: inline-flex;
+  gap: 0;
+  padding: 0;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.g3d-lens button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-inline-end: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+.g3d-lens button:last-child {
+  border-inline-end: 0;
+}
+.g3d-lens button .fas {
+  font-size: 9px;
+}
+.g3d-lens button:hover {
+  background: var(--surface-tint);
+  color: var(--ink);
+}
+.g3d-lens button.active {
+  background: var(--ink);
+  color: #fff;
+}
+
+@keyframes cubeWiggle {
+  0%, 100% { transform: rotateY(0deg) rotateX(0deg); }
+  50% { transform: rotateY(180deg) rotateX(12deg); }
+}
+@keyframes handSlide {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-4px); }
+}
+
+@media (max-width: 640px) {
+  .g3d-badge {
+    top: 12px;
+    inset-inline-start: 12px;
+    font-size: 10.5px;
+  }
+  .g3d-lens {
+    top: 46px;
+    bottom: auto;
+    max-width: calc(100% - 24px);
+    overflow-x: auto;
+  }
+  .g3d-lens button {
+    padding: 0 10px;
+    height: 32px;
+  }
+  .g3d-hint {
+    bottom: 12px;
+    inset-inline-end: 12px;
+    font-size: 10.5px;
+  }
+  .g3d-reset {
+    top: 12px;
+    inset-inline-end: 12px;
+    width: 34px;
+    height: 34px;
+  }
+}

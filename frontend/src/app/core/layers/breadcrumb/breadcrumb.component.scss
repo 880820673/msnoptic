@@ -1,0 +1,18 @@
+.bc-wrap {
+  padding: 26px 0 0;
+}
+.bc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.bc-icon {
+  font-size: 10px;
+  color: var(--ink);
+}

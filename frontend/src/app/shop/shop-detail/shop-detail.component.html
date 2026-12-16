@@ -1,0 +1,165 @@
+<div class="page-shell detail-page" *ngIf="!loading && product; else stateTpl">
+  <a routerLink="/shop" class="back-link" appReveal="left">
+    <span class="fas fa-arrow-right"></span>
+    بازگشت به فروشگاه
+  </a>
+
+  <div class="detail-grid">
+    <div class="detail-media" [class.mode-3d]="view3d" appReveal="mask">
+      <img *ngIf="!view3d" [src]="product.pictureUrl" [alt]="product.title" appParallax="16" />
+      <app-glasses-3d
+        *ngIf="view3d"
+        class="detail-viewer"
+        [productId]="product.id"
+        variant="viewer"
+        [showBadge]="false"
+        [showHint]="false"
+        [showLensToggle]="true"
+      ></app-glasses-3d>
+      <span class="detail-brand">{{ product.productBrand }}</span>
+      <span class="detail-type" *ngIf="!view3d">{{ product.productType }}</span>
+      <span class="detail-original" *ngIf="!view3d"><span class="fas fa-circle-check"></span> اورجینال با ضمانت اصالت</span>
+
+      <div class="media-mode" role="tablist" aria-label="نوع نمایش تصویر محصول">
+        <button type="button" role="tab" [class.active]="!view3d" [attr.aria-selected]="!view3d" (click)="view3d = false">
+          <span class="far fa-image"></span>
+          عکس محصول
+        </button>
+        <button type="button" role="tab" [class.active]="view3d" [attr.aria-selected]="view3d" (click)="view3d = true">
+          <span class="fas fa-cube"></span>
+          نمای سه‌بعدی
+        </button>
+      </div>
+    </div>
+
+    <div class="detail-info">
+      <span class="detail-kicker" appReveal="up">{{ product.productBrand }} — {{ product.productType }}</span>
+      <h1 appReveal="up" [appRevealDelay]="70">{{ product.title }}</h1>
+      <div class="rating-row" appReveal="up" [appRevealDelay]="130">
+        <span class="stars">
+          <span class="fas fa-star"></span><span class="fas fa-star"></span><span class="fas fa-star"></span>
+          <span class="fas fa-star"></span><span class="fas fa-star"></span>
+        </span>
+        <span>۴.۹ از ۵ — ۱۲۴ دیدگاه</span>
+      </div>
+      <p class="detail-summary" appReveal="up" [appRevealDelay]="190">{{ product.summary }}</p>
+
+      <div class="price-box" appReveal="up" [appRevealDelay]="250">
+        <div class="price-main">
+          <small>قیمت ویژه عینک مهندس</small>
+          <strong>{{ product.price | number }} <em>تومان</em></strong>
+        </div>
+        <span class="stock-pill"><span class="fas fa-circle-check"></span> موجود در انبار</span>
+      </div>
+
+      <div class="purchase-row" appReveal="up" [appRevealDelay]="310">
+        <div class="qty-box" aria-label="تعداد">
+          <button type="button" (click)="changeQty(-1)" aria-label="کاهش تعداد"><span class="fas fa-minus"></span></button>
+          <span>{{ quantity }}</span>
+          <button type="button" (click)="changeQty(1)" aria-label="افزایش تعداد"><span class="fas fa-plus"></span></button>
+        </div>
+        <button type="button" class="btn-lux btn-lux-primary add-main" [disabled]="adding" (click)="addToBasket(false)">
+          <span class="fas fa-shopping-bag"></span>
+          افزودن به سبد خرید
+        </button>
+        <button type="button" class="btn-lux btn-lux-accent quick-buy" [disabled]="adding" (click)="addToBasket(true)">
+          خرید سریع
+        </button>
+      </div>
+
+      <a class="tryon-cta" routerLink="/try-on" [queryParams]="{ product: product.id }" appReveal="up" [appRevealDelay]="370">
+        <span class="tryon-ic"><span class="fas fa-camera-retro"></span></span>
+        <span class="tryon-text">
+          <strong>قبل از خرید، این فریم را روی صورتت امتحان کن</strong>
+          <small>با آپلود عکس یا دوربین، در چند ثانیه تست مجازی بگیر</small>
+        </span>
+        <span class="tryon-go">تست فریم مجازی <span class="fas fa-arrow-left"></span></span>
+      </a>
+
+      <div class="perks" appReveal="up" [appRevealDelay]="430">
+        <div class="perk">
+          <span class="perk-ic"><span class="fas fa-truck-fast"></span></span>
+          <div>
+            <strong>ارسال سریع</strong>
+            <small>تحویل ۱ تا ۴ روز کاری</small>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-ic"><span class="fas fa-shield-halved"></span></span>
+          <div>
+            <strong>ضمانت اصالت</strong>
+            <small>۲۴ ماه گارانتی فریم</small>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-ic"><span class="fas fa-rotate-left"></span></span>
+          <div>
+            <strong>۷ روز بازگشت</strong>
+            <small>بدون قید و شرط</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="detail-desc">
+    <div class="desc-head" appReveal="up">
+      <span class="micro">About this frame</span>
+      <h2>درباره این فریم</h2>
+    </div>
+    <div class="desc-body" appReveal="up" [appRevealDelay]="120">
+      <p>{{ product.description }}</p>
+      <div class="spec-grid">
+        <div class="spec">
+          <span>برند</span>
+          <strong>{{ product.productBrand }}</strong>
+        </div>
+        <div class="spec">
+          <span>دسته‌بندی</span>
+          <strong>{{ product.productType }}</strong>
+        </div>
+        <div class="spec">
+          <span>کد محصول</span>
+          <strong>MSN-{{ product.id < 10 ? '0' + product.id : product.id }}</strong>
+        </div>
+        <div class="spec">
+          <span>گارانتی</span>
+          <strong>۲۴ ماه ضمانت اصالت</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="related" *ngIf="related?.length">
+    <div class="section-head">
+      <div appReveal="up">
+        <span class="micro">You may also like</span>
+        <h2>فریم‌های مشابه</h2>
+      </div>
+      <a routerLink="/shop" class="link-more" appReveal="left" [appRevealDelay]="140">همه عینک‌ها <span class="fas fa-arrow-left"></span></a>
+    </div>
+    <div class="products-grid">
+      <app-card-shop
+        *ngFor="let p of related; let i = index"
+        [product]="p"
+        appReveal="up"
+        [appRevealDelay]="(i % 4) * 80"
+      ></app-card-shop>
+    </div>
+  </section>
+</div>
+
+<ng-template #stateTpl>
+  <div class="page-shell detail-state" *ngIf="loading">
+    <div class="spinner-ring"></div>
+    <p>در حال بارگذاری مشخصات عینک...</p>
+  </div>
+  <div class="page-shell" *ngIf="!loading && !product">
+    <div class="empty-state">
+      <span class="empty-icon"><span class="fas fa-glasses"></span></span>
+      <h3>این عینک پیدا نشد</h3>
+      <p>ممکن است محصول حذف شده باشد. به فروشگاه برگرد و محصول دیگری انتخاب کن.</p>
+      <a routerLink="/shop" class="btn-lux btn-lux-primary"><span class="fas fa-arrow-right"></span> بازگشت به فروشگاه</a>
+    </div>
+  </div>
+</ng-template>

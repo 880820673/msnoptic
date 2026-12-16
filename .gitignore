@@ -1,0 +1,13 @@
+# dependencies & build output
+node_modules/
+dist/
+.angular/
+bin/
+obj/
+.vs/
+
+# local secrets & logs
+*.log
+*.user
+.DS_Store
+Thumbs.db

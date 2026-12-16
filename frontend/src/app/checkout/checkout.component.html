@@ -1,0 +1,42 @@
+<div class="page-shell checkout-page">
+  <div class="checkout-head">
+    <span class="eyebrow"><span class="dot"></span> تکمیل خرید</span>
+    <h1>نهایی کردن <span class="hl-marker">سفارش</span></h1>
+    <p>آدرس تحویل، روش ارسال و درگاه پرداخت را مشخص کن تا سفارش تو ثبت شود.</p>
+  </div>
+
+  <div class="checkout-grid">
+    <div class="checkout-main">
+      <app-stepper class="ff-IRANSans" [linearModeSelected]="true" #stepper>
+        <mat-step label="انتخاب آدرس">
+          <app-checkout-address></app-checkout-address>
+        </mat-step>
+        <mat-step label="نحوه ارسال">
+          <app-checkout-delivery></app-checkout-delivery>
+        </mat-step>
+        <mat-step label="مرور سبد خرید">
+          <app-checkout-review></app-checkout-review>
+          <button type="button" class="btn-lux btn-lux-primary w-100 step-cta" (click)="stepper.next()">
+            انتخاب درگاه پرداخت
+            <span class="fas fa-arrow-left"></span>
+          </button>
+        </mat-step>
+        <mat-step label="پرداخت">
+          <app-checkout-payment></app-checkout-payment>
+        </mat-step>
+      </app-stepper>
+    </div>
+
+    <aside class="checkout-side">
+      <h3>خلاصه سفارش</h3>
+      <app-order-total></app-order-total>
+      <div class="side-help">
+        <span class="side-help-ic"><span class="fas fa-headset"></span></span>
+        <div>
+          <strong>نیاز به کمک داری؟</strong>
+          <small>۰۹۱۵ ۳۰۳ ۴۳۵۵ — هر روز ۱۰ صبح تا ۹ شب</small>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>

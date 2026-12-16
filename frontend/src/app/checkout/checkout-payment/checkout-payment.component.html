@@ -1,0 +1,37 @@
+<div class="payment-box ff-IranSans">
+  <div class="sub-head">
+    <div>
+      <h3>انتخاب درگاه بانکی</h3>
+      <p>برای پرداخت، درگاه بانکی مورد نظرت را انتخاب کن.</p>
+    </div>
+  </div>
+
+  <div class="portal-list" *ngIf="!transferToPortal">
+    <label class="portal-item" *ngFor="let item of PortalType | showEnum" [class.active]="+item.key === portalSelected">
+      <input class="form-check-input" [checked]="+item.key === portalSelected" (change)="onChangePortal(item.key)" type="radio" [value]="item.key" [name]="'portal'" />
+      <span class="portal-logo" (click)="onChangePortal(item.key)">
+        <ng-container [ngSwitch]="item.key + ''">
+          <img *ngSwitchCase="'1'" src="/assets/img-portal/mellat.png" alt="درگاه بانک ملت" />
+          <img *ngSwitchCase="'2'" src="/assets/img-portal/parsian.png" alt="درگاه بانک پارسیان" />
+          <img *ngSwitchCase="'3'" src="/assets/img-portal/zarrinpal.png" alt="درگاه زرین‌پال" />
+        </ng-container>
+      </span>
+      <span class="portal-name">درگاه بانکی {{ item.value }}</span>
+      <span class="portal-check"><span class="fas fa-check"></span></span>
+    </label>
+  </div>
+
+  <div class="portal-waiting" *ngIf="transferToPortal">
+    <span class="waiting-spinner"></span>
+    <h4>در حال انتقال به درگاه بانکی</h4>
+    <p>لطفاً چند لحظه صبر کن و صفحه را نبند.</p>
+  </div>
+</div>
+
+<div class="payment-cta" *ngIf="!transferToPortal">
+  <button type="button" class="btn-lux btn-lux-accent pay-btn" (click)="createOrder()">
+    <span class="fas fa-credit-card"></span>
+    پرداخت نهایی
+  </button>
+  <span class="pay-note"><span class="fas fa-lock"></span> پرداخت امن از طریق درگاه‌های معتبر بانکی</span>
+</div>

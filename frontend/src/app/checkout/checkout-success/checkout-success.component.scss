@@ -1,0 +1,52 @@
+.result-card {
+  max-width: 580px;
+  margin: 40px auto 0;
+  padding: 46px 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.result-ic {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  background: var(--mint);
+  color: #0c5c45;
+  margin-bottom: 6px;
+}
+.result-card.failed .result-ic,
+.result-card.cancelled .result-ic {
+  background: var(--peach);
+  color: #b4301f;
+}
+.result-card.unknown .result-ic {
+  background: var(--yellow);
+  color: var(--ink);
+}
+.result-card h2 {
+  font-size: clamp(21px, 3vw, 28px);
+  margin: 0;
+}
+.result-card p {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13.8px;
+  line-height: 2.1;
+  max-width: 420px;
+}
+.result-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}

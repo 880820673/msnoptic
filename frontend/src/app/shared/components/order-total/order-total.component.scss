@@ -1,0 +1,33 @@
+.summary-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.srow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  font-size: 13px;
+  color: var(--muted);
+  border-bottom: 1px dashed var(--line);
+}
+.srow strong {
+  color: var(--ink);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.srow.total {
+  border-bottom: 0;
+  margin-top: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: rgba(255, 255, 255, 0.72);
+}
+.srow.total strong {
+  color: var(--yellow);
+  font-size: 17px;
+  font-weight: bold;
+}

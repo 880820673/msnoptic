@@ -1,0 +1,85 @@
+<div class="page-shell basket-page" *ngIf="basket$ | async as basket; else nothingFind">
+  <div class="basket-head">
+    <div>
+      <span class="eyebrow"><span class="dot"></span> سبد خرید عینک مهندس</span>
+      <h1>سبد <span class="hl-marker">خرید</span> شما</h1>
+      <p>عینک‌های انتخابی خود را بررسی کنید و در صورت آماده بودن، خرید را تکمیل کنید.</p>
+    </div>
+    <a routerLink="/try-on" class="tryon-chip">
+      <span class="fas fa-camera-retro"></span>
+      هنوز مطمئن نیستی؟ تست فریم مجازی
+    </a>
+  </div>
+
+  <div class="basket-grid">
+    <div class="basket-list">
+      <div class="basket-row" *ngFor="let item of basket?.items; let i = index">
+        <span class="row-index font-serif">{{ i + 1 }}</span>
+        <a class="row-thumb" [routerLink]="['/shop', item.id]">
+          <img [src]="item.pictureUrl" [alt]="item.product" />
+        </a>
+        <div class="row-info">
+          <a class="row-title" [routerLink]="['/shop', item.id]">{{ item.product }}</a>
+          <div class="row-meta">
+            <span class="meta-chip brand">{{ item.brand }}</span>
+            <span class="meta-chip">{{ item.type }}</span>
+          </div>
+          <span class="row-unit">{{ item.price | number }} تومان × {{ item.quantity }}</span>
+        </div>
+        <div class="row-qty" aria-label="تعداد">
+          <button type="button" (click)="increaseItemQuantity(item)" aria-label="افزایش تعداد"><span class="fas fa-plus"></span></button>
+          <span>{{ item.quantity }}</span>
+          <button type="button" (click)="decreaseItemQuantity(item)" aria-label="کاهش تعداد"><span class="fas fa-minus"></span></button>
+        </div>
+        <div class="row-price">
+          <strong>{{ item.price * item.quantity | number }}</strong>
+          <small>تومان</small>
+        </div>
+      </div>
+
+      <div class="basket-perks">
+        <span><span class="fas fa-truck-fast"></span> ارسال سریع به سراسر کشور</span>
+        <span><span class="fas fa-shield-halved"></span> ضمانت اصالت کالا</span>
+        <span><span class="fas fa-rotate-left"></span> ۷ روز مهلت بازگشت</span>
+      </div>
+    </div>
+
+    <aside class="basket-summary">
+      <h3>خلاصه سفارش</h3>
+      <app-order-total></app-order-total>
+      <div class="coupon-hint">
+        <span class="coupon-ic"><span class="fas fa-ticket"></span></span>
+        <span>کد تخفیف اولین خرید: <strong>MSN20</strong></span>
+      </div>
+      <a routerLink="/checkout" class="summary-cta">
+        <span class="fas fa-credit-card"></span>
+        ادامه فرآیند خرید
+      </a>
+      <a routerLink="/shop" class="continue-link">
+        <span class="fas fa-arrow-right"></span>
+        ادامه خرید از فروشگاه
+      </a>
+    </aside>
+  </div>
+</div>
+
+<ng-template #nothingFind>
+  <div class="page-shell">
+    <div class="empty-basket">
+      <span class="empty-icon"><span class="fas fa-shopping-bag"></span></span>
+      <span class="eyebrow"><span class="dot"></span> سبد خرید</span>
+      <h2>سبد خرید شما خالی است</h2>
+      <p>هنوز عینکی انتخاب نکرده‌اید. از کالکشن عینک مهندس دیدن کنید یا اول فریم‌ها را روی صورت خودتان تست کنید.</p>
+      <div class="empty-actions">
+        <a routerLink="/shop" class="btn-lux btn-lux-primary">
+          <span class="fas fa-glasses"></span>
+          مشاهده عینک‌ها
+        </a>
+        <a routerLink="/try-on" class="btn-lux btn-lux-ghost">
+          <span class="fas fa-camera-retro"></span>
+          تست فریم مجازی
+        </a>
+      </div>
+    </div>
+  </div>
+</ng-template>

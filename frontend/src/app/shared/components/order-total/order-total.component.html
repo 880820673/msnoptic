@@ -1,0 +1,14 @@
+<div class="summary-rows" *ngIf="basketTotal$ | async as basket">
+  <div class="srow">
+    <span>هزینه ارسال</span>
+    <strong>{{ basket?.shipping | number }} تومان</strong>
+  </div>
+  <div class="srow">
+    <span>جمع کالاها</span>
+    <strong>{{ basket?.subTotal | number }} تومان</strong>
+  </div>
+  <div class="srow total">
+    <span>مبلغ قابل پرداخت</span>
+    <strong>{{ basket?.total | number }} تومان</strong>
+  </div>
+</div>

@@ -1,0 +1,21 @@
+<div class="stepper">
+  <div class="stepper-nav">
+    <button
+      type="button"
+      class="step-tab"
+      *ngFor="let step of steps; let i = index"
+      [class.active]="selectedIndex === i"
+      [class.done]="selectedIndex > i"
+      (click)="onClick(i)"
+    >
+      <span class="step-badge">
+        <span *ngIf="selectedIndex > i" class="fas fa-check"></span>
+        <ng-container *ngIf="selectedIndex <= i">{{ ['۱', '۲', '۳', '۴', '۵', '۶'][i] || i + 1 }}</ng-container>
+      </span>
+      <span class="step-label">{{ step.label }}</span>
+    </button>
+  </div>
+  <div class="stepper-body">
+    <ng-template [ngTemplateOutlet]="selected.content"></ng-template>
+  </div>
+</div>

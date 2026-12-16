@@ -1,0 +1,60 @@
+<div class="orders-wrap" *ngIf="orders?.length > 0; then items; else noItems"></div>
+
+<ng-template #items>
+  <div class="w-100 overflow-auto">
+    <table class="table table-hover table-bordered text-center align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">#</th>
+          <th scope="col">شماره همراه</th>
+          <th scope="col">تاریخ سفارش</th>
+          <th scope="col">جمع کالا</th>
+          <th scope="col">هزینه پست</th>
+          <th scope="col">قیمت اصلی (تومان)</th>
+          <th scope="col">وضیعت پرداخت</th>
+          <th scope="col">درگاه پرداخت</th>
+          <th scope="col">نحوه ارسال</th>
+          <th scope="col">تعداد روز تحویل</th>
+          <th scope="col">وضعیت ارسال</th>
+          <th scope="col">دستورات</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="cursor-pointer" *ngFor="let item of orders; let i = index">
+          <th>{{ i + 1 }}</th>
+          <td>{{ item?.buyerPhoneNumber }}</td>
+          <td>{{ item?.created | shamsi : 'dateTime' }}</td>
+          <td>{{ item?.subTotal | number }}</td>
+          <td>
+            {{ item?.deliveryMethod?.price ? (item?.deliveryMethod?.price | number) : 'رایگان' }}
+          </td>
+          <td>
+            <strong>{{ item?.total | number }}</strong>
+          </td>
+          <td>
+            <span class="order-pill" [class.paid]="item?.isFinally" [class.unpaid]="!item?.isFinally">
+              {{ item?.isFinally ? 'پرداخت شده' : 'پرداخت نشده' }}
+            </span>
+          </td>
+          <td>{{ item?.portalType | castEnum : 'PortalType' }}</td>
+          <td>{{ item?.deliveryMethod?.shortName }}</td>
+          <td>{{ item?.deliveryMethod?.deliveryTime }}</td>
+          <td>{{ item?.status | castEnum : 'OrderStatus' }}</td>
+          <td>
+            <button type="button" (click)="showOrder(item?.id)" class="btn btn-outline-primary btn-sm" title="مشاهده جزئیات سفارش">
+              <span class="fas fa-eye"></span>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</ng-template>
+<ng-template #noItems>
+  <div class="orders-empty">
+    <span class="empty-ic"><span class="fas fa-box-open"></span></span>
+    <h3>تاکنون سفارشی برای شما ثبت نشده است</h3>
+    <p>از کالکشن عینک مهندس دیدن کنید و اولین سفارش خود را ثبت کنید.</p>
+    <a routerLink="/shop" class="btn-lux btn-lux-primary"><span class="fas fa-glasses"></span> مشاهده عینک‌ها</a>
+  </div>
+</ng-template>

@@ -1,0 +1,41 @@
+<div class="page-shell profile-page">
+  <header class="profile-head">
+    <span class="eyebrow"><span class="dot"></span> حساب کاربری عینک مهندس</span>
+    <h1>پنل <span class="hl-marker">کاربری</span> شما</h1>
+    <p>سفارش‌ها، اطلاعات حساب و تنظیمات شخصی خود را از این بخش مدیریت کنید.</p>
+  </header>
+
+  <div class="profile-layout">
+    <aside class="profile-nav">
+      <span class="nav-title">منوی حساب</span>
+      <a
+        *ngFor="let link of links"
+        [routerLink]="link.href"
+        routerLinkActive="active"
+        class="profile-link"
+        (click)="title = link.name"
+      >
+        <span class="nav-ic"><i [class]="link.icon"></i></span>
+        <span class="nav-label">{{ link.name }}</span>
+        <span class="fas fa-chevron-left nav-arrow"></span>
+      </a>
+      <button type="button" class="profile-link logout" (click)="accountService.logout()">
+        <span class="nav-ic"><i class="fa-solid fa-right-from-bracket"></i></span>
+        <span class="nav-label">خروج از حساب</span>
+      </button>
+    </aside>
+
+    <section class="profile-panel">
+      <div class="panel-head">
+        <h2>{{ title || 'سفارش‌های من' }}</h2>
+        <a routerLink="/shop" class="panel-shop-link">
+          <span class="fas fa-glasses"></span>
+          ادامه خرید
+        </a>
+      </div>
+      <div class="profile-body">
+        <router-outlet></router-outlet>
+      </div>
+    </section>
+  </div>
+</div>

@@ -1,0 +1,372 @@
+<div class="page-shell tryon-page">
+  <header class="tryon-head">
+    <span class="eyebrow" appReveal="fade"><span class="dot"></span> تست فریم مجازی عینک مهندس</span>
+    <h1 appReveal="up" [appRevealDelay]="70">فریم را روی <span class="hl-marker">صورت خودت</span> ببین</h1>
+    <p appReveal="up" [appRevealDelay]="150">
+      عکس چهره‌ات را آپلود کن یا دوربین را روشن کن؛ بعد فریم و عدسی دلخواه را انتخاب کن، اندازه و زاویه‌اش را
+      تنظیم کن و در پایان عکس تست را ذخیره کن. همه‌چیز داخل مرورگر خودت انجام می‌شود.
+    </p>
+    <div class="head-chips" appReveal="up" [appRevealDelay]="230">
+      <span class="head-chip"><span class="fas fa-shield-halved"></span> بدون ارسال عکس به سرور</span>
+      <span class="head-chip"><span class="fas fa-bolt"></span> نتیجه فوری</span>
+      <span class="head-chip"><span class="fas fa-cart-plus"></span> خرید مستقیم فریم انتخابی</span>
+    </div>
+  </header>
+
+  <div class="tryon-layout">
+    <!-- ================= STAGE ================= -->
+    <section class="stage-col">
+      <div class="stage-card" appReveal="up" [appRevealDelay]="120">
+        <div class="stage-topbar">
+          <div class="stage-status">
+            <span class="status-dot" [class.live]="cameraOn" [class.has-photo]="!!photoUrl"></span>
+            <span *ngIf="cameraOn">دوربین فعال است</span>
+            <span *ngIf="!cameraOn && photoUrl">عکس آپلودشده: {{ photoName || 'تصویر چهره' }}</span>
+            <span *ngIf="!cameraOn && !photoUrl">حالت نمونه — عکس آپلود کن یا دوربین را روشن کن</span>
+          </div>
+          <button type="button" class="reset-chip" (click)="resetAdjustments()" title="بازنشانی موقعیت فریم">
+            <span class="fas fa-rotate-left"></span>
+            بازنشانی
+          </button>
+        </div>
+
+        <div
+          #stage
+          class="tryon-stage"
+          [class.drag-over]="dragOver"
+          [class.dragging]="dragging"
+          [class.has-media]="!!photoUrl || cameraOn"
+          (pointerdown)="startDrag($event)"
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave($event)"
+          (drop)="onDrop($event)"
+        >
+          <img *ngIf="photoUrl" class="stage-photo" [src]="photoUrl" alt="عکس چهره شما برای تست فریم مجازی" draggable="false" />
+          <video *ngIf="cameraOn" #video class="stage-photo stage-video" autoplay playsinline muted></video>
+
+          <div class="stage-guide" *ngIf="!photoUrl && !cameraOn" aria-hidden="true">
+            <svg viewBox="0 0 320 400" role="presentation">
+              <defs>
+                <linearGradient id="gSkin" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#f6dfcd" />
+                  <stop offset="1" stop-color="#eac7ad" />
+                </linearGradient>
+              </defs>
+              <circle cx="160" cy="188" r="132" fill="#ffffff" opacity="0.55" />
+              <path d="M40 400 C44 332 94 300 160 300 C226 300 276 332 280 400 Z" fill="#1d1b17" opacity="0.9" />
+              <rect x="138" y="250" width="44" height="58" rx="18" fill="#e3b896" />
+              <ellipse cx="160" cy="180" rx="74" ry="94" fill="url(#gSkin)" />
+              <path d="M84 178 C80 106 116 72 162 72 C214 72 244 110 236 178 C224 142 206 122 160 120 C114 122 96 146 84 178 Z" fill="#231d18" />
+              <path d="M108 162 Q126 152 144 160" fill="none" stroke="#3a2c20" stroke-width="4" stroke-linecap="round" />
+              <path d="M176 160 Q194 152 212 162" fill="none" stroke="#3a2c20" stroke-width="4" stroke-linecap="round" />
+              <ellipse cx="126" cy="180" rx="13" ry="6.5" fill="#ffffff" />
+              <circle cx="126" cy="180" r="7" fill="#4a3524" />
+              <ellipse cx="194" cy="180" rx="13" ry="6.5" fill="#ffffff" />
+              <circle cx="194" cy="180" r="7" fill="#4a3524" />
+              <path d="M160 180 Q153 204 157 212 Q163 216 169 212" fill="none" stroke="#c99674" stroke-width="3.5" stroke-linecap="round" />
+              <path d="M140 236 Q160 248 180 236" fill="none" stroke="#b56a5a" stroke-width="5" stroke-linecap="round" />
+              <circle cx="126" cy="180" r="30" fill="none" stroke="#0e0e0e" stroke-width="1.4" stroke-dasharray="4 7" />
+              <circle cx="194" cy="180" r="30" fill="none" stroke="#0e0e0e" stroke-width="1.4" stroke-dasharray="4 7" />
+            </svg>
+            <div class="guide-tip">
+              <strong>عکس چهره خود را آپلود کنید</strong>
+              <small>صورت خود را با دایره‌های راهنما تطبیق دهید</small>
+            </div>
+          </div>
+
+          <div
+            class="glasses-layer"
+            *ngIf="!lensOnly && design && shape"
+            [style.left.%]="posX"
+            [style.top.%]="posY"
+            [style.width.%]="frameWidth"
+            [style.transform]="'translate(-50%, -50%) rotate(' + rotation + 'deg) scaleX(' + (flipped ? -1 : 1) + ')'"
+          >
+            <svg
+              #glasses
+              class="glasses-svg"
+              viewBox="0 0 400 170"
+              role="img"
+              [attr.aria-label]="'پیش‌نمایش ' + (selectedProduct?.title || 'فریم')"
+            >
+              <defs>
+                <linearGradient id="frameGrad" x1="0" y1="0" x2="0.9" y2="1">
+                  <stop offset="0" [attr.stop-color]="design.color" />
+                  <stop offset="1" [attr.stop-color]="design.color2 || design.color" />
+                </linearGradient>
+                <linearGradient id="lens-clear" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#d7e9ff" stop-opacity="0.45" />
+                  <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.08" />
+                  <stop offset="1" stop-color="#bcd6ff" stop-opacity="0.3" />
+                </linearGradient>
+                <linearGradient id="lens-sun" x1="0" y1="0" x2="0.8" y2="1">
+                  <stop offset="0" stop-color="#15151a" stop-opacity="0.9" />
+                  <stop offset="0.6" stop-color="#3a2f28" stop-opacity="0.85" />
+                  <stop offset="1" stop-color="#5a4636" stop-opacity="0.8" />
+                </linearGradient>
+                <linearGradient id="lens-blue" x1="0" y1="0" x2="0.9" y2="1">
+                  <stop offset="0" stop-color="#4f7cff" stop-opacity="0.48" />
+                  <stop offset="1" stop-color="#a06bff" stop-opacity="0.36" />
+                </linearGradient>
+              </defs>
+
+              <ellipse cx="200" cy="150" rx="136" ry="8" fill="#14130f" opacity="0.1" />
+
+              <!-- temples -->
+              <g fill="none" stroke="url(#frameGrad)" [attr.stroke-width]="design.rim" stroke-linecap="round">
+                <path [attr.d]="shape.temple" />
+                <path [attr.d]="shape.temple" transform="translate(400 0) scale(-1 1)" />
+              </g>
+
+              <!-- lens fill -->
+              <g *ngIf="lensType !== 'none'" [attr.fill]="'url(#lens-' + lensType + ')'">
+                <path [attr.d]="shape.lens" [attr.transform]="lensTf" />
+                <path [attr.d]="shape.lens" [attr.transform]="lensTfMirror" />
+              </g>
+
+              <!-- lens glare -->
+              <g *ngIf="lensType !== 'none'" fill="#ffffff" opacity="0.34">
+                <path d="M 80 62 L 98 50 L 107 54 L 89 66 Z" />
+                <path d="M 300 62 L 318 50 L 327 54 L 309 66 Z" />
+                <path d="M 108 74 L 118 67 L 122 70 L 112 77 Z" opacity="0.6" />
+                <path d="M 282 74 L 292 67 L 296 70 L 286 77 Z" opacity="0.6" />
+              </g>
+
+              <!-- rim + bridge -->
+              <g fill="none" stroke="url(#frameGrad)" [attr.stroke-width]="design.rim" stroke-linejoin="round" stroke-linecap="round">
+                <path [attr.d]="shape.lens" [attr.transform]="lensTf" />
+                <path [attr.d]="shape.lens" [attr.transform]="lensTfMirror" />
+                <path [attr.d]="shape.bridge" [attr.stroke-width]="design.rim * 0.85" />
+                <path *ngIf="design.doubleBridge && shape.doubleBridge" [attr.d]="shape.doubleBridge" [attr.stroke-width]="design.rim * 0.7" />
+              </g>
+
+              <!-- browline -->
+              <g *ngIf="shape.brow" [attr.fill]="design.brow || design.color">
+                <path [attr.d]="shape.brow" [attr.transform]="browTf" />
+                <path [attr.d]="shape.brow" [attr.transform]="browTfMirror" />
+              </g>
+
+              <!-- hinge accents -->
+              <g *ngIf="design.accent" [attr.fill]="design.accent">
+                <circle [attr.cx]="shape.hingeX" [attr.cy]="shape.hingeY" r="3.6" />
+                <circle [attr.cx]="400 - shape.hingeX" [attr.cy]="shape.hingeY" r="3.6" />
+              </g>
+            </svg>
+          </div>
+
+          <div class="stage-chip top-chip" *ngIf="!lensOnly && selectedProduct">
+            <span class="fas fa-glasses"></span>
+            {{ selectedProduct.productBrand }} • {{ selectedProduct.title }}
+          </div>
+          <div class="stage-chip lens-chip" *ngIf="lensType !== 'none'">
+            <span class="fas fa-circle"></span>
+            {{ (lensType === 'clear' ? 'عدسی شفاف' : lensType === 'sun' ? 'عدسی آفتابی' : 'فیلتر نور آبی') }}
+          </div>
+          <div class="lens-only-banner" *ngIf="lensOnly">
+            <span class="fas fa-eye"></span>
+            حالت فقط عدسی — برای دیدن فریم، یکی از فریم‌ها را انتخاب کن
+          </div>
+          <div class="drop-hint" *ngIf="dragOver">
+            <span class="fas fa-image"></span>
+            عکس را اینجا رها کن
+          </div>
+        </div>
+
+        <div class="stage-tools">
+          <label class="tool-btn primary" for="tryonPhotoInput" title="آپلود عکس چهره">
+            <span class="fas fa-upload"></span>
+            <span>آپلود عکس</span>
+          </label>
+          <input id="tryonPhotoInput" type="file" accept="image/*" hidden (change)="onPhotoSelected($event)" />
+
+          <button type="button" class="tool-btn" [class.active]="cameraOn" [disabled]="cameraStarting" (click)="cameraOn ? stopCamera() : startCamera()" title="دوربین">
+            <span class="fas" [ngClass]="cameraOn ? 'fa-video-slash' : 'fa-camera'"></span>
+            <span>{{ cameraOn ? 'خاموش کردن دوربین' : (cameraStarting ? 'در حال روشن شدن...' : 'دوربین') }}</span>
+          </button>
+
+          <span class="tool-sep"></span>
+
+          <button type="button" class="tool-btn icon-only" (click)="bumpRotation(-5)" title="چرخش ۵ درجه" aria-label="چرخش به راست"><span class="fas fa-rotate-left"></span></button>
+          <button type="button" class="tool-btn icon-only" (click)="bumpRotation(5)" title="چرخش ۵ درجه" aria-label="چرخش به چپ"><span class="fas fa-rotate-right"></span></button>
+          <button type="button" class="tool-btn icon-only" (click)="bumpWidth(-4)" title="کوچک‌تر" aria-label="کوچک‌تر کردن فریم"><span class="fas fa-minus"></span></button>
+          <button type="button" class="tool-btn icon-only" (click)="bumpWidth(4)" title="بزرگ‌تر" aria-label="بزرگ‌تر کردن فریم"><span class="fas fa-plus"></span></button>
+          <button type="button" class="tool-btn icon-only" [class.active]="flipped" (click)="flipped = !flipped" title="قرینه کردن" aria-label="قرینه کردن فریم"><span class="fas fa-arrows-left-right"></span></button>
+
+          <button type="button" class="tool-btn save-btn" [disabled]="saving" (click)="saveImage()">
+            <span class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-download'"></span>
+            <span>{{ saving ? 'در حال ساخت عکس...' : 'ذخیره عکس' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="stage-hint" appReveal="fade" [appRevealDelay]="120">
+        <span class="fas fa-circle-info"></span>
+        فریم را با ماوس یا انگشت روی صورت جابه‌جا کن؛ برای تغییر اندازه و زاویه از اسلایدرها یا دکمه‌های بالا استفاده کن.
+      </p>
+      <div class="stage-cta-row" appReveal="up" [appRevealDelay]="80">
+        <a routerLink="/shop" class="btn-lux btn-lux-light">
+          <span class="fas fa-store"></span>
+          مشاهده همه فریم‌ها
+        </a>
+        <button type="button" class="btn-lux btn-lux-accent" [disabled]="lensOnly || !selectedProduct || adding" (click)="addToBasket()">
+          <span class="fas" [ngClass]="adding ? 'fa-spinner fa-spin' : 'fa-cart-plus'"></span>
+          افزودن به سبد خرید و پرداخت
+        </button>
+      </div>
+
+      <div class="preview3d-card" *ngIf="!lensOnly && selectedProduct as sp" appReveal="up">
+        <div class="preview3d-head">
+          <h3><span class="preview3d-ic"><span class="fas fa-cube"></span></span> نمای سه‌بعدی فریم انتخابی</h3>
+          <span class="preview3d-name">{{ sp.productBrand }} • {{ sp.title }}</span>
+        </div>
+        <div class="preview3d-box">
+          <app-glasses-3d [productId]="sp.id" [lens]="lensType" variant="preview" [showHint]="true"></app-glasses-3d>
+        </div>
+        <p class="preview3d-note">با تغییر فریم یا نوع عدسی، مدل سه‌بعدی هم به‌روز می‌شود؛ فریم را بکش و از همه زوایه ببین.</p>
+      </div>
+    </section>
+
+    <!-- ================= PANEL ================= -->
+    <aside class="panel-col">
+      <section class="panel-card photo-card" appReveal="up" [appRevealDelay]="180">
+        <h3><span class="step-dot">۱</span> عکس چهره</h3>
+        <div class="photo-actions">
+          <label class="panel-btn primary" for="tryonPhotoInput2">
+            <span class="fas fa-upload"></span>
+            آپلود عکس
+          </label>
+          <input id="tryonPhotoInput2" type="file" accept="image/*" hidden (change)="onPhotoSelected($event)" />
+          <button type="button" class="panel-btn" [class.active]="cameraOn" [disabled]="cameraStarting" (click)="cameraOn ? stopCamera() : startCamera()">
+            <span class="fas" [ngClass]="cameraOn ? 'fa-video-slash' : 'fa-camera'"></span>
+            {{ cameraOn ? 'خاموش کردن دوربین' : (cameraStarting ? 'در حال روشن شدن...' : 'روشن کردن دوربین') }}
+          </button>
+          <button type="button" class="panel-btn ghost" *ngIf="photoUrl" (click)="clearPhoto(true)">
+            <span class="fas fa-trash"></span>
+            حذف عکس
+          </button>
+        </div>
+        <p class="panel-note">
+          عکس روبه‌رو با نور مناسب بهترین نتیجه را می‌دهد. عکس‌ها فقط در مرورگر خودت پردازش می‌شوند و به جایی ارسال نمی‌شوند.
+        </p>
+      </section>
+
+      <section class="panel-card" appReveal="up" [appRevealDelay]="240">
+        <h3><span class="step-dot">۲</span> انتخاب فریم</h3>
+        <div class="frame-grid" *ngIf="!loadingProducts; else loadingFrames">
+          <button type="button" class="frame-item lens-only-item" [class.active]="lensOnly" (click)="chooseLensOnly()">
+            <span class="frame-thumb lens-thumb"><span class="fas fa-glasses"></span></span>
+            <span class="frame-meta">
+              <strong>فقط عدسی</strong>
+              <small>بدون فریم</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            class="frame-item"
+            *ngFor="let p of products; trackBy: trackProduct"
+            [class.active]="!lensOnly && selectedProduct?.id === p.id"
+            (click)="selectProduct(p)"
+          >
+            <span class="frame-thumb"><img [src]="p.pictureUrl" [alt]="p.title" loading="lazy" /></span>
+            <span class="frame-meta">
+              <strong>{{ p.productBrand }}</strong>
+              <small>{{ p.title }}</small>
+            </span>
+          </button>
+        </div>
+        <ng-template #loadingFrames>
+          <div class="frames-loading">
+            <span class="mini-spinner"></span>
+            در حال بارگذاری فریم‌ها...
+          </div>
+        </ng-template>
+      </section>
+
+      <section class="panel-card" appReveal="up" [appRevealDelay]="300">
+        <h3><span class="step-dot">۳</span> انتخاب عدسی</h3>
+        <div class="lens-grid">
+          <button type="button" class="lens-item" *ngFor="let l of lensOptions" [class.active]="lensType === l.key" (click)="setLens(l.key)">
+            <span class="lens-ic"><span class="fas" [ngClass]="l.icon"></span></span>
+            <strong>{{ l.title }}</strong>
+            <small>{{ l.desc }}</small>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel-card" appReveal="up" [appRevealDelay]="360">
+        <h3><span class="step-dot">۴</span> تنظیم دقیق فریم</h3>
+        <div class="slider-row" [class.disabled]="lensOnly">
+          <div class="slider-head">
+            <label for="frameWidthRange">اندازه فریم</label>
+            <span>{{ frameWidth }}٪</span>
+          </div>
+          <div class="slider-control">
+            <button type="button" (click)="bumpWidth(-4)" aria-label="کوچک‌تر"><span class="fas fa-minus"></span></button>
+            <input id="frameWidthRange" type="range" min="14" max="75" step="1" [value]="frameWidth" (input)="setWidth($any($event.target).value)" [disabled]="lensOnly" />
+            <button type="button" (click)="bumpWidth(4)" aria-label="بزرگ‌تر"><span class="fas fa-plus"></span></button>
+          </div>
+        </div>
+        <div class="slider-row" [class.disabled]="lensOnly">
+          <div class="slider-head">
+            <label for="rotationRange">چرخش</label>
+            <span>{{ rotation }}°</span>
+          </div>
+          <div class="slider-control">
+            <button type="button" (click)="bumpRotation(-4)" aria-label="چرخش به راست"><span class="fas fa-rotate-left"></span></button>
+            <input id="rotationRange" type="range" min="-30" max="30" step="1" [value]="rotation" (input)="setRotation($any($event.target).value)" [disabled]="lensOnly" />
+            <button type="button" (click)="bumpRotation(4)" aria-label="چرخش به چپ"><span class="fas fa-rotate-right"></span></button>
+          </div>
+        </div>
+        <div class="adjust-actions">
+          <button type="button" class="mini-adjust" [class.active]="flipped" (click)="flipped = !flipped">
+            <span class="fas fa-arrows-left-right"></span>
+            قرینه کردن
+          </button>
+          <button type="button" class="mini-adjust" (click)="resetAdjustments()">
+            <span class="fas fa-rotate-left"></span>
+            بازنشانی موقعیت
+          </button>
+        </div>
+      </section>
+
+      <section class="panel-card" appReveal="up" [appRevealDelay]="420">
+        <h3>
+          <span class="step-dot">۵</span> نسخه پزشک
+          <small class="optional">اختیاری</small>
+        </h3>
+        <label class="rx-drop" for="rxInput" [class.has-file]="!!prescriptionUrl">
+          <span class="rx-ic" *ngIf="!prescriptionUrl"><span class="fas fa-file-medical"></span></span>
+          <img *ngIf="prescriptionUrl" [src]="prescriptionUrl" alt="پیش‌نمایش تصویر نسخه پزشک" />
+          <span class="rx-text">
+            <strong>{{ prescriptionUrl ? (prescriptionName || 'تصویر نسخه پزشک') : 'آپلود تصویر نسخه پزشک' }}</strong>
+            <small>{{ prescriptionUrl ? 'برای تغییر تصویر کلیک کن' : 'تصویر نسخه را اینجا بکشید یا کلیک کنید' }}</small>
+          </span>
+        </label>
+        <input id="rxInput" type="file" accept="image/*" hidden (change)="onPrescriptionSelected($event)" />
+        <button type="button" class="rx-remove" *ngIf="prescriptionUrl" (click)="clearPrescription()">
+          <span class="fas fa-times"></span>
+          حذف تصویر نسخه
+        </button>
+      </section>
+
+      <section class="panel-card buy-card" *ngIf="selectedProduct as sp" appReveal="up" [appRevealDelay]="480">
+        <div class="buy-product">
+          <span class="buy-thumb"><img [src]="sp.pictureUrl" [alt]="sp.title" /></span>
+          <div class="buy-meta">
+            <small>{{ sp.productBrand }} • {{ sp.productType }}</small>
+            <strong>{{ sp.title }}</strong>
+            <span class="buy-price">{{ sp.price | number }} <em>تومان</em></span>
+          </div>
+        </div>
+        <button type="button" class="buy-btn primary" [disabled]="lensOnly || adding" (click)="addToBasket()">
+          <span class="fas" [ngClass]="adding ? 'fa-spinner fa-spin' : 'fa-cart-plus'"></span>
+          {{ lensOnly ? 'برای خرید یک فریم انتخاب کن' : 'افزودن به سبد خرید و پرداخت' }}
+        </button>
+        <button type="button" class="buy-btn ghost" [disabled]="saving" (click)="saveImage()">
+          <span class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-download'"></span>
+          {{ saving ? 'در حال ساخت عکس...' : 'ذخیره عکس تست فریم' }}
+        </button>
+      </section>
+    </aside>
+  </div>
+</div>

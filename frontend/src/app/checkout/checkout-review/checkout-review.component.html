@@ -1,0 +1,42 @@
+<div class="ff-IranSans" *ngIf="basket$ | async as basket; else nothingFind">
+  <div class="sub-head">
+    <div>
+      <h3>مرور سبد خرید</h3>
+      <p>کالاهای سفارش را بررسی کن و سپس درگاه پرداخت را انتخاب کن.</p>
+    </div>
+  </div>
+  <div class="w-100 overflow-auto">
+    <table class="table table-hover table-bordered text-center align-middle">
+      <thead>
+        <tr>
+          <th scope="col">#</th>
+          <th scope="col">تصویر</th>
+          <th scope="col">نام محصول</th>
+          <th scope="col">نوع</th>
+          <th scope="col">برند</th>
+          <th scope="col">تعداد</th>
+          <th scope="col">قیمت (تومان)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let item of basket?.items; let i = index">
+          <th scope="row">{{ i + 1 }}</th>
+          <td><img [src]="item.pictureUrl" class="img-thumbnail review-thumb" [alt]="item.product" /></td>
+          <td><strong>{{ item.product }}</strong></td>
+          <td>{{ item.type }}</td>
+          <td>{{ item.brand }}</td>
+          <td>{{ item.quantity }}</td>
+          <td>{{ item.price * item.quantity | number }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<ng-template #nothingFind>
+  <div class="checkout-empty">
+    <span class="empty-ic"><span class="fas fa-basket-shopping"></span></span>
+    <h3>هیچ محصولی در سبد خرید شما نیست</h3>
+    <p>لطفاً ابتدا از بخش فروشگاه، عینک مورد علاقه‌ات را به سبد خرید اضافه کن.</p>
+    <a routerLink="/shop" class="btn-lux btn-lux-primary"><span class="fas fa-glasses"></span> مشاهده عینک‌ها</a>
+  </div>
+</ng-template>

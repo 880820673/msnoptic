@@ -1,0 +1,60 @@
+<header class="nav-wrap" [class.scrolled]="scrolled" [class.overlay]="isHome" [class.menu-open]="menuOpen">
+  <div class="announce">
+    <div class="announce-inner">
+      <span class="announce-text"><b>MSN20</b> — ۲۰٪ تخفیف اولین خرید</span>
+      <span class="announce-mid">اورجینال • ضمانت اصالت ۲۴ ماهه • ارسال سراسر کشور</span>
+      <a href="tel:09153034355" class="announce-phone">۰۹۱۵ ۳۰۳ ۴۳۵۵</a>
+    </div>
+  </div>
+
+  <div class="nav-inner">
+    <a routerLink="/" class="brand" (click)="closeMenu()">
+      <span class="brand-mark">
+        <svg viewBox="0 0 48 26" width="28" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="14" r="8.5" />
+          <circle cx="36" cy="14" r="8.5" />
+          <path d="M20.5 12.5 Q24 9.5 27.5 12.5" />
+          <path d="M3.5 11 L1 7.5" />
+          <path d="M44.5 11 L47 7.5" />
+        </svg>
+      </span>
+      <span class="brand-text">
+        <strong>MSN OPTIC</strong>
+        <small>عینک مهندس</small>
+      </span>
+    </a>
+
+    <nav class="nav-links" aria-label="ناوبری اصلی">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMenu()"><span class="lnum">۰۱</span> صفحه نخست</a>
+      <a routerLink="/shop" routerLinkActive="active" (click)="closeMenu()"><span class="lnum">۰۲</span> فروشگاه</a>
+      <a routerLink="/try-on" routerLinkActive="active" class="tryon-link" (click)="closeMenu()"><span class="lnum">۰۳</span> تست فریم مجازی</a>
+      <a routerLink="/" fragment="categories" (click)="closeMenu()"><span class="lnum">۰۴</span> کالکشن‌ها</a>
+      <a routerLink="/" fragment="about" (click)="closeMenu()"><span class="lnum">۰۵</span> درباره ما</a>
+      <a routerLink="/" fragment="contact" (click)="closeMenu()"><span class="lnum">۰۶</span> تماس</a>
+    </nav>
+
+    <div class="nav-actions">
+      <button type="button" routerLink="/basket" class="nav-link-btn basket-btn" aria-label="سبد خرید">
+        سبد خرید
+        <span class="count-badge" *ngIf="basket$ | async as basket">({{ basket?.items?.length || 0 }})</span>
+      </button>
+
+      <ng-container *ngIf="currentUser$ | async as user; else guest">
+        <a routerLink="/profile" class="nav-link-btn user-chip" title="پروفایل">
+          <span class="user-name">{{ user.displayName || 'حساب من' }}</span>
+        </a>
+        <button type="button" class="nav-link-btn logout-btn" (click)="logout()">خروج</button>
+      </ng-container>
+      <ng-template #guest>
+        <a routerLink="/account/login" class="nav-link-btn login-link">ورود</a>
+        <a routerLink="/account/register" class="btn-nav">عضویت</a>
+      </ng-template>
+
+      <button type="button" class="menu-toggle" (click)="toggleMenu()" [attr.aria-label]="menuOpen ? 'بستن منو' : 'منو'" [attr.aria-expanded]="menuOpen">
+        <span class="mt-line"></span>
+        <span class="mt-line"></span>
+      </button>
+    </div>
+  </div>
+</header>
+<div class="menu-backdrop" *ngIf="menuOpen" (click)="closeMenu()"></div>

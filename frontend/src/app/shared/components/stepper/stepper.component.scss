@@ -1,0 +1,69 @@
+.stepper-nav {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 7px;
+  margin-bottom: 20px;
+  border-radius: 20px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+}
+.step-tab {
+  flex: 1 1 120px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.25s var(--ease);
+  white-space: nowrap;
+}
+.step-tab:hover {
+  color: var(--ink);
+  background: rgba(20, 19, 15, 0.05);
+}
+.step-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: bold;
+  background: #fff;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-soft);
+  flex-shrink: 0;
+  transition: all 0.25s;
+}
+.step-badge .fas {
+  font-size: 10px;
+}
+.step-tab.active {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 12px 24px -16px rgba(20, 19, 15, 0.6);
+}
+.step-tab.active .step-badge {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: var(--ink);
+}
+.step-tab.done .step-badge {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--ink);
+}
+.stepper-body {
+  padding: 2px 0 0;
+}

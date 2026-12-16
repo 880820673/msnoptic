@@ -1,0 +1,29 @@
+.site-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  position: relative;
+  isolation: isolate;
+}
+.site-main {
+  flex: 1;
+  position: relative;
+  padding-top: var(--nav-h);
+}
+.site-shell.is-home .site-main {
+  padding-top: 0;
+}
+
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  height: 2px;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: right center;
+  z-index: 140;
+  pointer-events: none;
+  will-change: transform;
+}
