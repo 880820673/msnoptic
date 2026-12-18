@@ -52,16 +52,49 @@ export class HomeComponent implements OnInit, OnDestroy {
   types: IType[] = [
     { id: 1, title: 'عینک طبی زنانه' },
     { id: 2, title: 'عینک طبی مردانه' },
-    { id: 3, title: 'عینک کامپیوتر' }
+    { id: 3, title: 'عینک کامپیوتر' },
+    { id: 4, title: 'عینک آفتابی زنانه' },
+    { id: 5, title: 'عینک آفتابی مردانه' }
   ];
   brands: IBrand[] = [];
   loading = true;
 
   heroSlides: { image: string; en: string; alt: string; pos: string }[] = [
-    { image: 'cat-special.png', en: 'The Statement Edit', alt: 'مدل با عینک آفتابی بزرگ از کالکشن عینک مهندس', pos: '50% 20%' },
-    { image: 'cat-nature.png', en: 'The Aviator Edit', alt: 'مدل با فریم خلبانی از کالکشن عینک مهندس', pos: '50% 22%' },
-    { image: 'cat-study.png', en: 'Everyday Frames', alt: 'مدل با فریم طبی روزمره از کالکشن عینک مهندس', pos: '50% 20%' },
-    { image: 'cat-sun.png', en: 'Golden Hour', alt: 'کالکشن عینک آفتابی عینک مهندس', pos: '50% 26%' }
+    { image: 'cat-special.png', en: 'The Statement Edit', alt: 'مدل با عینک آفتابی بزرگ از کالکشن عینک مهندس', pos: '54% 32%' },
+    { image: 'hero-amber.jpg', en: 'Golden Hour', alt: 'مدل با عینک آفتابی کهربایی در نور طلایی غروب', pos: '46% 22%' },
+    { image: 'cat-nature.png', en: 'The Aviator Edit', alt: 'مدل با فریم خلبانی از کالکشن عینک مهندس', pos: '46% 21%' },
+    { image: 'hero-man.jpg', en: 'The Tailor Edit', alt: 'آقای با عینک طبی طلایی از کالکشن عینک مهندس', pos: '46% 14%' }
+  ];
+
+  lenses = [
+    { icon: 'fa-glasses', title: 'عدسی طبی نسخه‌دار', desc: 'نصب دقیق عدسی مطابق نسخهٔ چشم‌پزشک، از ساده تا چندکانونی.' },
+    { icon: 'fa-shield-halved', title: 'فیلتر نور آبی', desc: 'کاهش خستگی چشم در ساعت‌های طولانی کار با نمایشگر.' },
+    { icon: 'fa-sun', title: 'عدسی فتوسماتیک', desc: 'شفاف در فضای بسته، آفتابی در بیرون؛ همیشه همراه تو.' },
+    { icon: 'fa-screwdriver-wrench', title: 'تنظیم و تعمیر فریم', desc: 'تنظیم پیچ و پل، تعویض لاستیک و پولیش حرفه‌ای فریم.' }
+  ];
+
+  lookbook = [
+    {
+      image: 'lookbook-detail.jpg',
+      tag: 'Still Life',
+      title: 'جزئیات دست‌ساز',
+      desc: 'استات و پیچ‌های دقیق، روی سنگ تراورتن',
+      alt: 'عینک اپتیکال روی سنگ تراورتن در نور طبیعی'
+    },
+    {
+      image: 'lookbook-laptop.jpg',
+      tag: 'Screen Days',
+      title: 'روزهای نمایشگر',
+      desc: 'با عدسی فیلتر نور آبی، راحت‌تر کار کن',
+      alt: 'خانم با عینک شفاف در استودیوی روشن کنار گیاهان آپارتمانی'
+    },
+    {
+      image: 'lookbook-man.jpg',
+      tag: 'Slow Morning',
+      title: 'صبح‌های آرام',
+      desc: 'فریم سبک برای مطالعه و روزمرگی',
+      alt: 'آقای با عینک طبی در حال مطالعه در کافه'
+    }
   ];
 
   categoryMeta: { [key: number]: { desc: string; image: string; tag: string; en: string } } = {
@@ -140,6 +173,14 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   categoryFor(type: IType, index: number) {
     return this.categoryMeta[type?.id] || this.categoryMeta[index + 1] || this.categoryMeta[1];
+  }
+
+  frameImage(type: IType): string {
+    const title = type?.title || '';
+    if (title.includes('آفتابی')) return title.includes('زنانه') ? 'cat-frame-sun-women.png' : 'cat-frame-sun-men.png';
+    if (type?.id === 2) return 'cat-frame-men.png';
+    if (type?.id === 3) return 'cat-frame-screen.png';
+    return 'cat-frame-women.png';
   }
 
   trackById(_index: number, item: IType) {

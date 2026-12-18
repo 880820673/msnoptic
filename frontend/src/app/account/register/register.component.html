@@ -3,10 +3,12 @@
     <div class="auth-card">
       <span class="eyebrow"><span class="dot"></span> عضویت در عینک مهندس</span>
       <h1>ساخت <span class="hl-marker">حساب کاربری</span></h1>
+      <h2 class="visually-hidden">فرم ثبت نام</h2>
       <p class="auth-sub">در چند ثانیه عضو خانواده عینک مهندس شوید و از امکانات ویژه خرید بهره‌مند گردید.</p>
       <form [formGroup]="form" (ngSubmit)="onSubmit()">
         <app-input formControlName="phoneNumber" label="شماره همراه" placeholder="مثلاً 09123456789"></app-input>
         <app-input type="password" formControlName="password" label="کلمه عبور" placeholder="یک کلمه عبور امن انتخاب کنید"></app-input>
+        <p class="field-hint">حداقل ۶ کاراکتر، شامل حرف، عدد و یک نماد مانند ! یا @</p>
         <app-input formControlName="displayName" label="نام و نام خانوادگی" placeholder="مثلاً نگار محمدی"></app-input>
         <button class="btn-lux btn-lux-primary w-100 auth-submit" type="submit">
           عضویت در عینک مهندس

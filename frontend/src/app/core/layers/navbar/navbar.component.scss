@@ -10,10 +10,10 @@
   color: var(--ink);
 }
 
-/* thin black editorial micro bar */
+/* colorful brand micro bar */
 .announce {
-  background: #0e0e0e;
-  color: rgba(255, 255, 255, 0.78);
+  background: var(--grad-brand);
+  color: rgba(255, 255, 255, 0.82);
   font-size: 10.5px;
   height: 30px;
   display: flex;
@@ -68,9 +68,9 @@
   inset-inline: 0;
   top: 30px;
   height: 74px;
-  background: rgba(241, 240, 236, 0.94);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(250, 248, 243, 0.82);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--line);
   transition: background 0.35s var(--ease), border-color 0.35s, opacity 0.35s;
   z-index: -1;
@@ -104,11 +104,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  opacity: 0.9;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--grad-brand);
+  color: #fff;
+  box-shadow: var(--shadow-brand);
+}
+.brand-mark svg {
+  stroke: #fff;
 }
 .brand-text {
   display: flex;
@@ -159,8 +164,9 @@
   position: absolute;
   inset-inline: 0;
   bottom: 0;
-  height: 1px;
-  background: currentColor;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--brand-bright);
   transform: scaleX(0);
   transform-origin: right;
   transition: transform 0.35s var(--ease);
@@ -168,10 +174,18 @@
 .nav-links a:hover,
 .nav-links a.active {
   opacity: 1;
+  color: var(--brand);
 }
 .nav-links a:hover::after,
 .nav-links a.active::after {
   transform: scaleX(1);
+}
+.nav-wrap.overlay:not(.scrolled):not(.menu-open) .nav-links a:hover,
+.nav-wrap.overlay:not(.scrolled):not(.menu-open) .nav-links a.active {
+  color: #fff;
+}
+.nav-wrap.overlay:not(.scrolled):not(.menu-open) .nav-links a::after {
+  background: #fff;
 }
 
 /* actions */
@@ -201,9 +215,22 @@
   opacity: 1;
 }
 .count-badge {
-  font-size: 11px;
-  opacity: 0.7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
   direction: ltr;
+}
+.nav-wrap.overlay:not(.scrolled):not(.menu-open) .count-badge {
+  background: #fff;
+  color: var(--brand-strong);
 }
 .user-name {
   max-width: 110px;
@@ -214,31 +241,32 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 34px;
-  padding: 0 18px;
-  border-radius: 2px;
-  border: 1px solid currentColor;
-  background: transparent;
-  color: inherit;
+  height: 38px;
+  padding: 0 22px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: var(--grad-brand);
+  color: #fff;
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
-  transition: background 0.25s, color 0.25s, border-color 0.25s;
+  box-shadow: var(--shadow-brand);
+  transition: background 0.25s, color 0.25s, border-color 0.25s, transform 0.25s var(--ease);
 }
 .nav-wrap.overlay:not(.scrolled):not(.menu-open) .btn-nav {
   background: #fff;
   border-color: #fff;
-  color: var(--ink);
+  color: var(--brand-strong);
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.5);
 }
 .nav-wrap.overlay:not(.scrolled):not(.menu-open) .btn-nav:hover {
-  background: transparent;
+  background: var(--brand-bright);
   color: #fff;
-  border-color: #fff;
+  border-color: var(--brand-bright);
 }
 .btn-nav:hover {
-  background: var(--ink);
+  transform: translateY(-1px);
   color: #fff;
-  border-color: var(--ink);
 }
 
 /* mobile toggle: two hairline bars */
@@ -307,14 +335,17 @@
     color: var(--ink) !important;
     transform: translateY(-8px);
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
-    transition: opacity 0.3s var(--ease), transform 0.3s var(--ease);
+    transition: opacity 0.3s var(--ease), transform 0.3s var(--ease), visibility 0s linear 0.3s;
     overflow-y: auto;
   }
   .menu-open .nav-links {
     opacity: 1;
+    visibility: visible;
     transform: translateY(0);
     pointer-events: auto;
+    transition: opacity 0.3s var(--ease), transform 0.3s var(--ease), visibility 0s;
   }
   .nav-links a {
     display: flex;

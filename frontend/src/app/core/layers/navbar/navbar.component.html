@@ -34,7 +34,7 @@
     </nav>
 
     <div class="nav-actions">
-      <button type="button" routerLink="/basket" class="nav-link-btn basket-btn" aria-label="سبد خرید">
+      <button type="button" routerLink="/basket" class="nav-link-btn basket-btn">
         سبد خرید
         <span class="count-badge" *ngIf="basket$ | async as basket">({{ basket?.items?.length || 0 }})</span>
       </button>

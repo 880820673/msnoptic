@@ -8,10 +8,13 @@
   <div class="hero-shade" aria-hidden="true"></div>
 
   <div class="hero-content container-lux">
-    <span class="hero-eyebrow micro reveal">MSN OPTIC — SS 1405 / EDITORIAL EYEWEAR</span>
+    <span class="hero-eyebrow micro reveal">
+      <span class="eb-dot" aria-hidden="true"></span>
+      MSN OPTIC — SS 1405 / EDITORIAL EYEWEAR
+    </span>
     <h1>
-      <span class="hero-line"><span class="hero-line-in">نگاهت را</span></span>
-      <span class="hero-line"><span class="hero-line-in">قاب بگیر<span class="hero-period">.</span></span></span>
+      <span class="hero-line hero-line-light"><span class="hero-line-in">نگاهت را</span></span>
+      <span class="hero-line hero-line-bold"><span class="hero-line-in"><span class="hero-accent">قاب بگیر</span><span class="hero-period">.</span></span></span>
     </h1>
     <div class="hero-tagline reveal reveal-2">
       <span class="font-serif" [@heroText]="heroIndex">{{ heroSlides[heroIndex]?.en || 'The Editorial Edit' }}</span>
@@ -36,16 +39,19 @@
     <div class="hero-index hero-enter hero-enter-1" *ngIf="featured.length > 1" role="tablist" aria-label="انتخاب کالکشن" [style.--hero-ms]="heroMs + 'ms'">
       <button
         type="button"
+        role="tab"
         *ngFor="let p of featured.slice(0, 4); let i = index"
         [class.active]="heroIndex === i"
         (click)="selectHero(i)"
-        [attr.aria-label]="p.title"
+        [attr.aria-label]="('0' + (i + 1)) + ' — ' + p.title"
         [attr.aria-selected]="heroIndex === i"
       >
         <span class="idx-num">{{ '0' + (i + 1) }}</span>
         <span class="idx-line"><span class="idx-fill" [class.run]="heroIndex === i"></span></span>
       </button>
     </div>
+
+    <span class="hero-scroll micro hero-enter hero-enter-2">Scroll — Est. 1394</span>
 
     <aside class="hero-card" *ngIf="heroProduct as top" [@heroCard]="heroIndex">
       <span class="hero-card-thumb">
@@ -67,8 +73,6 @@
         <span class="fas" [ngClass]="heroAdded ? 'fa-check' : 'fa-plus'"></span>
       </button>
     </aside>
-
-    <span class="hero-scroll micro hero-enter hero-enter-2">Scroll — Est. 1394</span>
   </div>
 </section>
 
@@ -85,39 +89,38 @@
   </div>
 </div>
 
-<!-- ================= COLLECTIONS ================= -->
-<section class="section-pad ed-collections" id="categories">
+<!-- ================= TRUST STRIP ================= -->
+<section class="ed-perks" aria-label="مزیت‌های خرید از عینک مهندس">
   <div class="container-lux">
-    <div class="section-head">
-      <div appReveal="up">
-        <span class="micro">01 — Collections</span>
-        <h2>برای هر نگاه،<br />یک قاب.</h2>
-        <p>از فریم‌های ظریف زنانه تا فریم‌های کلاسیک مردانه و عینک‌های مخصوص کار با نمایشگر؛ کالکشن مورد نیازت را انتخاب کن.</p>
-      </div>
-      <a routerLink="/shop" class="link-more" appReveal="left" [appRevealDelay]="140">همه عینک‌ها <span class="fas fa-arrow-left"></span></a>
-    </div>
-
-    <div class="ed-cats">
-      <a
-        class="ed-cat"
-        *ngFor="let t of types; let i = index; trackBy: trackById"
-        routerLink="/shop"
-        [queryParams]="{ typeId: t.id }"
-        appReveal="mask"
-        [appRevealDelay]="i * 130"
-      >
-        <img [src]="siteImg + categoryFor(t, i).image" [alt]="t.title" loading="lazy" appParallax="24" />
-        <span class="ed-cat-shade" aria-hidden="true"></span>
-        <div class="ed-cat-body">
-          <div class="ed-cat-text">
-            <span class="ed-cat-micro">{{ categoryFor(t, i).en }}</span>
-            <h3>{{ t.title }}</h3>
-            <p>{{ categoryFor(t, i).desc }}</p>
-          </div>
-          <span class="ed-cat-arrow"><span class="fas fa-arrow-left"></span></span>
+    <ul class="perks-grid">
+      <li *ngFor="let f of features; let i = index" appReveal="up" [appRevealDelay]="i * 70">
+        <span class="perk-ic" aria-hidden="true"><span class="fas" [ngClass]="f.icon"></span></span>
+        <div>
+          <strong>{{ f.title }}</strong>
+          <p>{{ f.desc }}</p>
         </div>
-      </a>
-    </div>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= COLLECTIONS ================= -->
+<section class="ed-collections" id="categories" aria-label="دسته‌بندی‌ها">
+  <div class="ed-cats">
+    <a
+      class="ed-cat"
+      *ngFor="let t of types; let i = index; trackBy: trackById"
+      routerLink="/shop"
+      [queryParams]="{ typeId: t.id }"
+      [attr.aria-label]="t.title"
+      appReveal="up"
+      [appRevealDelay]="i * 90"
+    >
+      <span class="ed-cat-shape" aria-hidden="true">
+        <img [src]="siteImg + frameImage(t)" alt="" width="460" height="180" />
+      </span>
+      <span class="ed-cat-name">{{ t.title }}</span>
+    </a>
   </div>
 </section>
 
@@ -155,12 +158,56 @@
   </div>
 </section>
 
+<!-- ================= LENS ATELIER ================= -->
+<section class="ed-lenses" id="services">
+  <span class="lenses-glow" aria-hidden="true"></span>
+  <div class="container-lux">
+    <div class="lenses-grid">
+      <div class="lenses-copy">
+        <span class="micro" appReveal="up">03 — Lens Atelier</span>
+        <h2 appReveal="up" [appRevealDelay]="80">عدسی‌ای که برای چشم تو ساخته می‌شود.</h2>
+        <p appReveal="up" [appRevealDelay]="150">
+          بعد از انتخاب فریم، کار ما تازه شروع می‌شود؛ نسخهٔ چشم‌پزشک را می‌گیریم، عدسی را با دستگاه دقیق روی فریم می‌نشانیم و
+          تحویل می‌دهیم.
+        </p>
+
+        <div class="lenses-cards">
+          <article class="lens-card" *ngFor="let l of lenses; let i = index" appReveal="up" [appRevealDelay]="180 + i * 70">
+            <span class="lens-ic" aria-hidden="true"><span class="fas" [ngClass]="l.icon"></span></span>
+            <h3>{{ l.title }}</h3>
+            <p>{{ l.desc }}</p>
+          </article>
+        </div>
+
+        <div class="lenses-actions" appReveal="up" [appRevealDelay]="420">
+          <a routerLink="/shop" class="btn-lux btn-lux-accent">انتخاب فریم و عدسی <span class="fas fa-arrow-left"></span></a>
+          <a href="tel:09153034355" class="lenses-phone">
+            <small>مشاوره با کارشناس عدسی</small>
+            <strong>۰۹۱۵ ۳۰۳ ۴۳۵۵</strong>
+          </a>
+        </div>
+      </div>
+
+      <figure class="lenses-media" appReveal="mask" [appRevealDelay]="120">
+        <img [src]="siteImg + 'lens-craft.jpg'" alt="پرتره ادیتوریال با نور سبز تیره؛ نگاهی دقیق به عدسی و وضوح دید" loading="lazy" width="1280" height="800" appParallax="18" />
+        <figcaption class="lenses-chip">
+          <span class="lens-chip-ic" aria-hidden="true"><span class="fas fa-circle-check"></span></span>
+          <span>
+            <strong>نصب عدسی تخصصی</strong>
+            <small>زیر نظر متخصص اپتومتری، با دستگاه دیجیتال</small>
+          </span>
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
 <!-- ================= 3D STUDIO ================= -->
 <section class="section-pad ed-studio">
   <div class="container-lux">
     <div class="studio-grid">
       <div class="studio-copy">
-        <span class="micro" appReveal="up">03 — 3D Studio</span>
+        <span class="micro" appReveal="up">04 — 3D Studio</span>
         <h2 appReveal="up" [appRevealDelay]="80">فریم را از هر زاویه ببین.</h2>
         <p appReveal="up" [appRevealDelay]="150">
           فریم انتخابی‌ات را در یک استودیوی سه‌بعدی بچرخان، جزئیات دسته، پل و ابرو را از نزدیک بررسی کن و عدسی دلخواه را
@@ -210,6 +257,7 @@
         <div class="studio-picker" *ngIf="featured.length > 1" role="tablist" aria-label="انتخاب فریم برای نمایش سه‌بعدی">
           <button
             type="button"
+            role="tab"
             *ngFor="let p of featured.slice(0, 4); let i = index"
             class="studio-dot"
             [class.active]="studioIndex === i"
@@ -241,7 +289,7 @@
       </div>
 
       <div class="tryon-body">
-        <span class="micro" appReveal="up">04 — Virtual Try-On</span>
+        <span class="micro" appReveal="up">05 — Virtual Try-On</span>
         <h2 appReveal="up" [appRevealDelay]="80">قبل از خرید،<br />روی صورتت امتحانش کن.</h2>
         <p appReveal="up" [appRevealDelay]="150">
           شک داری کدام فرم به چهره‌ات می‌آید؟ عکس چهره‌ات را آپلود کن یا دوربین را روشن کن؛ فریم را انتخاب کن،
@@ -273,10 +321,35 @@
   </div>
 </section>
 
+<!-- ================= LOOKBOOK ================= -->
+<section class="section-pad ed-lookbook" id="lookbook">
+  <div class="container-lux">
+    <div class="section-head">
+      <div appReveal="up">
+        <span class="micro">06 — Lookbook</span>
+        <h2>فریم‌ها، در دلِ روزمرگی.</h2>
+        <p>از یک صبح آرام تا ساعت‌های طولانی کار؛ نگاهی به زندگی واقعی با فریم‌های عینک مهندس.</p>
+      </div>
+      <a routerLink="/shop" class="link-more" appReveal="left" [appRevealDelay]="140">دیدن همه فریم‌ها <span class="fas fa-arrow-left"></span></a>
+    </div>
+
+    <div class="lookbook-grid">
+      <figure class="look-tile look-tile--detail" *ngFor="let lb of lookbook; let i = index" appReveal="mask" [appRevealDelay]="i * 110">
+        <img [src]="siteImg + lb.image" [alt]="lb.alt" loading="lazy" width="1280" height="960" [appParallax]="i === 0 ? 18 : 10" />
+        <figcaption>
+          <span class="look-tag">{{ lb.tag }}</span>
+          <strong>{{ lb.title }}</strong>
+          <small>{{ lb.desc }}</small>
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
 <!-- ================= EDITORIAL / ABOUT ================= -->
 <section class="section-pad ed-about" id="about">
   <div class="container-lux">
-    <span class="micro" appReveal="up">05 — The House</span>
+    <span class="micro" appReveal="up">07 — The House</span>
     <h2 class="about-statement" appReveal="up" [appRevealDelay]="80">
       وضوح، یک <span class="hl-marker">انتخاب</span> است.
     </h2>
@@ -309,7 +382,7 @@
           </div>
         </div>
         <figure class="about-figure" appReveal="mask" [appRevealDelay]="120">
-          <img [src]="siteImg + 'cat-study.png'" alt="کالکشن عینک طبی عینک مهندس" loading="lazy" appParallax="20" />
+          <img [src]="siteImg + 'hero-optical.jpg'" alt="مدل با عینک طبی طلایی از کالکشن عینک مهندس" loading="lazy" width="1280" height="960" appParallax="20" />
           <figcaption class="micro">MSN OPTIC — Lookbook 1405</figcaption>
         </figure>
       </div>
@@ -322,7 +395,7 @@
   <div class="container-lux">
     <div class="section-head">
       <div appReveal="up">
-        <span class="micro">06 — Brands</span>
+        <span class="micro">08 — Brands</span>
         <h2>همکاری با نام‌های ماندگار</h2>
         <p>هر برند، امضای خاص خودش را دارد؛ از کلاسیک‌های جاودان تا طراحی‌های لوکس و امروزی.</p>
       </div>
@@ -338,6 +411,7 @@
         [appRevealDelay]="(i % 5) * 70"
       >
         <span class="brand-index font-serif">{{ (i + 1) < 10 ? '0' + (i + 1) : (i + 1) }}</span>
+        <span class="brand-mono" aria-hidden="true">{{ b.title.charAt(0) }}</span>
         <h3>{{ b.title }}</h3>
         <p>{{ b.summary }}</p>
         <span class="brand-go"><span class="fas fa-arrow-left"></span></span>
@@ -351,21 +425,25 @@
   <div class="container-lux">
     <div class="section-head">
       <div appReveal="up">
-        <span class="micro">07 — Voices</span>
+        <span class="micro">09 — Voices</span>
         <h2>آن‌ها از نگاه تازه‌شان می‌گویند</h2>
       </div>
     </div>
 
     <div class="ed-quotes">
       <figure class="ed-quote" *ngFor="let t of testimonials; let i = index" appReveal="up" [appRevealDelay]="i * 110">
-        <div class="quote-stars">
-          <span class="fas fa-star"></span><span class="fas fa-star"></span><span class="fas fa-star"></span>
-          <span class="fas fa-star"></span><span class="fas fa-star"></span>
+        <span class="quote-mark" aria-hidden="true">”</span>
+        <div class="quote-stars" role="img" aria-label="امتیاز ۵ از ۵">
+          <span class="fas fa-star" aria-hidden="true"></span><span class="fas fa-star" aria-hidden="true"></span><span class="fas fa-star" aria-hidden="true"></span>
+          <span class="fas fa-star" aria-hidden="true"></span><span class="fas fa-star" aria-hidden="true"></span>
         </div>
         <blockquote>{{ t.text }}</blockquote>
         <figcaption>
-          <strong>{{ t.name }}</strong>
-          <span class="micro">{{ t.role }}</span>
+          <span class="quote-avatar" aria-hidden="true">{{ t.name.charAt(0) }}</span>
+          <span class="quote-who">
+            <strong>{{ t.name }}</strong>
+            <span class="micro">{{ t.role }}</span>
+          </span>
         </figcaption>
       </figure>
     </div>

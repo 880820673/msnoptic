@@ -23,8 +23,15 @@
   position: relative;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  background: #ebeae5;
-  border: 1px solid rgba(14, 14, 14, 0.06);
+  background: linear-gradient(160deg, #f2f0ea 0%, var(--brand-tint) 100%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+  transition: box-shadow 0.45s var(--ease), border-color 0.45s var(--ease);
+}
+.pcard:hover .pcard-media {
+  border-color: var(--brand-ring);
+  box-shadow: 0 34px 60px -32px rgba(10, 60, 50, 0.42);
 }
 .pcard-media-link {
   position: absolute;
@@ -46,13 +53,15 @@
   top: 12px;
   inset-inline-start: 12px;
   z-index: 2;
-  padding: 3px 8px;
-  background: rgba(255, 255, 255, 0.85);
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 18px -10px rgba(10, 60, 50, 0.4);
   font-size: 9.5px;
   font-weight: 500;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--ink);
+  color: var(--brand-strong);
   pointer-events: none;
 }
 
@@ -86,27 +95,30 @@
   transition: background 0.25s, color 0.25s, transform 0.3s var(--ease);
 }
 .pcard-ico {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--line);
-  color: var(--ink);
+  color: var(--brand-strong);
+  box-shadow: 0 8px 18px -10px rgba(10, 60, 50, 0.35);
 }
 .pcard-ico:hover {
-  background: var(--ink);
+  background: var(--brand);
+  border-color: var(--brand);
   color: #fff;
 }
 .pcard-add {
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  background: var(--grad-brand);
+  border: 1px solid transparent;
   color: #fff;
+  box-shadow: var(--shadow-brand);
 }
 .pcard-add:hover {
   background: #fff;
-  color: var(--ink);
+  color: var(--brand);
   transform: scale(1.08) rotate(90deg);
 }
 .pcard-add.added {
-  background: #2f6b4f;
-  border-color: #2f6b4f;
+  background: var(--grad-warm);
+  border-color: transparent;
   color: #fff;
 }
 
@@ -154,7 +166,7 @@
   overflow: hidden;
 }
 .pcard-title a:hover {
-  opacity: 0.62;
+  color: var(--brand);
 }
 .pcard-foot {
   display: flex;
@@ -174,7 +186,7 @@
 .pcard-price strong {
   font-size: 15px;
   font-weight: 500;
-  color: var(--ink);
+  color: var(--brand-strong);
 }
 .pcard-price small {
   font-size: 10.5px;
@@ -194,7 +206,7 @@
   font-size: 9px;
 }
 .pcard-link:hover {
-  color: var(--ink);
+  color: var(--brand);
   gap: 10px;
 }
 

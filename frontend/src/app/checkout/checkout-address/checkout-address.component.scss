@@ -28,7 +28,7 @@
   font-family: var(--font);
   font-size: 12.5px;
   cursor: pointer;
-  transition: all 0.22s var(--ease);
+  transition: background 0.22s var(--ease), color 0.22s var(--ease), transform 0.22s var(--ease), box-shadow 0.22s var(--ease);
 }
 .mini-add:hover {
   background: var(--accent);

@@ -1,1 +1,8 @@
 @use '../login/login.component.scss' as *;
+
+.field-hint {
+  margin: -10px 2px 16px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.9;
+}

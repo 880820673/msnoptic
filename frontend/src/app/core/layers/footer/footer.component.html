@@ -6,8 +6,8 @@
         <h3>اولین نفری باشید که کالکشن‌های تازه را می‌بیند</h3>
         <p>هر هفته یک ایمیل کوتاه درباره فریم‌های تازه، تخفیف‌های ویژه و راهنمای انتخاب فریم مناسب فرم صورتتان.</p>
       </div>
-      <form class="cta-form" (submit)="$event.preventDefault()">
-        <input type="email" placeholder="ایمیل خود را وارد کنید" aria-label="ایمیل" />
+      <form class="cta-form" (submit)="onNewsletterSubmit($event)" novalidate>
+        <input type="email" placeholder="ایمیل خود را وارد کنید" aria-label="ایمیل" required />
         <button type="submit" class="cta-submit">عضویت <span class="fas fa-arrow-left"></span></button>
       </form>
     </div>
@@ -39,7 +39,7 @@
       </div>
 
       <div class="footer-col">
-        <h5>دسترسی سریع</h5>
+        <h3>دسترسی سریع</h3>
         <a routerLink="/">صفحه نخست</a>
         <a routerLink="/shop">فروشگاه عینک</a>
         <a routerLink="/try-on">تست فریم مجازی</a>
@@ -48,7 +48,7 @@
       </div>
 
       <div class="footer-col">
-        <h5>دسته‌بندی‌ها</h5>
+        <h3>دسته‌بندی‌ها</h3>
         <a routerLink="/shop" [queryParams]="{ typeId: 1 }">عینک طبی زنانه</a>
         <a routerLink="/shop" [queryParams]="{ typeId: 2 }">عینک طبی مردانه</a>
         <a routerLink="/shop" [queryParams]="{ typeId: 3 }">عینک کامپیوتر</a>
@@ -56,7 +56,7 @@
       </div>
 
       <div class="footer-col">
-        <h5>راهنمای خرید</h5>
+        <h3>راهنمای خرید</h3>
         <a routerLink="/try-on">تست فریم روی چهره</a>
         <a href="#">راهنمای انتخاب فرم صورت</a>
         <a href="#">شرایط ضمانت و اصالت</a>
@@ -64,7 +64,7 @@
       </div>
 
       <div class="footer-col contact-col">
-        <h5>تماس با ما</h5>
+        <h3>تماس با ما</h3>
         <a href="tel:09153034355" class="phone-link"><span class="fas fa-phone"></span> ۰۹۱۵ ۳۰۳ ۴۳۵۵</a>
         <span><span class="far fa-envelope"></span> info@msnoptic.com</span>
         <span><span class="fas fa-location-dot"></span> تهران، فروشگاه عینک مهندس</span>

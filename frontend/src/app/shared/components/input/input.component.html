@@ -3,7 +3,8 @@
   <input
     #input
     [type]="type"
-    [ngClass]="controlDir && controlDir?.control && controlDir?.control?.touched && controlDir.control.dirty ? (controlDir.control.invalid ? 'is-invalid' : 'is-valid') : null"
+    [ngClass]="controlDir && controlDir?.control && controlDir?.control?.touched ? (controlDir.control.invalid ? 'is-invalid' : 'is-valid') : null"
+    [attr.aria-invalid]="controlDir && controlDir?.control && controlDir.control.touched && controlDir.control.invalid ? 'true' : null"
     [disabled]="disabled"
     (input)="onChange($any($event.target).value)"
     (blur)="onTouched()"
@@ -11,9 +12,10 @@
     class="form-control"
     [placeholder]="placeholder"
   />
-  <div class="field-error" *ngIf="controlDir && controlDir.control && controlDir.control.invalid && controlDir.control.touched && controlDir.control.dirty">
+  <div class="field-error" *ngIf="controlDir && controlDir.control && controlDir.control.invalid && controlDir.control.touched">
     <span *ngIf="controlDir?.control?.getError('required')">وارد کردن {{ label }} الزامی است</span>
     <span *ngIf="controlDir?.control?.getError('minlength')">{{ label }} کوتاه‌تر از حد مجاز است</span>
     <span *ngIf="controlDir?.control?.getError('maxlength')">{{ label }} طولانی‌تر از حد مجاز است</span>
+    <span *ngIf="controlDir?.control?.getError('pattern') && !controlDir?.control?.getError('minlength')">{{ label === 'کلمه عبور' ? 'کلمه عبور باید حداقل ۶ کاراکتر و شامل حرف، عدد و یک نماد (مثل ! یا @) باشد' : (label + ' با قالب مجاز هم‌خوانی ندارد') }}</span>
   </div>
 </div>
