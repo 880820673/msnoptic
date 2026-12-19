@@ -1,6 +1,8 @@
+const apiHost = typeof window !== 'undefined' && window.location ? window.location.hostname : 'localhost';
+
 export const environment = {
   production: true,
-  backendUrl: 'http://localhost:9001/api',
+  backendUrl: `http://${apiHost}:9001/api`,
   keyLocalStorageBasket: 'basket_item',
   keySaveUser: 'user_token'
 };

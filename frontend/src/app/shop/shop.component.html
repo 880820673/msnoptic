@@ -31,6 +31,7 @@
     <button class="filter-toggle" type="button" (click)="filtersOpen = !filtersOpen">
       <span class="fas fa-sliders"></span>
       فیلترها
+      <span class="filter-toggle-count" *ngIf="activeChips.length">{{ activeChips.length }}</span>
     </button>
   </div>
 
@@ -42,12 +43,22 @@
           <span class="fas fa-times"></span>
         </button>
       </div>
-      <app-shop-filters (updateParams)="updateParams($event)"></app-shop-filters>
+      <app-shop-filters (updateParams)="updateParams($event)" (filterState)="onFilterState($event)"></app-shop-filters>
     </aside>
 
     <div class="side-overlay" *ngIf="filtersOpen" (click)="filtersOpen = false"></div>
 
     <div class="shop-content">
+      <div class="active-chips" *ngIf="activeChips.length" appReveal="fade">
+        <span class="active-chips-label">فیلترهای فعال</span>
+        <button type="button" class="chip-pill" *ngFor="let chip of activeChips" (click)="removeChip(chip.key)" [attr.aria-label]="'حذف فیلتر ' + chip.value">
+          <span class="chip-pill-key">{{ chip.label }}:</span>
+          <span class="chip-pill-val">{{ chip.value }}</span>
+          <span class="fas fa-xmark" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="chips-clear" (click)="onReset()">حذف همه</button>
+      </div>
+
       <div class="result-bar" appReveal="fade">
         <span *ngIf="!loading"><strong>{{ data?.count || 0 }}</strong> فریم</span>
         <span *ngIf="loading">در حال بارگذاری کالکشن...</span>

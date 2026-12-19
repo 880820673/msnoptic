@@ -1,42 +1,197 @@
 <div class="filters">
-  <div class="filter-group">
-    <h4 class="filter-title"><span class="fas fa-layer-group"></span> دسته‌بندی</h4>
-    <div class="chip-list">
-      <button type="button" class="chip" [class.active]="selectedTypeId === 0" (click)="selectType(0)">همه</button>
-      <button type="button" class="chip" *ngFor="let item of types" [class.active]="selectedTypeId === item.id" (click)="selectType(item.id)">
-        {{ item.title }}
-      </button>
-    </div>
+  <div class="filters-head">
+    <span class="filters-head-title">
+      <span class="filters-head-ic fas fa-sliders" aria-hidden="true"></span>
+      فیلترها
+    </span>
+    <button type="button" class="filters-clear" *ngIf="hasSelection" (click)="resetAll()">حذف همه</button>
   </div>
 
-  <div class="filter-group">
-    <h4 class="filter-title"><span class="fas fa-award"></span> برند</h4>
-    <div class="chip-list">
-      <button type="button" class="chip" [class.active]="selectedBrandId === 0" (click)="selectBrand(0)">همه</button>
-      <button type="button" class="chip" *ngFor="let item of brands" [class.active]="selectedBrandId === item.id" (click)="selectBrand(item.id)">
-        {{ item.title }}
-      </button>
+  <!-- مرتب‌سازی -->
+  <section class="f-group" [class.collapsed]="!sections.sort">
+    <button type="button" class="f-group-head" (click)="toggleSection('sort')" [attr.aria-expanded]="sections.sort">
+      <span class="f-group-title">
+        <span class="f-group-ic fas fa-arrow-down-wide-short" aria-hidden="true"></span>
+        مرتب‌سازی
+      </span>
+      <span class="f-group-chevron fas fa-chevron-down" aria-hidden="true"></span>
+    </button>
+    <div class="f-group-body" *ngIf="sections.sort">
+      <ul class="opt-list" role="radiogroup" aria-label="مرتب‌سازی نتایج">
+        <li *ngFor="let item of sortChoices">
+          <button
+            type="button"
+            class="opt opt--radio"
+            role="radio"
+            [attr.aria-checked]="activeSortKey === item.key"
+            [class.active]="activeSortKey === item.key"
+            (click)="selectSort(item)"
+          >
+            <span class="opt-radio" aria-hidden="true"></span>
+            <span class="opt-label">{{ item.title }}</span>
+          </button>
+        </li>
+      </ul>
     </div>
-  </div>
+  </section>
 
-  <div class="filter-group">
-    <h4 class="filter-title"><span class="fas fa-arrow-down-wide-short"></span> مرتب‌سازی</h4>
-    <div class="select-wrap">
-      <select (change)="onChangeSort($any($event.target).value)" aria-label="مرتب‌سازی">
-        <option [selected]="item.key === activeSort" [value]="item.key" *ngFor="let item of sortOptions">{{ item.title }}</option>
-      </select>
-      <span class="fas fa-chevron-down"></span>
-    </div>
-    <div class="select-wrap">
-      <select (change)="onChangeSortType($any($event.target).value)" aria-label="ترتیب قیمت">
-        <option [selected]="item.key === activeSortType" [value]="item.key" *ngFor="let item of sortTypeOptions">{{ item.title }}</option>
-      </select>
-      <span class="fas fa-chevron-down"></span>
-    </div>
-  </div>
+  <!-- محدوده قیمت -->
+  <section class="f-group" *ngIf="priceReady" [class.collapsed]="!sections.price">
+    <button type="button" class="f-group-head" (click)="toggleSection('price')" [attr.aria-expanded]="sections.price">
+      <span class="f-group-title">
+        <span class="f-group-ic fas fa-coins" aria-hidden="true"></span>
+        محدوده قیمت
+      </span>
+      <span class="f-group-chevron fas fa-chevron-down" aria-hidden="true"></span>
+    </button>
+    <div class="f-group-body" *ngIf="sections.price">
+      <div class="price-field">
+        <span class="price-field-label">از</span>
+        <input
+          class="price-field-input"
+          type="text"
+          inputmode="numeric"
+          [value]="priceFromText"
+          (input)="onPriceFromInput($event)"
+          (blur)="onPriceFromBlur()"
+          (keydown.enter)="onPriceFromBlur()"
+          aria-label="حداقل قیمت به تومان"
+        />
+        <span class="price-field-unit">تومان</span>
+      </div>
+      <div class="price-field">
+        <span class="price-field-label">تا</span>
+        <input
+          class="price-field-input"
+          type="text"
+          inputmode="numeric"
+          [value]="priceToText"
+          (input)="onPriceToInput($event)"
+          (blur)="onPriceToBlur()"
+          (keydown.enter)="onPriceToBlur()"
+          aria-label="حداکثر قیمت به تومان"
+        />
+        <span class="price-field-unit">تومان</span>
+      </div>
 
-  <button type="button" class="btn-lux btn-lux-ghost btn-reset" (click)="resetAll()">
-    <span class="fas fa-rotate-left"></span>
-    پاک کردن فیلترها
+      <div class="price-slider" dir="rtl">
+        <span class="price-track" aria-hidden="true"></span>
+        <span
+          class="price-fill"
+          aria-hidden="true"
+          [style.inset-inline-start.%]="priceLowPct"
+          [style.width.%]="priceHighPct - priceLowPct"
+        ></span>
+        <input
+          type="range"
+          class="price-range price-range--min"
+          [class.on-top]="priceMin > (priceBounds.min + priceBounds.max) / 2"
+          [min]="priceBounds.min"
+          [max]="priceBounds.max"
+          [step]="priceStep"
+          [value]="priceMin"
+          (input)="onPriceMinSlide($any($event.target).value)"
+          (change)="onPriceSlideEnd()"
+          aria-label="حداقل قیمت"
+        />
+        <input
+          type="range"
+          class="price-range price-range--max"
+          [min]="priceBounds.min"
+          [max]="priceBounds.max"
+          [step]="priceStep"
+          [value]="priceMax"
+          (input)="onPriceMaxSlide($any($event.target).value)"
+          (change)="onPriceSlideEnd()"
+          aria-label="حداکثر قیمت"
+        />
+      </div>
+      <div class="price-scale">
+        <span>ارزان‌ترین</span>
+        <span>گران‌ترین</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- دسته‌بندی -->
+  <section class="f-group" [class.collapsed]="!sections.type">
+    <button type="button" class="f-group-head" (click)="toggleSection('type')" [attr.aria-expanded]="sections.type">
+      <span class="f-group-title">
+        <span class="f-group-ic fas fa-layer-group" aria-hidden="true"></span>
+        دسته‌بندی
+      </span>
+      <span class="f-group-chevron fas fa-chevron-down" aria-hidden="true"></span>
+    </button>
+    <div class="f-group-body" *ngIf="sections.type">
+      <ul class="opt-list">
+        <li>
+          <button type="button" class="opt opt--nav" [class.active]="selectedTypeId === 0" [attr.aria-pressed]="selectedTypeId === 0" (click)="selectType(0)">
+            <span class="opt-dash" aria-hidden="true"></span>
+            <span class="opt-label">همه</span>
+          </button>
+        </li>
+        <li *ngFor="let item of types">
+          <button
+            type="button"
+            class="opt opt--nav"
+            [class.active]="selectedTypeId === item.id"
+            [attr.aria-pressed]="selectedTypeId === item.id"
+            (click)="selectType(item.id)"
+          >
+            <span class="opt-dash" aria-hidden="true"></span>
+            <span class="opt-label">{{ item.title }}</span>
+          </button>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- برند -->
+  <section class="f-group" [class.collapsed]="!sections.brand">
+    <button type="button" class="f-group-head" (click)="toggleSection('brand')" [attr.aria-expanded]="sections.brand">
+      <span class="f-group-title">
+        <span class="f-group-ic fas fa-award" aria-hidden="true"></span>
+        برند
+      </span>
+      <span class="f-group-chevron fas fa-chevron-down" aria-hidden="true"></span>
+    </button>
+    <div class="f-group-body" *ngIf="sections.brand">
+      <label class="brand-search" *ngIf="brands.length > 5">
+        <span class="fas fa-magnifying-glass" aria-hidden="true"></span>
+        <input
+          type="search"
+          [(ngModel)]="brandQuery"
+          [ngModelOptions]="{ standalone: true }"
+          placeholder="جستجوی برند"
+          aria-label="جستجوی برند"
+        />
+      </label>
+      <ul class="opt-list opt-list--scroll">
+        <li>
+          <button type="button" class="opt opt--check" [class.active]="selectedBrandId === 0" [attr.aria-pressed]="selectedBrandId === 0" (click)="selectBrand(0)">
+            <span class="opt-box" aria-hidden="true"><span class="fas fa-check"></span></span>
+            <span class="opt-label">همه</span>
+          </button>
+        </li>
+        <li *ngFor="let item of filteredBrands">
+          <button
+            type="button"
+            class="opt opt--check"
+            [class.active]="selectedBrandId === item.id"
+            [attr.aria-pressed]="selectedBrandId === item.id"
+            (click)="selectBrand(item.id)"
+          >
+            <span class="opt-box" aria-hidden="true"><span class="fas fa-check"></span></span>
+            <span class="opt-label">{{ item.title }}</span>
+          </button>
+        </li>
+      </ul>
+      <p class="brand-empty" *ngIf="brands.length > 5 && !filteredBrands.length">برندی با این نام پیدا نشد.</p>
+    </div>
+  </section>
+
+  <button type="button" class="btn-reset" (click)="resetAll()">
+    <span class="fas fa-rotate-left" aria-hidden="true"></span>
+    حذف همهٔ فیلترها
   </button>
 </div>

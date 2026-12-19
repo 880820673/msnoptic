@@ -41,7 +41,7 @@
   color: var(--accent);
   font-weight: 500;
   margin-inline-start: 4px;
-  border-bottom: 1px dashed rgba(255, 77, 36, 0.5);
+  border-bottom: 1px dashed rgba(17, 17, 17, 0.3);
   padding-bottom: 1px;
 }
 .auth-switch a:hover {
@@ -53,8 +53,8 @@
   border-radius: var(--radius-lg);
   padding: 44px 36px;
   background:
-    radial-gradient(60% 70% at 86% 12%, rgba(238, 242, 92, 0.75), transparent 70%),
-    linear-gradient(150deg, #e9e1ff 0%, #f3eee6 52%, #ffe3d3 100%);
+    radial-gradient(60% 70% at 86% 12%, rgba(255, 255, 255, 0.7), transparent 70%),
+    linear-gradient(150deg, #eceae5 0%, #f5f3ee 52%, #e6e0d7 100%);
   border: 1px solid var(--line);
   overflow: hidden;
   display: flex;
@@ -73,14 +73,14 @@
   height: 240px;
   top: -90px;
   inset-inline-start: -70px;
-  background: radial-gradient(circle, rgba(220, 210, 255, 0.95), transparent 68%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.9), transparent 68%);
 }
 .orb-2 {
   width: 200px;
   height: 200px;
   bottom: -80px;
   inset-inline-end: -50px;
-  background: radial-gradient(circle, rgba(255, 227, 211, 0.95), transparent 68%);
+  background: radial-gradient(circle, rgba(230, 222, 211, 0.9), transparent 68%);
 }
 .art-sticker {
   position: absolute;

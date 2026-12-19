@@ -10,6 +10,8 @@ public class GetAllProductsQuery : RequestParametersBasic, IRequest<PaginationRe
 {
     public int? BrandId { get; set; }
     public int? TypeId { get; set; }
+    public decimal? MinPrice { get; set; }
+    public decimal? MaxPrice { get; set; }
 
     public int HoursSaveData => 1; //1 hour save data 
 }

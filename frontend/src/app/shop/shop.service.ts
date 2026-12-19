@@ -32,12 +32,17 @@ export class ShopService {
   getProduct(id: number) {
     return this.http.get<IProduct>(`${this.backendUrl}/products/${id}`);
   }
+  getPriceRange(): Observable<{ minPrice: number; maxPrice: number }> {
+    return this.http.get<{ minPrice: number; maxPrice: number }>(`${this.backendUrl}/products/price-range`);
+  }
   private generateShopParams() {
     let params = new HttpParams();
     params = params.append('sort', this.shopParams?.sort);
     params = params.append('typeSort', this.shopParams?.typeSort);
     if (this.shopParams?.brandId && this.shopParams?.brandId > 0) params = params.append('brandId', this.shopParams?.brandId);
     if (this.shopParams?.typeId && this.shopParams?.typeId > 0) params = params.append('typeId', this.shopParams?.typeId);
+    if (this.shopParams?.minPrice != null && this.shopParams.minPrice > 0) params = params.append('minPrice', Math.round(this.shopParams.minPrice));
+    if (this.shopParams?.maxPrice != null && this.shopParams.maxPrice > 0) params = params.append('maxPrice', Math.round(this.shopParams.maxPrice));
     if (this.shopParams.search) params = params.append('search', this.shopParams?.search);
     params = params.append('pageIndex', this.shopParams?.pageIndex);
     params = params.append('pageSize', this.shopParams?.pageSize);

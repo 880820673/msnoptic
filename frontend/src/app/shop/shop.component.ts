@@ -6,6 +6,7 @@ import { ShopService } from './shop.service';
 import { HostListener } from '@angular/core';
 import { ShopParams } from '../shared/models/shopParams';
 import { ActivatedRoute } from '@angular/router';
+import { FilterChip, FilterKey, ShopFiltersComponent } from './shop-filters/shop-filters.component';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Default,
@@ -21,7 +22,9 @@ export class ShopComponent implements OnInit, OnDestroy {
   sidenavOpen = false;
   filtersOpen = false;
   loading = true;
+  activeChips: FilterChip[] = [];
   @ViewChild('search', { static: false }) searchTerm: ElementRef;
+  @ViewChild(ShopFiltersComponent, { static: false }) filters: ShopFiltersComponent;
 
   constructor(private shopService: ShopService, private route: ActivatedRoute) {
     const params = this.shopService.getShopParams();
@@ -35,8 +38,17 @@ export class ShopComponent implements OnInit, OnDestroy {
   updateParams(updated: boolean) {
     if (updated) {
       this.getProducts();
-      if (window.innerWidth < 960) this.filtersOpen = false;
+      if (window.innerWidth < 1024) this.filtersOpen = false;
     }
+  }
+
+  onFilterState(chips: FilterChip[]) {
+    this.activeChips = chips;
+  }
+
+  removeChip(key: FilterKey) {
+    if (key === 'search' && this.searchTerm) this.searchTerm.nativeElement.value = '';
+    this.filters?.removeFilter(key);
   }
 
   ngOnDestroy(): void {
@@ -59,6 +71,7 @@ export class ShopComponent implements OnInit, OnDestroy {
     this.shopParams = new ShopParams();
     this.shopService.updateShopParams(this.shopParams);
     if (this.searchTerm) this.searchTerm.nativeElement.value = '';
+    this.filters?.refreshState();
     this.getProducts();
   }
 
@@ -66,6 +79,7 @@ export class ShopComponent implements OnInit, OnDestroy {
     this.shopParams.search = this.searchTerm?.nativeElement?.value;
     this.shopParams.pageIndex = 1;
     this.shopService.updateShopParams(this.shopParams);
+    this.filters?.refreshState();
     this.getProducts();
   }
 

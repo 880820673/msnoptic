@@ -1,6 +1,7 @@
 ﻿using Application.Dtos.Products;
 using Application.Features.Products.Queries.Get;
 using Application.Features.Products.Queries.GetAll;
+using Application.Features.Products.Queries.GetPriceRange;
 using Microsoft.AspNetCore.Mvc;
 using Web.Common;
 
@@ -13,6 +14,12 @@ public class ProductsController : BaseApiController
         CancellationToken cancellationToken)
     {
         return Ok(await Mediator.Send(request, cancellationToken));
+    }
+
+    [HttpGet("price-range")]
+    public async Task<ActionResult<PriceRangeDto>> GetPriceRange(CancellationToken cancellationToken)
+    {
+        return Ok(await Mediator.Send(new GetPriceRangeQuery(), cancellationToken));
     }
 
     [HttpGet("{id:int}")]

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { Subscription } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
@@ -38,9 +38,27 @@ import { environment } from 'src/environments/environment';
     ])
   ]
 })
-export class HomeComponent implements OnInit, OnDestroy {
+export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
+  @ViewChild('brandTrack') brandTrack?: ElementRef<HTMLElement>;
+
   private subs = new Subscription();
   private heroTimer: ReturnType<typeof setInterval> | null = null;
+  private brandTimer: ReturnType<typeof setInterval> | null = null;
+  private brandRaf = 0;
+  private brandHover = false;
+  private brandFocus = false;
+  private readonly brandMs = 3800;
+  private readonly brandLogosById: { [key: number]: string } = {
+    1: 'rayban.svg',
+    2: 'persol.svg',
+    3: 'dior.svg',
+    4: 'fendi.svg',
+    5: 'bulgari.svg',
+    6: 'gucci.svg',
+    7: 'swarovski.svg',
+    8: 'milano.svg',
+    9: 'mango.svg'
+  };
   readonly heroMs = 6000;
   readonly siteImg = environment.backendUrl.replace(/\/api\/?$/, '') + '/images/site/';
   featured: IProduct[] = [];
@@ -57,13 +75,15 @@ export class HomeComponent implements OnInit, OnDestroy {
     { id: 5, title: 'عینک آفتابی مردانه' }
   ];
   brands: IBrand[] = [];
+  brandIndex = 0;
+  brandProgress = 0;
   loading = true;
 
   heroSlides: { image: string; en: string; alt: string; pos: string }[] = [
-    { image: 'cat-special.png', en: 'The Statement Edit', alt: 'مدل با عینک آفتابی بزرگ از کالکشن عینک مهندس', pos: '54% 32%' },
-    { image: 'hero-amber.jpg', en: 'Golden Hour', alt: 'مدل با عینک آفتابی کهربایی در نور طلایی غروب', pos: '46% 22%' },
-    { image: 'cat-nature.png', en: 'The Aviator Edit', alt: 'مدل با فریم خلبانی از کالکشن عینک مهندس', pos: '46% 21%' },
-    { image: 'hero-man.jpg', en: 'The Tailor Edit', alt: 'آقای با عینک طبی طلایی از کالکشن عینک مهندس', pos: '46% 14%' }
+    { image: 'cat-special.png', en: 'The Statement Edit', alt: 'مدل با عینک آفتابی بزرگ از کالکشن عینک مهندس', pos: '60% 32%' },
+    { image: 'hero-amber.jpg', en: 'Golden Hour', alt: 'مدل با عینک آفتابی کهربایی در نور طلایی غروب', pos: '57% 30%' },
+    { image: 'cat-nature.png', en: 'The Aviator Edit', alt: 'مدل با فریم خلبانی از کالکشن عینک مهندس', pos: '60% 22%' },
+    { image: 'hero-man.jpg', en: 'The Tailor Edit', alt: 'آقای با عینک طبی طلایی از کالکشن عینک مهندس', pos: '56% 20%' }
   ];
 
   lenses = [
@@ -71,30 +91,6 @@ export class HomeComponent implements OnInit, OnDestroy {
     { icon: 'fa-shield-halved', title: 'فیلتر نور آبی', desc: 'کاهش خستگی چشم در ساعت‌های طولانی کار با نمایشگر.' },
     { icon: 'fa-sun', title: 'عدسی فتوسماتیک', desc: 'شفاف در فضای بسته، آفتابی در بیرون؛ همیشه همراه تو.' },
     { icon: 'fa-screwdriver-wrench', title: 'تنظیم و تعمیر فریم', desc: 'تنظیم پیچ و پل، تعویض لاستیک و پولیش حرفه‌ای فریم.' }
-  ];
-
-  lookbook = [
-    {
-      image: 'lookbook-detail.jpg',
-      tag: 'Still Life',
-      title: 'جزئیات دست‌ساز',
-      desc: 'استات و پیچ‌های دقیق، روی سنگ تراورتن',
-      alt: 'عینک اپتیکال روی سنگ تراورتن در نور طبیعی'
-    },
-    {
-      image: 'lookbook-laptop.jpg',
-      tag: 'Screen Days',
-      title: 'روزهای نمایشگر',
-      desc: 'با عدسی فیلتر نور آبی، راحت‌تر کار کن',
-      alt: 'خانم با عینک شفاف در استودیوی روشن کنار گیاهان آپارتمانی'
-    },
-    {
-      image: 'lookbook-man.jpg',
-      tag: 'Slow Morning',
-      title: 'صبح‌های آرام',
-      desc: 'فریم سبک برای مطالعه و روزمرگی',
-      alt: 'آقای با عینک طبی در حال مطالعه در کافه'
-    }
   ];
 
   categoryMeta: { [key: number]: { desc: string; image: string; tag: string; en: string } } = {
@@ -143,20 +139,6 @@ export class HomeComponent implements OnInit, OnDestroy {
     { name: 'سارا کریمی', role: 'طراح گرافیک', text: 'پشتیبانی خیلی حرفه‌ای بود؛ در انتخاب فرم مناسب صورتم کمکم کردند و نتیجه از انتظارم بهتر شد.' }
   ];
 
-  stats = [
-    { value: 9, suffix: '', label: 'برند اورجینال' },
-    { value: 24, suffix: '', label: 'ماه ضمانت اصالت' },
-    { value: 7, suffix: '', label: 'روز مهلت بازگشت' },
-    { value: 20, suffix: '٪', label: 'تخفیف اولین خرید' }
-  ];
-
-  aboutPoints = [
-    'فریم‌های اورجینال با کد محصول و کارت ضمانت ۲۴ ماهه',
-    'امکان نصب عدسی طبی نسخه‌دار، آفتابی و فیلتر نور آبی',
-    'تست فریم مجازی روی چهره قبل از خرید',
-    'بسته‌بندی هدیه‌ای همراه با کیف و دستمال مخصوص'
-  ];
-
   constructor(private shopService: ShopService, private basketService: BasketService, private toast: ToastrService) {}
 
   ngOnInit(): void {
@@ -166,8 +148,14 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.restartHeroTimer();
   }
 
+  ngAfterViewInit(): void {
+    this.restartBrandTimer();
+  }
+
   ngOnDestroy(): void {
     this.stopHeroTimer();
+    this.stopBrandTimer();
+    if (this.brandRaf) cancelAnimationFrame(this.brandRaf);
     this.subs.unsubscribe();
   }
 
@@ -189,6 +177,142 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   trackProduct(_index: number, item: IProduct) {
     return item.id;
+  }
+
+  trackBrand(_index: number, item: IBrand) {
+    return item.id;
+  }
+
+  brandLogo(brand: IBrand): string {
+    const byId = this.brandLogosById[brand?.id];
+    if (byId) return 'assets/images/brands/' + byId;
+    const title = brand?.title || '';
+    if (title.includes('پرسول')) return 'assets/images/brands/persol.svg';
+    if (title.includes('دیور')) return 'assets/images/brands/dior.svg';
+    if (title.includes('فندی')) return 'assets/images/brands/fendi.svg';
+    if (title.includes('بولگاری')) return 'assets/images/brands/bulgari.svg';
+    if (title.includes('گوچی')) return 'assets/images/brands/gucci.svg';
+    if (title.includes('سوارووسکی')) return 'assets/images/brands/swarovski.svg';
+    if (title.includes('میلانو')) return 'assets/images/brands/milano.svg';
+    if (title.includes('مانگو')) return 'assets/images/brands/mango.svg';
+    return 'assets/images/brands/rayban.svg';
+  }
+
+  onBrandEnter(): void {
+    this.brandHover = true;
+    this.syncBrandTimer();
+  }
+
+  onBrandLeave(): void {
+    this.brandHover = false;
+    this.syncBrandTimer();
+  }
+
+  onBrandFocusIn(): void {
+    this.brandFocus = true;
+    this.syncBrandTimer();
+  }
+
+  onBrandFocusOut(event: FocusEvent): void {
+    const host = event.currentTarget as HTMLElement | null;
+    const next = event.relatedTarget as Node | null;
+    if (!host || !next || !host.contains(next)) {
+      this.brandFocus = false;
+      this.syncBrandTimer();
+    }
+  }
+
+  onBrandKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      this.nextBrand();
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      this.prevBrand();
+    }
+  }
+
+  onBrandScroll(): void {
+    if (this.brandRaf) return;
+    this.brandRaf = requestAnimationFrame(() => {
+      this.brandRaf = 0;
+      const m = this.brandMetrics();
+      if (!m) return;
+      const rawIdx = m.el.scrollLeft / m.step;
+      const idx = Math.min(m.maxIndex, Math.max(0, Math.round(rawIdx)));
+      const progress = m.max > 0 ? Math.min(100, Math.max(0, (m.el.scrollLeft / m.max) * 100)) : 0;
+      if (Math.abs(rawIdx - idx) * m.step < 2 && idx !== this.brandIndex) this.brandIndex = idx;
+      if (Math.abs(progress - this.brandProgress) > 0.4) this.brandProgress = progress;
+    });
+  }
+
+  nextBrand(): void {
+    const m = this.brandMetrics();
+    if (!m || m.max <= 0) return;
+    const next = this.brandIndex >= m.maxIndex ? 0 : this.brandIndex + 1;
+    this.brandIndex = next;
+    this.scrollBrandTo(Math.min(m.max, next * m.step));
+  }
+
+  prevBrand(): void {
+    const m = this.brandMetrics();
+    if (!m || m.max <= 0) return;
+    const prev = this.brandIndex <= 0 ? m.maxIndex : this.brandIndex - 1;
+    this.brandIndex = prev;
+    this.scrollBrandTo(Math.min(m.max, prev * m.step));
+  }
+
+  private scrollBrandTo(left: number): void {
+    const el = this.brandTrack?.nativeElement;
+    if (!el) return;
+    el.scrollTo({ left, behavior: this.prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  private brandMetrics(): { el: HTMLElement; step: number; max: number; maxIndex: number } | null {
+    const el = this.brandTrack?.nativeElement;
+    if (!el) return null;
+    const first = el.querySelector('.brand-slide') as HTMLElement | null;
+    const step = first ? first.getBoundingClientRect().width : el.clientWidth;
+    if (!step) return null;
+    const max = Math.max(0, el.scrollWidth - el.clientWidth);
+    const perView = Math.max(1, Math.round(el.clientWidth / step));
+    const maxIndex = Math.max(0, this.brands.length - perView);
+    return { el, step, max, maxIndex };
+  }
+
+  private restartBrandTimer(): void {
+    this.stopBrandTimer();
+    if (this.prefersReducedMotion()) return;
+    this.brandTimer = setInterval(() => this.advanceBrands(), this.brandMs);
+  }
+
+  private stopBrandTimer(): void {
+    if (this.brandTimer) {
+      clearInterval(this.brandTimer);
+      this.brandTimer = null;
+    }
+  }
+
+  private syncBrandTimer(): void {
+    if (this.brandHover || this.brandFocus) {
+      this.stopBrandTimer();
+    } else {
+      this.restartBrandTimer();
+    }
+  }
+
+  private advanceBrands(): void {
+    if (this.brandHover || this.brandFocus) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const m = this.brandMetrics();
+    if (!m || m.max <= 0 || this.brands.length < 2) return;
+    const next = this.brandIndex >= m.maxIndex ? 0 : this.brandIndex + 1;
+    this.brandIndex = next;
+    this.scrollBrandTo(Math.min(m.max, next * m.step));
+  }
+
+  private prefersReducedMotion(): boolean {
+    return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   selectHero(index: number) {
@@ -268,7 +392,16 @@ export class HomeComponent implements OnInit, OnDestroy {
   private loadBrands() {
     const sub$ = this.shopService.getBrands(false).subscribe({
       next: (res) => {
-        if (res?.length) this.brands = res;
+        if (res?.length) {
+          this.brands = res;
+          this.brandIndex = 0;
+          this.brandProgress = 0;
+          setTimeout(() => {
+            const el = this.brandTrack?.nativeElement;
+            if (el) el.scrollLeft = 0;
+            this.onBrandScroll();
+          });
+        }
       },
       error: () => {}
     });

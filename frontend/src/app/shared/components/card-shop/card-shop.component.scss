@@ -31,7 +31,7 @@
 }
 .pcard:hover .pcard-media {
   border-color: var(--brand-ring);
-  box-shadow: 0 34px 60px -32px rgba(10, 60, 50, 0.42);
+  box-shadow: 0 34px 60px -32px rgba(20, 18, 14, 0.42);
 }
 .pcard-media-link {
   position: absolute;
@@ -56,7 +56,7 @@
   padding: 4px 12px;
   border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 8px 18px -10px rgba(10, 60, 50, 0.4);
+  box-shadow: 0 8px 18px -10px rgba(20, 18, 14, 0.4);
   font-size: 9.5px;
   font-weight: 500;
   letter-spacing: 0.18em;
@@ -98,7 +98,7 @@
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--line);
   color: var(--brand-strong);
-  box-shadow: 0 8px 18px -10px rgba(10, 60, 50, 0.35);
+  box-shadow: 0 8px 18px -10px rgba(20, 18, 14, 0.35);
 }
 .pcard-ico:hover {
   background: var(--brand);

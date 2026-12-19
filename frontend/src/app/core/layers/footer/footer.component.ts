@@ -13,6 +13,11 @@ export class FooterComponent implements OnInit {
   ngOnInit(): void {
   }
 
+  scrollTop(): void {
+    const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  }
+
   onNewsletterSubmit(event: Event) {
     event.preventDefault();
     const form = event.target as HTMLFormElement;

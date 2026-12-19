@@ -1,12 +1,85 @@
 /* ================= MSN Optic / عینک مهندس — Fleuris Light Editorial Design System ================= */
-/* Vazir (v18) — famous Persian UI typeface, full weight range */
+/* Dana FaNum — modern Persian UI/body family with Persian digits */
 @font-face {
-  font-family: 'Vazir';
+  font-family: 'Dana FaNum';
   font-style: normal;
   font-weight: 100;
   font-display: swap;
-  src: url('./assets/fonts/vazir/Vazir-Thin.woff2') format('woff2'), url('./assets/fonts/vazir/Vazir-Thin.woff') format('woff');
+  src: url('./assets/fonts/dana/dana-fanum-thin.woff2') format('woff2');
 }
+@font-face {
+  font-family: 'Dana FaNum';
+  font-style: normal;
+  font-weight: 200;
+  font-display: swap;
+  src: url('./assets/fonts/dana/dana-fanum-extralight.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Dana FaNum';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('./assets/fonts/dana/dana-fanum-light.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Dana FaNum';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/dana/dana-fanum-regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Dana FaNum';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./assets/fonts/dana/dana-fanum-medium.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Dana FaNum';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./assets/fonts/dana/dana-fanum-demibold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Dana FaNum';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/dana/dana-fanum-bold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Dana FaNum';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('./assets/fonts/dana/dana-fanum-extrabold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Dana FaNum';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('./assets/fonts/dana/dana-fanum-black.woff2') format('woff2');
+}
+/* BZar — calligraphic Persian display face for editorial headlines */
+@font-face {
+  font-family: 'BZar';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/bzar/BZar.woff') format('woff');
+}
+/* Shams — light modern display alternative */
+@font-face {
+  font-family: 'Shams';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/bzar/Shams.woff') format('woff');
+}
+/* Vazir (v18) — kept as secondary fallback */
 @font-face {
   font-family: 'Vazir';
   font-style: normal;
@@ -37,60 +110,61 @@
 }
 
 :root {
-  --bg: #f7f5f0;
-  --bg-2: #efece4;
+  --bg: #f5f3ee;
+  --bg-2: #ece9e2;
   --surface: #ffffff;
-  --surface-soft: #f8f7f3;
-  --surface-tint: #f0eee8;
+  --surface-soft: #faf9f6;
+  --surface-tint: #efede8;
   --paper: #ffffff;
-  --ink: #12100e;
-  --ink-soft: #3b3833;
-  --muted: #6b665d;
-  --line: rgba(18, 16, 14, 0.1);
-  --line-strong: rgba(18, 16, 14, 0.22);
+  --ink: #111111;
+  --ink-soft: #3a3936;
+  --muted: #6f6c66;
+  --line: rgba(17, 17, 17, 0.1);
+  --line-strong: rgba(17, 17, 17, 0.24);
 
-  /* ---- brand palette: deep teal + amber + terracotta ---- */
-  --brand: #0f7a68;
-  --brand-strong: #0a5b4e;
-  --brand-bright: #14a58c;
-  --brand-2: #e39a2d;
-  --brand-3: #d4533c;
-  --brand-soft: #e3f3ee;
-  --brand-tint: #f0f9f6;
-  --brand-ring: rgba(15, 122, 104, 0.2);
-  --grad-brand: linear-gradient(135deg, #0a5b4e 0%, #0f7a68 45%, #14a58c 100%);
-  --grad-warm: linear-gradient(135deg, #e39a2d 0%, #d4533c 100%);
-  --grad-soft: linear-gradient(135deg, #f0f9f6 0%, #fdf5e6 100%);
+  /* ---- brand palette: editorial noir — ink black + bone ivory + quiet champagne ---- */
+  --brand: #141414;
+  --brand-strong: #000000;
+  --brand-bright: #3a3a3a;
+  --brand-2: #d3c5ae;
+  --brand-3: #a38f73;
+  --brand-soft: #eae8e3;
+  --brand-tint: #f6f4f0;
+  --brand-ring: rgba(17, 17, 17, 0.2);
+  --grad-brand: linear-gradient(135deg, #0a0a0a 0%, #1d1d1d 50%, #383838 100%);
+  --grad-warm: linear-gradient(135deg, #2c2c2c 0%, #0d0d0d 100%);
+  --grad-soft: linear-gradient(135deg, #f6f4f0 0%, #ece8e0 100%);
 
-  --accent: #0f7a68;
-  --accent-dark: #0a5b4e;
-  --accent-soft: #e3f3ee;
-  /* pastel tints used by editorial blocks */
-  --yellow: #f8edd6;
-  --yellow-soft: #fdf6e8;
-  --lilac: #ece7f6;
-  --lilac-soft: #f4f1fb;
-  --mint: #dff0ea;
-  --mint-soft: #eef8f4;
-  --sky: #e2ecf5;
-  --sky-soft: #eff5fa;
-  --peach: #f7e6dc;
-  --peach-soft: #fbf2ec;
-  --champagne: #c9a96a;
+  --accent: #141414;
+  --accent-dark: #000000;
+  --accent-soft: #eae8e3;
+  /* muted paper tints used by editorial blocks */
+  --yellow: #ede8dd;
+  --yellow-soft: #f8f6f1;
+  --lilac: #eae9ec;
+  --lilac-soft: #f4f3f5;
+  --mint: #e6eae5;
+  --mint-soft: #f3f5f2;
+  --sky: #e5e8ec;
+  --sky-soft: #f2f3f5;
+  --peach: #efe4d9;
+  --peach-soft: #f8f2ed;
+  --champagne: #cbbda5;
   --radius-sm: 10px;
   --radius: 16px;
   --radius-lg: 26px;
   --radius-pill: 999px;
-  --font: 'Vazir', Tahoma, 'Segoe UI', sans-serif;
+  --font: 'Dana FaNum', 'Vazir', Tahoma, 'Segoe UI', sans-serif;
+  --font-head: 'BZar', 'Dana FaNum', Tahoma, sans-serif;
   --font-display: Georgia, 'Times New Roman', serif;
-  --shadow-card: 0 32px 70px -42px rgba(10, 60, 50, 0.4);
-  --shadow-soft: 0 16px 40px -26px rgba(10, 60, 50, 0.32);
-  --shadow-brand: 0 16px 34px -16px rgba(15, 122, 104, 0.55);
+  --shadow-card: 0 32px 70px -42px rgba(20, 18, 14, 0.34);
+  --shadow-soft: 0 16px 40px -26px rgba(20, 18, 14, 0.26);
+  --shadow-brand: 0 16px 34px -16px rgba(17, 17, 17, 0.45);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --nav-h: 104px;
 
   /* ---- optical glass layer ---- */
-  --grad-dark: linear-gradient(150deg, #06231f 0%, #0a3f36 46%, #0f5e50 100%);
+  --grad-dark: linear-gradient(150deg, #0b0b0b 0%, #161616 46%, #262626 100%);
   --grad-sheen: linear-gradient(115deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.42) 50%, rgba(255, 255, 255, 0) 70%);
   --grad-edge: linear-gradient(135deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, 0.22) 100%);
   --glass-bg: rgba(255, 255, 255, 0.68);
@@ -98,7 +172,7 @@
   --glass-dark: rgba(255, 255, 255, 0.08);
   --glass-dark-border: rgba(255, 255, 255, 0.18);
   --focus-ring: 3px solid var(--brand-strong);
-  --focus-ring-dark: 3px solid #ffd58a;
+  --focus-ring-dark: 3px solid #efe6d6;
 }
 
 *,
@@ -119,8 +193,8 @@ body {
   color: var(--ink);
   background-color: var(--bg);
   background-image:
-    radial-gradient(1100px 620px at 88% -8%, rgba(20, 165, 140, 0.12), transparent 62%),
-    radial-gradient(900px 520px at 4% 2%, rgba(227, 154, 45, 0.12), transparent 60%);
+    radial-gradient(1100px 620px at 88% -8%, rgba(17, 17, 17, 0.045), transparent 62%),
+    radial-gradient(900px 520px at 4% 2%, rgba(203, 189, 165, 0.16), transparent 60%);
   background-attachment: fixed;
   background-repeat: no-repeat;
   overflow-x: clip;
@@ -133,6 +207,17 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 500;
   line-height: 1.35;
   letter-spacing: -0.01em;
+}
+.section-head h2,
+.lenses-head h2,
+.lenses-copy h2,
+.studio-copy h2,
+.tryon-body h2,
+.cta-copy h3 {
+  font-family: var(--font-head) !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.55 !important;
 }
 p {
   font-weight: 300;
@@ -156,7 +241,6 @@ p {
 }
 .ed-hero :focus-visible,
 .nav-wrap.overlay:not(.scrolled):focus-within :focus-visible,
-.ed-lenses :focus-visible,
 .site-footer-dark :focus-visible {
   outline: var(--focus-ring-dark) !important;
 }
@@ -358,12 +442,12 @@ p {
 .btn-lux-primary:hover {
   color: #fff;
   transform: translateY(-2px);
-  box-shadow: 0 20px 40px -16px rgba(15, 122, 104, 0.62);
+  box-shadow: 0 20px 40px -16px rgba(17, 17, 17, 0.5);
 }
 .btn-lux-accent {
   background: var(--grad-warm);
   color: #fff;
-  box-shadow: 0 16px 34px -16px rgba(212, 83, 60, 0.55);
+  box-shadow: 0 16px 34px -16px rgba(17, 17, 17, 0.42);
 }
 .btn-lux-accent:hover {
   color: #fff;
@@ -393,7 +477,7 @@ p {
 .btn-lux-gold {
   background: var(--grad-warm);
   color: #fff;
-  box-shadow: 0 16px 34px -16px rgba(212, 83, 60, 0.55);
+  box-shadow: 0 16px 34px -16px rgba(17, 17, 17, 0.42);
 }
 .btn-lux-gold:hover {
   color: #fff;
@@ -1744,7 +1828,7 @@ ngx-spinner .square-jelly-box > div {
 }
 .site-shell app-basket .summary-cta:hover,
 .site-shell app-checkout-payment .pay-btn:hover {
-  box-shadow: 0 20px 44px -16px rgba(15, 122, 104, 0.62) !important;
+  box-shadow: 0 20px 44px -16px rgba(17, 17, 17, 0.55) !important;
   transform: translateY(-2px) !important;
 }
 .site-shell app-basket .tryon-chip {
@@ -1868,7 +1952,7 @@ ngx-spinner .square-jelly-box > div {
 }
 .site-shell app-input .field .form-control.is-invalid {
   border-color: var(--brand-3) !important;
-  box-shadow: 0 0 0 3px rgba(212, 83, 60, 0.16) !important;
+  box-shadow: 0 0 0 3px rgba(180, 48, 31, 0.16) !important;
 }
 .site-shell app-input .field .form-control.is-valid {
   border-color: var(--brand-bright) !important;
@@ -1983,4 +2067,18 @@ ngx-spinner .square-jelly-box > div {
 }
 .site-shell app-orders .table td .btn-sm {
   border-radius: 10px !important;
+}
+
+/* ================= PAGE TITLES — BZar display ================= */
+.shop-hero h1,
+.tryon-head h1,
+.site-shell app-basket .basket-head h1,
+.site-shell app-login .auth-card h1,
+.site-shell app-register .auth-card h1,
+.site-shell app-profile .profile-head h1,
+.site-shell app-checkout .checkout-head h1 {
+  font-family: var(--font-head) !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.55 !important;
 }

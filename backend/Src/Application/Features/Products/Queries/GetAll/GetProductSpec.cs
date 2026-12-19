@@ -74,6 +74,10 @@ public class Expression
             &&
             (!specParams.BrandId.HasValue || x.ProductBrandId == specParams.BrandId.Value)
             &&
-            (!specParams.TypeId.HasValue || x.ProductTypeId == specParams.TypeId.Value);
+            (!specParams.TypeId.HasValue || x.ProductTypeId == specParams.TypeId.Value)
+            &&
+            (!specParams.MinPrice.HasValue || x.Price >= specParams.MinPrice.Value)
+            &&
+            (!specParams.MaxPrice.HasValue || x.Price <= specParams.MaxPrice.Value);
     }
 }

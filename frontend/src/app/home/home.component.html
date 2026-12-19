@@ -76,19 +76,6 @@
   </div>
 </section>
 
-<!-- ================= TICKER ================= -->
-<div class="ed-ticker" aria-hidden="true">
-  <div class="ticker-track">
-    <span *ngFor="let w of [1, 2]">
-      <b>MSN OPTIC</b><i>—</i>
-      <b>Original Frames</b><i>—</i>
-      <b>Virtual Try-On</b><i>—</i>
-      <b>Code MSN20 / 20% Off</b><i>—</i>
-      <b>Est. 1394 — Tehran</b><i>—</i>
-    </span>
-  </div>
-</div>
-
 <!-- ================= TRUST STRIP ================= -->
 <section class="ed-perks" aria-label="مزیت‌های خرید از عینک مهندس">
   <div class="container-lux">
@@ -160,19 +147,24 @@
 
 <!-- ================= LENS ATELIER ================= -->
 <section class="ed-lenses" id="services">
-  <span class="lenses-glow" aria-hidden="true"></span>
   <div class="container-lux">
+    <span class="sec-ghost" aria-hidden="true">03</span>
+    <div class="lenses-head">
+      <div appReveal="up">
+        <span class="micro">Lens Atelier — 03</span>
+        <h2>عدسی‌ای که برای چشم تو ساخته می‌شود.</h2>
+      </div>
+      <p appReveal="up" [appRevealDelay]="120">
+        بعد از انتخاب فریم، کار ما تازه شروع می‌شود؛ نسخهٔ چشم‌پزشک را می‌گیریم، عدسی را با دستگاه دقیق روی فریم می‌نشانیم و
+        تحویل می‌دهیم.
+      </p>
+    </div>
+
     <div class="lenses-grid">
       <div class="lenses-copy">
-        <span class="micro" appReveal="up">03 — Lens Atelier</span>
-        <h2 appReveal="up" [appRevealDelay]="80">عدسی‌ای که برای چشم تو ساخته می‌شود.</h2>
-        <p appReveal="up" [appRevealDelay]="150">
-          بعد از انتخاب فریم، کار ما تازه شروع می‌شود؛ نسخهٔ چشم‌پزشک را می‌گیریم، عدسی را با دستگاه دقیق روی فریم می‌نشانیم و
-          تحویل می‌دهیم.
-        </p>
-
         <div class="lenses-cards">
-          <article class="lens-card" *ngFor="let l of lenses; let i = index" appReveal="up" [appRevealDelay]="180 + i * 70">
+          <article class="lens-card" *ngFor="let l of lenses; let i = index" appReveal="up" [appRevealDelay]="120 + i * 70">
+            <span class="lens-card-no font-serif" aria-hidden="true">{{ '0' + (i + 1) }}</span>
             <span class="lens-ic" aria-hidden="true"><span class="fas" [ngClass]="l.icon"></span></span>
             <h3>{{ l.title }}</h3>
             <p>{{ l.desc }}</p>
@@ -180,7 +172,7 @@
         </div>
 
         <div class="lenses-actions" appReveal="up" [appRevealDelay]="420">
-          <a routerLink="/shop" class="btn-lux btn-lux-accent">انتخاب فریم و عدسی <span class="fas fa-arrow-left"></span></a>
+          <a routerLink="/shop" class="btn-lux btn-lux-primary">انتخاب فریم و عدسی <span class="fas fa-arrow-left"></span></a>
           <a href="tel:09153034355" class="lenses-phone">
             <small>مشاوره با کارشناس عدسی</small>
             <strong>۰۹۱۵ ۳۰۳ ۴۳۵۵</strong>
@@ -189,7 +181,17 @@
       </div>
 
       <figure class="lenses-media" appReveal="mask" [appRevealDelay]="120">
-        <img [src]="siteImg + 'lens-craft.jpg'" alt="پرتره ادیتوریال با نور سبز تیره؛ نگاهی دقیق به عدسی و وضوح دید" loading="lazy" width="1280" height="800" appParallax="18" />
+        <div class="lens-stage" aria-hidden="true">
+          <span class="lens-orbit lens-orbit-1"></span>
+          <span class="lens-orbit lens-orbit-2"></span>
+          <span class="lens-orbit lens-orbit-3"></span>
+          <span class="lens-disc"><span class="lens-sheen"></span></span>
+          <span class="lens-note lens-note-1"><b>ضد انعکاس</b><small>AR Coating</small></span>
+          <span class="lens-note lens-note-2"><b>فیلتر نور آبی</b><small>Blue Light Filter</small></span>
+          <span class="lens-note lens-note-3"><b>ضد آفتاب</b><small>UV400</small></span>
+          <span class="lens-note lens-note-4"><b>ضریب شکست</b><small>1.67 High Index</small></span>
+          <span class="lens-stamp font-serif">Lens Atelier</span>
+        </div>
         <figcaption class="lenses-chip">
           <span class="lens-chip-ic" aria-hidden="true"><span class="fas fa-circle-check"></span></span>
           <span>
@@ -202,12 +204,56 @@
   </div>
 </section>
 
+<!-- ================= VIRTUAL TRY-ON ================= -->
+<section class="section-pad ed-tryon">
+  <div class="container-lux">
+    <span class="sec-ghost" aria-hidden="true">04</span>
+    <div class="tryon-grid">
+      <div class="tryon-photo" appReveal="mask">
+        <img [src]="siteImg + 'cat-sun.png'" alt="تست فریم مجازی عینک مهندس روی چهره" loading="lazy" appParallax="22" />
+        <span class="tryon-photo-tag micro">Virtual Try-On — Live Preview</span>
+      </div>
+
+      <div class="tryon-body">
+        <span class="micro" appReveal="up">04 — Virtual Try-On</span>
+        <h2 appReveal="up" [appRevealDelay]="80">قبل از خرید،<br />روی صورتت امتحانش کن.</h2>
+        <p appReveal="up" [appRevealDelay]="150">
+          شک داری کدام فرم به چهره‌ات می‌آید؟ عکس چهره‌ات را آپلود کن یا دوربین را روشن کن؛ فریم را انتخاب کن،
+          اندازه و زاویه‌اش را تنظیم کن و نتیجه را ذخیره کن.
+        </p>
+
+        <ol class="tryon-steps">
+          <li *ngFor="let s of tryonSteps; let i = index" appReveal="right" [appRevealDelay]="200 + i * 90">
+            <span class="step-n font-serif">{{ s.n }}</span>
+            <div>
+              <strong>{{ s.title }}</strong>
+              <small>{{ s.desc }}</small>
+            </div>
+          </li>
+        </ol>
+
+        <div class="tryon-actions" appReveal="up" [appRevealDelay]="480">
+          <a routerLink="/try-on" class="btn-lux btn-lux-primary">
+            <span class="fas fa-camera-retro"></span>
+            شروع تست فریم مجازی
+          </a>
+          <span class="tryon-note">
+            <span class="fas fa-lock"></span>
+            همه‌چیز در مرورگر خودت انجام می‌شود
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ================= 3D STUDIO ================= -->
 <section class="section-pad ed-studio">
   <div class="container-lux">
+    <span class="sec-ghost" aria-hidden="true">05</span>
     <div class="studio-grid">
       <div class="studio-copy">
-        <span class="micro" appReveal="up">04 — 3D Studio</span>
+        <span class="micro" appReveal="up">05 — 3D Studio</span>
         <h2 appReveal="up" [appRevealDelay]="80">فریم را از هر زاویه ببین.</h2>
         <p appReveal="up" [appRevealDelay]="150">
           فریم انتخابی‌ات را در یک استودیوی سه‌بعدی بچرخان، جزئیات دسته، پل و ابرو را از نزدیک بررسی کن و عدسی دلخواه را
@@ -279,143 +325,63 @@
   </div>
 </section>
 
-<!-- ================= VIRTUAL TRY-ON ================= -->
-<section class="section-pad ed-tryon">
-  <div class="container-lux">
-    <div class="tryon-grid">
-      <div class="tryon-photo" appReveal="mask">
-        <img [src]="siteImg + 'cat-sun.png'" alt="تست فریم مجازی عینک مهندس روی چهره" loading="lazy" appParallax="22" />
-        <span class="tryon-photo-tag micro">Virtual Try-On — Live Preview</span>
-      </div>
-
-      <div class="tryon-body">
-        <span class="micro" appReveal="up">05 — Virtual Try-On</span>
-        <h2 appReveal="up" [appRevealDelay]="80">قبل از خرید،<br />روی صورتت امتحانش کن.</h2>
-        <p appReveal="up" [appRevealDelay]="150">
-          شک داری کدام فرم به چهره‌ات می‌آید؟ عکس چهره‌ات را آپلود کن یا دوربین را روشن کن؛ فریم را انتخاب کن،
-          اندازه و زاویه‌اش را تنظیم کن و نتیجه را ذخیره کن.
-        </p>
-
-        <ol class="tryon-steps">
-          <li *ngFor="let s of tryonSteps; let i = index" appReveal="right" [appRevealDelay]="200 + i * 90">
-            <span class="step-n font-serif">{{ s.n }}</span>
-            <div>
-              <strong>{{ s.title }}</strong>
-              <small>{{ s.desc }}</small>
-            </div>
-          </li>
-        </ol>
-
-        <div class="tryon-actions" appReveal="up" [appRevealDelay]="480">
-          <a routerLink="/try-on" class="btn-lux btn-lux-primary">
-            <span class="fas fa-camera-retro"></span>
-            شروع تست فریم مجازی
-          </a>
-          <span class="tryon-note">
-            <span class="fas fa-lock"></span>
-            همه‌چیز در مرورگر خودت انجام می‌شود
-          </span>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ================= LOOKBOOK ================= -->
-<section class="section-pad ed-lookbook" id="lookbook">
-  <div class="container-lux">
-    <div class="section-head">
-      <div appReveal="up">
-        <span class="micro">06 — Lookbook</span>
-        <h2>فریم‌ها، در دلِ روزمرگی.</h2>
-        <p>از یک صبح آرام تا ساعت‌های طولانی کار؛ نگاهی به زندگی واقعی با فریم‌های عینک مهندس.</p>
-      </div>
-      <a routerLink="/shop" class="link-more" appReveal="left" [appRevealDelay]="140">دیدن همه فریم‌ها <span class="fas fa-arrow-left"></span></a>
-    </div>
-
-    <div class="lookbook-grid">
-      <figure class="look-tile look-tile--detail" *ngFor="let lb of lookbook; let i = index" appReveal="mask" [appRevealDelay]="i * 110">
-        <img [src]="siteImg + lb.image" [alt]="lb.alt" loading="lazy" width="1280" height="960" [appParallax]="i === 0 ? 18 : 10" />
-        <figcaption>
-          <span class="look-tag">{{ lb.tag }}</span>
-          <strong>{{ lb.title }}</strong>
-          <small>{{ lb.desc }}</small>
-        </figcaption>
-      </figure>
-    </div>
-  </div>
-</section>
-
-<!-- ================= EDITORIAL / ABOUT ================= -->
-<section class="section-pad ed-about" id="about">
-  <div class="container-lux">
-    <span class="micro" appReveal="up">07 — The House</span>
-    <h2 class="about-statement" appReveal="up" [appRevealDelay]="80">
-      وضوح، یک <span class="hl-marker">انتخاب</span> است.
-    </h2>
-    <span class="about-en font-serif" appReveal="up" [appRevealDelay]="170">Clarity is a choice.</span>
-
-    <div class="about-cols">
-      <div class="about-copy">
-        <p appReveal="up">
-          در عینک مهندس باور داریم که فریم درست، بخشی از شخصیت و نگاه شماست. به همین دلیل هر فریم را با دقت از میان
-          برندهای معتبر جهانی انتخاب می‌کنیم و همراه با تست فریم مجازی و مشاوره تخصصی، تجربه‌ای متفاوت از خرید عینک
-          می‌سازیم.
-        </p>
-        <ul class="about-list">
-          <li *ngFor="let point of aboutPoints; let i = index" appReveal="right" [appRevealDelay]="i * 80"><span>{{ point }}</span></li>
-        </ul>
-        <div class="about-actions" appReveal="up" [appRevealDelay]="200">
-          <a routerLink="/shop" class="btn-lux btn-lux-primary">دیدن کالکشن <span class="fas fa-arrow-left"></span></a>
-          <a href="tel:09153034355" class="about-phone">
-            <small>مشاوره تخصصی رایگان</small>
-            <strong>۰۹۱۵ ۳۰۳ ۴۳۵۵</strong>
-          </a>
-        </div>
-      </div>
-
-      <div class="about-side">
-        <div class="stats-grid">
-          <div class="stat" *ngFor="let s of stats; let i = index" appReveal="up" [appRevealDelay]="i * 90">
-            <strong [appCountUp]="s.value" [countSuffix]="s.suffix"></strong>
-            <small>{{ s.label }}</small>
-          </div>
-        </div>
-        <figure class="about-figure" appReveal="mask" [appRevealDelay]="120">
-          <img [src]="siteImg + 'hero-optical.jpg'" alt="مدل با عینک طبی طلایی از کالکشن عینک مهندس" loading="lazy" width="1280" height="960" appParallax="20" />
-          <figcaption class="micro">MSN OPTIC — Lookbook 1405</figcaption>
-        </figure>
-      </div>
-    </div>
-  </div>
-</section>
-
 <!-- ================= BRANDS ================= -->
-<section class="section-pad ed-brands">
+<section class="ed-brands" aria-label="برندهای عینک مهندس">
   <div class="container-lux">
-    <div class="section-head">
-      <div appReveal="up">
-        <span class="micro">08 — Brands</span>
-        <h2>همکاری با نام‌های ماندگار</h2>
-        <p>هر برند، امضای خاص خودش را دارد؛ از کلاسیک‌های جاودان تا طراحی‌های لوکس و امروزی.</p>
-      </div>
-      <a routerLink="/shop" class="link-more" appReveal="left" [appRevealDelay]="140">مشاهده همه فریم‌ها <span class="fas fa-arrow-left"></span></a>
+    <div class="brands-head" appReveal="up">
+      <h2 class="brands-title">برندهای همکار</h2>
+      <span class="brands-rule" aria-hidden="true"></span>
     </div>
-
-    <div class="brand-list">
-      <a
-        class="brand-row"
-        *ngFor="let b of brands; let i = index"
-        routerLink="/shop"
-        appReveal="up"
-        [appRevealDelay]="(i % 5) * 70"
+    <div
+      class="brand-slider"
+      *ngIf="brands.length"
+      appReveal="up"
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="اسلایدشوی برندها"
+      (mouseenter)="onBrandEnter()"
+      (mouseleave)="onBrandLeave()"
+      (focusin)="onBrandFocusIn()"
+      (focusout)="onBrandFocusOut($event)"
+    >
+      <div
+        class="brand-viewport"
+        #brandTrack
+        dir="ltr"
+        tabindex="0"
+        aria-label="لیست برندها — با کلیدهای چپ و راست جابه‌جا کن"
+        (scroll)="onBrandScroll()"
+        (keydown)="onBrandKeydown($event)"
       >
-        <span class="brand-index font-serif">{{ (i + 1) < 10 ? '0' + (i + 1) : (i + 1) }}</span>
-        <span class="brand-mono" aria-hidden="true">{{ b.title.charAt(0) }}</span>
-        <h3>{{ b.title }}</h3>
-        <p>{{ b.summary }}</p>
-        <span class="brand-go"><span class="fas fa-arrow-left"></span></span>
-      </a>
+        <a
+          class="brand-slide"
+          *ngFor="let b of brands; trackBy: trackBrand"
+          [routerLink]="['/shop']"
+          [queryParams]="{ brandId: b.id }"
+          [attr.aria-label]="'مشاهده فریم‌های ' + b.title"
+        >
+          <span class="brand-slide-logo">
+            <img [src]="brandLogo(b)" alt="" draggable="false" />
+          </span>
+        </a>
+      </div>
+
+      <div class="brand-controls">
+        <div class="brand-progress" aria-hidden="true">
+          <span class="brand-progress-fill" [style.width.%]="brandProgress"></span>
+        </div>
+        <span class="brand-count font-serif" aria-hidden="true">
+          {{ (brandIndex + 1) < 10 ? '0' + (brandIndex + 1) : brandIndex + 1 }} / {{ brands.length < 10 ? '0' + brands.length : brands.length }}
+        </span>
+        <div class="brand-btns">
+          <button type="button" class="brand-btn" (click)="prevBrand()" aria-label="برند قبلی">
+            <span class="fas fa-arrow-right"></span>
+          </button>
+          <button type="button" class="brand-btn" (click)="nextBrand()" aria-label="برند بعدی">
+            <span class="fas fa-arrow-left"></span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -425,7 +391,7 @@
   <div class="container-lux">
     <div class="section-head">
       <div appReveal="up">
-        <span class="micro">09 — Voices</span>
+        <span class="micro">07 — Voices</span>
         <h2>آن‌ها از نگاه تازه‌شان می‌گویند</h2>
       </div>
     </div>

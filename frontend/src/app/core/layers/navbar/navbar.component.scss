@@ -42,6 +42,8 @@
 .announce-phone {
   color: #fff;
   letter-spacing: 0.04em;
+  direction: ltr;
+  unicode-bidi: isolate;
   transition: opacity 0.2s;
 }
 .announce-phone:hover {
@@ -68,7 +70,7 @@
   inset-inline: 0;
   top: 30px;
   height: 74px;
-  background: rgba(250, 248, 243, 0.82);
+  background: rgba(245, 243, 238, 0.86);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--line);
@@ -81,12 +83,12 @@
   z-index: 1;
 }
 .nav-wrap.overlay:not(.scrolled):not(.menu-open)::before {
-  opacity: 0;
-  background: transparent;
-  border-color: transparent;
+  opacity: 1;
+  background: rgba(245, 243, 238, 0.86);
+  border-color: var(--line);
 }
 .nav-wrap.overlay:not(.scrolled):not(.menu-open) {
-  color: #fff;
+  color: var(--ink);
 }
 .nav-wrap.overlay:not(.scrolled):not(.menu-open) .nav-inner {
   background: transparent;
@@ -182,10 +184,10 @@
 }
 .nav-wrap.overlay:not(.scrolled):not(.menu-open) .nav-links a:hover,
 .nav-wrap.overlay:not(.scrolled):not(.menu-open) .nav-links a.active {
-  color: #fff;
+  color: var(--brand);
 }
 .nav-wrap.overlay:not(.scrolled):not(.menu-open) .nav-links a::after {
-  background: #fff;
+  background: var(--brand-bright);
 }
 
 /* actions */
@@ -229,8 +231,8 @@
   direction: ltr;
 }
 .nav-wrap.overlay:not(.scrolled):not(.menu-open) .count-badge {
-  background: #fff;
-  color: var(--brand-strong);
+  background: var(--brand);
+  color: #fff;
 }
 .user-name {
   max-width: 110px;
@@ -254,10 +256,10 @@
   transition: background 0.25s, color 0.25s, border-color 0.25s, transform 0.25s var(--ease);
 }
 .nav-wrap.overlay:not(.scrolled):not(.menu-open) .btn-nav {
-  background: #fff;
-  border-color: #fff;
-  color: var(--brand-strong);
-  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.5);
+  background: var(--grad-brand);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: var(--shadow-brand);
 }
 .nav-wrap.overlay:not(.scrolled):not(.menu-open) .btn-nav:hover {
   background: var(--brand-bright);
