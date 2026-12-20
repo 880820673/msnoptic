@@ -463,9 +463,26 @@ export class FaceScanScene {
     const scale = this.glassesBaseScale * (this.frameScale / 100);
     model.group.scale.setScalar(scale);
 
-    const roll = Math.atan2(e2.y - e1.y, e2.x - e1.x);
-    const yaw = -Math.atan2(e2.z - e1.z, e2.x - e1.x);
-    model.group.position.set(eyeX, eyeY + ipd * 0.03, eyeZ + ipd * 0.07);
+    // Least-squares line through the four eye corners gives a stable tilt; single outer
+    // corners jump around with head yaw and made the frame look crooked.
+    const corners = [e1, inner1, inner2, e2];
+    let mx = 0;
+    let my = 0;
+    for (const c of corners) {
+      mx += c.x;
+      my += c.y;
+    }
+    mx /= corners.length;
+    my /= corners.length;
+    let sxx = 0;
+    let sxy = 0;
+    for (const c of corners) {
+      sxx += (c.x - mx) * (c.x - mx);
+      sxy += (c.x - mx) * (c.y - my);
+    }
+    const roll = clamp(sxx > 1e-6 ? Math.atan2(sxy, sxx) : 0, -0.14, 0.14) * 0.75;
+    const yaw = clamp(-Math.atan(this.planeSlopeX), -0.1, 0.1);
+    model.group.position.set(eyeX, eyeY + ipd * 0.03, eyeZ + ipd * 0.06);
     model.group.rotation.order = 'YXZ';
     model.group.rotation.set(0, yaw, roll);
 
@@ -557,8 +574,8 @@ export class FaceScanScene {
     this.lastX = e.clientX;
     this.lastY = e.clientY;
     // Keep rotation within the range where the reconstructed bust stays solid (front to ear view).
-    this.userYaw = clamp(this.userYaw + dx * 0.0085, -0.72, 0.72);
-    this.userPitch = clamp(this.userPitch + dy * 0.006, -0.18, 0.18);
+    this.userYaw = clamp(this.userYaw + dx * 0.0085, -0.6, 0.6);
+    this.userPitch = clamp(this.userPitch + dy * 0.006, -0.16, 0.16);
   };
 
   private onPointerUp = (e: PointerEvent): void => {
@@ -621,7 +638,7 @@ export class FaceScanScene {
     let targetYaw = this.userYaw;
     let targetPitch = this.userPitch;
     if (this.autoRotate && !this.interacted && !this.reduced) {
-      targetYaw = Math.sin(this.elapsed * 0.45) * 0.5;
+      targetYaw = Math.sin(this.elapsed * 0.45) * 0.3;
       targetPitch = Math.sin(this.elapsed * 0.3) * 0.03;
     }
     const k = Math.min(1, dt * 8);
