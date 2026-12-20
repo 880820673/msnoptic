@@ -87,7 +87,6 @@ export class FaceScanScene {
   private planeIntercept = 0;
   private planeSlopeX = 0;
   private planeSlopeY = 0;
-  private reliefN = new Float32Array(0);
   private frameCx = 0;
   private frameCy = 0;
   private frameHalfW = 1.3;
@@ -171,10 +170,9 @@ export class FaceScanScene {
     const eyeDist = Math.hypot(this.rawX(33) - this.rawX(263), this.rawY(33) - this.rawY(263));
     this.unit = Math.max(0.02, eyeDist);
 
-    // MediaPipe's per-landmark z is noisy (a frontal face can come out strongly twisted),
-    // which makes the mesh spike through the backing sheet when rotated. Fit a smooth plane
-    // through the face-oval depth to capture real head yaw/tilt, then keep only a clamped
-    // local relief (nose, brow, lips) on top of it.
+    // MediaPipe's per-landmark z is noisy (a frontal face can come out twisted or with a
+    // sunken nose), and projecting the photo texture onto a bumped relief creates dents.
+    // Keep only the smooth fitted plane: it captures real head turn/tilt and stays clean.
     let s1 = 0;
     let sx = 0;
     let sy = 0;
@@ -221,21 +219,13 @@ export class FaceScanScene {
       }
     }
     const pa = pm[0][3];
-    const pb = pm[1][3];
-    const pc = pm[2][3];
+    const pb = clamp(pm[1][3], -0.35, 0.35);
+    const pc = clamp(pm[2][3], -0.3, 0.3);
     const plane = (x: number, y: number): number => pa + pb * x + pc * y;
     const zSmooth = new Float64Array(n);
-    const relief = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      const x = this.rawX(i) - this.offsetX;
-      const y = this.rawY(i) - this.offsetY;
-      const pz = plane(x, y);
-      const rel = -lm[i].z * aspect * DEPTH_BOOST - pz;
-      const clamped = clamp(rel, -0.06 * this.unit, 0.34 * this.unit);
-      zSmooth[i] = pz + clamped;
-      relief[i] = clamped / this.unit;
+      zSmooth[i] = plane(this.rawX(i) - this.offsetX, this.rawY(i) - this.offsetY);
     }
-    this.reliefN = relief;
     this.rawZ = (i: number) => zSmooth[i];
     this.offsetZ = this.rawZ(168);
     this.planeIntercept = (pa - this.offsetZ) / this.unit;
@@ -259,9 +249,8 @@ export class FaceScanScene {
   /**
    * Builds the 3D portrait bust from the captured frame as one continuous photo-textured
    * sheet cut out with the person matte (hair, ears, neck, shoulders and clothes). The face
-   * is lifted with a smooth relief field (nose, brow, lips) over the fitted head plane so it
-   * reads as a 3D head in profile, and everything beyond the face oval bends backwards like
-   * hair falling over the ears.
+   * follows the fitted head plane so it stays smooth, and everything beyond the face oval
+   * bends backwards like hair falling over the ears.
    */
   private buildPortraitBust(): void {
     const lm = this.scan.landmarks;
@@ -271,8 +260,6 @@ export class FaceScanScene {
     const imgW = texture.width;
     const imgH = texture.height;
     if (!imgW || !imgH) return;
-
-    const lmCount = lm.length;
 
     // Face-oval ring in pixel space; its radial distance bends hair, neck and shoulders back.
     const ring = FACE_OVAL.map((i) => ({ px: lm[i].x * imgW, py: lm[i].y * imgH }));
@@ -286,34 +273,6 @@ export class FaceScanScene {
     cxPx /= rn;
     cyPx /= rn;
     const pxPerUnit = imgH * this.unit;
-
-    // Smooth face elevation field: landmark positions and their clamped relief over the
-    // fitted depth plane, blended with a compact inverse-distance kernel.
-    const lx = new Float32Array(lmCount);
-    const ly = new Float32Array(lmCount);
-    for (let i = 0; i < lmCount; i++) {
-      const p = this.facePoint(i);
-      lx[i] = p.x;
-      ly[i] = p.y;
-    }
-    const relief = this.reliefN;
-    const reliefR = 0.8;
-    const reliefR2 = reliefR * reliefR;
-    const reliefAt = (nx: number, ny: number): number => {
-      let wsum = 0;
-      let vsum = 0;
-      for (let i = 0; i < lmCount; i++) {
-        const dx = nx - lx[i];
-        const dy = ny - ly[i];
-        const d2 = dx * dx + dy * dy;
-        if (d2 > reliefR2) continue;
-        const t = 1 - Math.sqrt(d2) / reliefR;
-        const w = t * t * t;
-        wsum += w;
-        vsum += w * relief[i];
-      }
-      return wsum > 1e-6 ? vsum / wsum : 0;
-    };
 
     const cols = 88;
     const rows = 112;
@@ -352,7 +311,7 @@ export class FaceScanScene {
         }
 
         const planeZ = this.planeIntercept + this.planeSlopeX * nx + this.planeSlopeY * ny;
-        let z = planeZ + reliefAt(nx, ny);
+        let z = planeZ;
         if (distNorm > 0) {
           const t = clamp(distNorm / 1.6, 0, 1);
           const bend = t * t * (3 - 2 * t);
