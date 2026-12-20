@@ -275,16 +275,11 @@ export class FaceScanScene {
       (gltf) => {
         if (this.disposed) return;
         const root = gltf.scene;
-        const skin = new THREE.MeshStandardMaterial({
-          color: 0xb48c72,
-          roughness: 0.62,
-          metalness: 0.0,
-          envMapIntensity: 0.55
-        });
+        const mat = this.buildHeadMaterial(root);
         root.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
           if (mesh.isMesh) {
-            mesh.material = skin;
+            mesh.material = mat;
             mesh.frustumCulled = false;
           }
         });
@@ -297,12 +292,309 @@ export class FaceScanScene {
           GLASSES_Z - 0.06 - HEAD_SCALE * HEAD_BRIDGE_Z
         );
         this.head.add(holder);
-        this.disposables.push(skin);
+        this.disposables.push(mat);
         this.renderNow();
       },
       undefined,
       () => undefined
     );
+  }
+
+  /**
+   * Dresses the sculpted bust in the user's own appearance with a baked texture. The texture
+   * is a canvas laid out in straight (model) face space: the face is painted from the photo,
+   * straightened for head tilt and clipped with a soft edge to the scanned face oval, so the
+   * bust literally wears the user's own face in sharp detail. Around the oval the canvas is
+   * filled with clean colours sampled from the photo: hair over the crown, sides, ears and
+   * back of the skull, neck skin under the jaw, and the clothing tone across the shoulders
+   * and chest. Every bust vertex takes its planar UV, so the 3D geometry supplies real volume
+   * and smooth shading from every angle with no smeared or wrapped photo pixels.
+   */
+  private buildHeadMaterial(root: THREE.Object3D): THREE.MeshStandardMaterial {
+    const photo = this.scan.texture;
+    const aspect = this.scan.aspect || 0.8;
+    let data: Uint8ClampedArray = null;
+    let maskA: Float32Array = null;
+    let imgW = 0;
+    let imgH = 0;
+    if (photo && photo.width && photo.height) {
+      imgW = photo.width;
+      imgH = photo.height;
+      try {
+        const c = document.createElement('canvas');
+        c.width = imgW;
+        c.height = imgH;
+        const ctx = c.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(photo, 0, 0, imgW, imgH);
+          data = ctx.getImageData(0, 0, imgW, imgH).data;
+        }
+        const mask = this.scan.mask;
+        if (mask && mask.width && mask.height) {
+          const mc = document.createElement('canvas');
+          mc.width = imgW;
+          mc.height = imgH;
+          const mctx = mc.getContext('2d');
+          if (mctx) {
+            mctx.drawImage(mask, 0, 0, imgW, imgH);
+            const md = mctx.getImageData(0, 0, imgW, imgH).data;
+            maskA = new Float32Array(imgW * imgH);
+            for (let i = 0; i < imgW * imgH; i++) {
+              maskA[i] = (md[i * 4] * md[i * 4 + 3]) / (255 * 255);
+            }
+          }
+        }
+      } catch {
+        data = null;
+      }
+    }
+
+    const sstep = (e0: number, e1: number, x: number): number => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    void sstep;
+    const toHex = (c: [number, number, number] | null, fallback: string): string => {
+      if (!c) return fallback;
+      const h = (v: number): string => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0');
+      return `#${h(c[0])}${h(c[1])}${h(c[2])}`;
+    };
+    const photoPoint = (px: number, py: number): { nx: number; ny: number } => ({
+      nx: ((px / imgW) * aspect - this.offsetX) / this.unit,
+      ny: (-(py / imgH) - this.offsetY) / this.unit
+    });
+
+    // Average a photo region into an sRGB colour, filtering by person mask and luminance.
+    const averageRegion = (
+      test: (px: number, py: number, nx: number, ny: number) => boolean,
+      minLum: number,
+      maxLum: number
+    ): [number, number, number] | null => {
+      if (!data || !imgW || !imgH) return null;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let n = 0;
+      const step = Math.max(1, Math.round(imgW / 160));
+      for (let y = 0; y < imgH; y += step) {
+        for (let x = 0; x < imgW; x += step) {
+          const i = y * imgW + x;
+          if (maskA && maskA[i] < 0.6) continue;
+          const p = photoPoint(x + 0.5, y + 0.5);
+          if (!test(x + 0.5, y + 0.5, p.nx, p.ny)) continue;
+          const dr = data[i * 4];
+          const dg = data[i * 4 + 1];
+          const db = data[i * 4 + 2];
+          const lum = (0.299 * dr + 0.587 * dg + 0.114 * db) / 255;
+          if (lum < minLum || lum > maxLum) continue;
+          r += dr;
+          g += dg;
+          b += db;
+          n++;
+        }
+      }
+      return n > 12 ? [r / n, g / n, b / n] : null;
+    };
+
+    // Face oval in straight (model) space: rotate the landmark oval back by the scan's head
+    // roll so the projected features line up with the upright bust and its glasses.
+    const e1 = this.facePoint(33);
+    const e2 = this.facePoint(263);
+    const roll = clamp(Math.atan2(e2.y - e1.y, e2.x - e1.x), -0.35, 0.35);
+    const cosR = Math.cos(roll);
+    const sinR = Math.sin(roll);
+    const ax = this.anchorX;
+    const ay = this.anchorY;
+    const oval: { x: number; y: number }[] = FACE_OVAL.map((idx) => {
+      const p = this.facePoint(idx);
+      const vx = p.x - ax;
+      const vy = p.y - ay;
+      return { x: ax + cosR * vx + sinR * vy, y: ay - sinR * vx + cosR * vy };
+    });
+    const ovalDistance = (x: number, y: number): number => {
+      let inside = false;
+      let best = Infinity;
+      for (let i = 0, j = oval.length - 1; i < oval.length; j = i++) {
+        const a = oval[j];
+        const b = oval[i];
+        if (b.y > y !== a.y > y && x < ((a.x - b.x) * (y - b.y)) / (a.y - b.y) + b.x) {
+          inside = !inside;
+        }
+        const ex = b.x - a.x;
+        const ey = b.y - a.y;
+        const len2 = ex * ex + ey * ey || 1e-9;
+        const t = clamp(((x - a.x) * ex + (y - a.y) * ey) / len2, 0, 1);
+        const dx = x - (a.x + ex * t);
+        const dy = y - (a.y + ey * t);
+        const d2 = dx * dx + dy * dy;
+        if (d2 < best) best = d2;
+      }
+      return (inside ? -1 : 1) * Math.sqrt(best);
+    };
+
+    // Hair: the darkest person pixels above the forehead (the hair itself, not skin).
+    const hairRgb = averageRegion((_px, _py, _nx, ny) => ny > ay + 0.5, 0.0, 0.34);
+    // Skin: bright pixels inside the face oval below the eyes (cheeks, nose, chin).
+    const skinRgb = averageRegion((_px, _py, nx, ny) => ny < ay - 0.1 && ovalDistance(nx, ny) < -0.12, 0.42, 0.97);
+    // Clothing: bright person pixels along the bottom of the frame (shirt, blazer, coat).
+    const clothRgb = averageRegion((_px, py) => py > imgH * 0.86, 0.5, 0.98);
+    const hairColor = toHex(hairRgb, '#201915');
+    const skinColor = toHex(skinRgb, '#b48c72');
+    const clothColor = toHex(clothRgb, '#9a9083');
+
+    // Canvas laid out in straight model space, 1 face unit = CANVAS_SCALE pixels.
+    const LEFT_X = ax - 2.0;
+    const TOP_Y = ay + 1.8;
+    const CANVAS_SCALE = 256;
+    const UNIT_W = 4.0;
+    const UNIT_H = 4.8125;
+    const canvasW = Math.round(UNIT_W * CANVAS_SCALE);
+    const canvasH = Math.round(UNIT_H * CANVAS_SCALE);
+    const toCanvasX = (sx: number): number => (sx - LEFT_X) * CANVAS_SCALE;
+    const toCanvasY = (sy: number): number => (TOP_Y - sy) * CANVAS_SCALE;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      // Base: hair everywhere, fading to neck skin below the jaw and to the clothing tone
+      // across the shoulders and chest.
+      ctx.fillStyle = hairColor;
+      ctx.fillRect(0, 0, canvasW, canvasH);
+      const napeY = ay - 1.05;
+      const neckGrad = ctx.createLinearGradient(0, toCanvasY(napeY + 0.1), 0, toCanvasY(napeY - 0.18));
+      neckGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      neckGrad.addColorStop(1, skinColor);
+      ctx.fillStyle = neckGrad;
+      ctx.fillRect(0, toCanvasY(napeY + 0.1), canvasW, canvasH - toCanvasY(napeY + 0.1));
+      const chestY = ay - 2.02;
+      const clothGrad = ctx.createLinearGradient(0, toCanvasY(chestY + 0.1), 0, toCanvasY(chestY - 0.18));
+      clothGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      clothGrad.addColorStop(1, clothColor);
+      ctx.fillStyle = clothGrad;
+      ctx.fillRect(0, toCanvasY(chestY + 0.1), canvasW, canvasH - toCanvasY(chestY + 0.1));
+      ctx.fillRect(0, toCanvasY(chestY - 0.18), canvasW, canvasH - toCanvasY(chestY - 0.18));
+      // Soft darkening under the jaw so the neck reads as being in the head's shadow.
+      const jawGrad = ctx.createLinearGradient(0, toCanvasY(ay - 1.08), 0, toCanvasY(ay - 1.62));
+      jawGrad.addColorStop(0, 'rgba(70,44,30,0.24)');
+      jawGrad.addColorStop(1, 'rgba(70,44,30,0)');
+      ctx.fillStyle = jawGrad;
+      ctx.fillRect(0, toCanvasY(ay - 1.08), canvasW, toCanvasY(ay - 1.62) - toCanvasY(ay - 1.08));
+
+      // Face layer: the photo transformed into straight model space, cut with the person
+      // matte and the face oval (soft edge), then composited over the base.
+      if (photo && photo.width && photo.height) {
+        try {
+          const photoToCanvas = (X: number, Y: number): [number, number] => {
+            const nx = ((X / imgW) * aspect - this.offsetX) / this.unit;
+            const ny = (-(Y / imgH) - this.offsetY) / this.unit;
+            const vx = nx - ax;
+            const vy = ny - ay;
+            const mx = ax + cosR * vx + sinR * vy;
+            const my = ay - sinR * vx + cosR * vy;
+            return [toCanvasX(mx), toCanvasY(my)];
+          };
+          const [ex, ey] = photoToCanvas(0, 0);
+          const [xx, xy] = photoToCanvas(imgW, 0);
+          const [yx, yy] = photoToCanvas(0, imgH);
+          const a = (xx - ex) / imgW;
+          const b = (xy - ey) / imgW;
+          const c = (yx - ex) / imgH;
+          const d = (yy - ey) / imgH;
+
+          const layer = document.createElement('canvas');
+          layer.width = canvasW;
+          layer.height = canvasH;
+          const lctx = layer.getContext('2d');
+          // Soft oval mask on its own canvas (filled + stroked before blurring, then applied
+          // in a single destination-in pass so the stroke cannot erase the fill).
+          const ovalMask = document.createElement('canvas');
+          ovalMask.width = canvasW;
+          ovalMask.height = canvasH;
+          const octx = ovalMask.getContext('2d');
+          if (lctx && octx) {
+            octx.beginPath();
+            for (let i = 0; i < oval.length; i++) {
+              const cx = toCanvasX(oval[i].x);
+              const cy = toCanvasY(oval[i].y);
+              if (i === 0) octx.moveTo(cx, cy);
+              else octx.lineTo(cx, cy);
+            }
+            octx.closePath();
+            octx.lineJoin = 'round';
+            octx.lineWidth = 0.06 * CANVAS_SCALE;
+            try {
+              octx.filter = `blur(${Math.round(0.05 * CANVAS_SCALE)}px)`;
+            } catch {
+              // filter unsupported: keep a crisp oval edge
+            }
+            octx.fillStyle = '#ffffff';
+            octx.strokeStyle = '#ffffff';
+            octx.fill();
+            octx.stroke();
+            octx.filter = 'none';
+
+            lctx.imageSmoothingEnabled = true;
+            lctx.imageSmoothingQuality = 'high';
+            lctx.setTransform(a, b, c, d, ex, ey);
+            lctx.drawImage(photo, 0, 0, imgW, imgH);
+            const mask = this.scan.mask;
+            if (mask && mask.width && mask.height) {
+              lctx.globalCompositeOperation = 'destination-in';
+              lctx.drawImage(mask, 0, 0, imgW, imgH);
+            }
+            lctx.setTransform(1, 0, 0, 1, 0, 0);
+            lctx.globalCompositeOperation = 'destination-in';
+            lctx.drawImage(ovalMask, 0, 0);
+            lctx.globalCompositeOperation = 'source-over';
+            ctx.drawImage(layer, 0, 0);
+          }
+        } catch {
+          // keep the sampled-colour base
+        }
+      }
+      // Slightly tame the photo brightness so the studio lights do not wash the face out.
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = 'rgb(208,208,208)';
+      ctx.fillRect(0, 0, canvasW, canvasH);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.flipY = false;
+    texture.anisotropy = 4;
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+
+    const material = new THREE.MeshStandardMaterial({
+      map: texture,
+      color: 0xffffff,
+      roughness: 0.62,
+      metalness: 0.0,
+      envMapIntensity: 0.55
+    });
+
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const geo = mesh.geometry as THREE.BufferGeometry;
+      const pos = geo.getAttribute('position');
+      const uvs = new Float32Array(pos.count * 2);
+      for (let vi = 0; vi < pos.count; vi++) {
+        const mx = pos.getX(vi);
+        const my = pos.getY(vi);
+        const sx = ax + HEAD_SCALE * (mx - HEAD_EYE_X);
+        const sy = ay + HEAD_SCALE * (my - HEAD_EYE_Y);
+        uvs[vi * 2] = clamp((sx - LEFT_X) / UNIT_W, 0, 1);
+        uvs[vi * 2 + 1] = clamp((TOP_Y - sy) / UNIT_H, 0, 1);
+      }
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      mesh.material = material;
+    });
+
+    return material;
   }
 
   private facePoint(i: number): { x: number; y: number; z: number } {
