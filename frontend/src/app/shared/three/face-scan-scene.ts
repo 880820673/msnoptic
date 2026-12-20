@@ -28,6 +28,9 @@ export interface FaceScanSceneOptions {
 const MODEL_WIDTH = 4.3;
 /** Exaggerates MediaPipe's relative z values so facial relief reads clearly in 3D. */
 const DEPTH_BOOST = 1.35;
+/** Scales landmark depth into face-relief units and caps the nose/brow protrusion. */
+const RELIEF_SCALE = 0.45;
+const RELIEF_MAX = 0.4;
 /** MediaPipe face-oval landmark ring (the outer boundary of the reconstructed face skin). */
 const FACE_OVAL = [
   10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149,
@@ -87,6 +90,7 @@ export class FaceScanScene {
   private planeIntercept = 0;
   private planeSlopeX = 0;
   private planeSlopeY = 0;
+  private reliefN = new Float32Array(0);
   private frameCx = 0;
   private frameCy = 0;
   private frameHalfW = 1.3;
@@ -170,9 +174,10 @@ export class FaceScanScene {
     const eyeDist = Math.hypot(this.rawX(33) - this.rawX(263), this.rawY(33) - this.rawY(263));
     this.unit = Math.max(0.02, eyeDist);
 
-    // MediaPipe's per-landmark z is noisy (a frontal face can come out twisted or with a
-    // sunken nose), and projecting the photo texture onto a bumped relief creates dents.
-    // Keep only the smooth fitted plane: it captures real head turn/tilt and stays clean.
+    // MediaPipe's per-landmark depth is noisy around the cheeks and jaw, so fit a smooth
+    // head plane through the face-oval landmarks (captures head turn/tilt) and keep only
+    // positive, clamped relief (nose, brow, lips, chin) on top of it. Negative relief is
+    // dropped entirely, so dents or sunken spots cannot appear.
     let s1 = 0;
     let sx = 0;
     let sy = 0;
@@ -219,16 +224,21 @@ export class FaceScanScene {
       }
     }
     const pa = pm[0][3];
-    const pb = clamp(pm[1][3], -0.35, 0.35);
-    const pc = clamp(pm[2][3], -0.3, 0.3);
+    const pb = clamp(pm[1][3], -0.14, 0.14);
+    const pc = clamp(pm[2][3], -0.14, 0.14);
     const plane = (x: number, y: number): number => pa + pb * x + pc * y;
     const zSmooth = new Float64Array(n);
+    const relUnits = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      zSmooth[i] = plane(this.rawX(i) - this.offsetX, this.rawY(i) - this.offsetY);
+      const pz = plane(this.rawX(i), this.rawY(i));
+      const rel = clamp(((-lm[i].z * aspect * DEPTH_BOOST - pz) / this.unit) * RELIEF_SCALE, 0, RELIEF_MAX);
+      relUnits[i] = rel;
+      zSmooth[i] = pz + rel * this.unit;
     }
+    this.reliefN = relUnits;
     this.rawZ = (i: number) => zSmooth[i];
     this.offsetZ = this.rawZ(168);
-    this.planeIntercept = (pa - this.offsetZ) / this.unit;
+    this.planeIntercept = (pa + pb * this.offsetX + pc * this.offsetY - this.offsetZ) / this.unit;
     this.planeSlopeX = pb;
     this.planeSlopeY = pc;
 
@@ -248,8 +258,9 @@ export class FaceScanScene {
 
   /**
    * Builds the 3D portrait bust from the captured frame as one continuous photo-textured
-   * sheet cut out with the person matte (hair, ears, neck, shoulders and clothes). The face
-   * follows the fitted head plane so it stays smooth, and everything beyond the face oval
+   * surface cut out with the person matte (hair, ears, neck, shoulders and clothes). Inside
+   * the face oval the surface is lifted by the smooth 3D relief from the landmarks (nose,
+   * brow, lips, chin) so the face has real volume when rotated; everything beyond the oval
    * bends backwards like hair falling over the ears.
    */
   private buildPortraitBust(): void {
@@ -274,8 +285,37 @@ export class FaceScanScene {
     cyPx /= rn;
     const pxPerUnit = imgH * this.unit;
 
-    const cols = 88;
-    const rows = 112;
+    // Smooth 3D face relief: landmark positions with their positive clamped relief,
+    // blended with a compact inverse-distance kernel (no per-landmark spikes).
+    const lmCount = lm.length;
+    const lx = new Float32Array(lmCount);
+    const ly = new Float32Array(lmCount);
+    for (let i = 0; i < lmCount; i++) {
+      const p = this.facePoint(i);
+      lx[i] = p.x;
+      ly[i] = p.y;
+    }
+    const relief = this.reliefN;
+    const reliefR = 0.5;
+    const reliefR2 = reliefR * reliefR;
+    const reliefAt = (nx: number, ny: number): number => {
+      let wsum = 0;
+      let vsum = 0;
+      for (let i = 0; i < lmCount; i++) {
+        const dx = nx - lx[i];
+        const dy = ny - ly[i];
+        const d2 = dx * dx + dy * dy;
+        if (d2 > reliefR2) continue;
+        const t = 1 - Math.sqrt(d2) / reliefR;
+        const w = t * t * t;
+        wsum += w;
+        vsum += w * relief[i];
+      }
+      return wsum > 1e-6 ? vsum / wsum : 0;
+    };
+
+    const cols = 104;
+    const rows = 132;
     const positions = new Float32Array((cols + 1) * (rows + 1) * 3);
     const uvs = new Float32Array((cols + 1) * (rows + 1) * 2);
     for (let gy = 0; gy <= rows; gy++) {
@@ -312,10 +352,16 @@ export class FaceScanScene {
 
         const planeZ = this.planeIntercept + this.planeSlopeX * nx + this.planeSlopeY * ny;
         let z = planeZ;
-        if (distNorm > 0) {
-          const t = clamp(distNorm / 1.6, 0, 1);
+        if (distNorm < 0) {
+          // Fade the relief to zero at the face-oval edge so the face meets the hair and
+          // neck seamlessly, and lift nose/brow/lips/chin toward the camera inside it.
+          const inside = clamp(-distNorm / 0.22, 0, 1);
+          const win = inside * inside * (3 - 2 * inside);
+          z += reliefAt(nx, ny) * win;
+        } else {
+          const t = clamp(distNorm / 1.5, 0, 1);
           const bend = t * t * (3 - 2 * t);
-          z -= 0.72 * bend + Math.max(0, distNorm - 1.6) * 0.12;
+          z -= 0.95 * bend + Math.max(0, distNorm - 1.5) * 0.15;
         }
         const slot = gy * (cols + 1) + gx;
         positions[slot * 3] = nx;
@@ -350,7 +396,9 @@ export class FaceScanScene {
     if (!mctx) return;
     mctx.drawImage(texture, 0, 0, imgW, imgH);
 
-    let personData: Uint8ClampedArray = null;
+    // Person matte as a float alpha map, smoothed with a separable box blur (two passes)
+    // so the low-resolution segmentation block edges turn into a soft, continuous cut-out.
+    let personAlpha: Float32Array = null;
     const person = this.scan.mask;
     if (person && person.width && person.height) {
       try {
@@ -360,10 +408,41 @@ export class FaceScanScene {
         const pctx = pc.getContext('2d');
         if (pctx) {
           pctx.drawImage(person, 0, 0, imgW, imgH);
-          personData = pctx.getImageData(0, 0, imgW, imgH).data;
+          const raw = pctx.getImageData(0, 0, imgW, imgH).data;
+          const count = imgW * imgH;
+          let cur = new Float32Array(count);
+          for (let i = 0; i < count; i++) {
+            cur[i] = (raw[i * 4] * raw[i * 4 + 3]) / (255 * 255);
+          }
+          const tmp = new Float32Array(count);
+          const radius = Math.max(2, Math.round(imgW * 0.014));
+          const blurPass = (src: Float32Array, dst: Float32Array, horizontal: boolean): void => {
+            const lineLen = horizontal ? imgW : imgH;
+            const lines = horizontal ? imgH : imgW;
+            for (let l = 0; l < lines; l++) {
+              const base = horizontal ? l * imgW : l;
+              const step = horizontal ? 1 : imgW;
+              let sum = 0;
+              const win = radius * 2 + 1;
+              for (let k = -radius; k <= radius; k++) {
+                sum += src[base + clamp(k, 0, lineLen - 1) * step];
+              }
+              for (let p = 0; p < lineLen; p++) {
+                dst[base + p * step] = sum / win;
+                const addIdx = clamp(p + radius + 1, 0, lineLen - 1);
+                const subIdx = clamp(p - radius, 0, lineLen - 1);
+                sum += src[base + addIdx * step] - src[base + subIdx * step];
+              }
+            }
+          };
+          for (let pass = 0; pass < 2; pass++) {
+            blurPass(cur, tmp, true);
+            blurPass(tmp, cur, false);
+          }
+          personAlpha = cur;
         }
       } catch {
-        personData = null;
+        personAlpha = null;
       }
     }
 
@@ -388,8 +467,8 @@ export class FaceScanScene {
         for (let x = 0; x < imgW; x++) {
           const idx = (y * imgW + x) * 4;
           let a: number;
-          if (personData) {
-            const pa = personData[idx + 3] / 255;
+          if (personAlpha) {
+            const pa = personAlpha[y * imgW + x];
             const fadeE = Math.min(fadeY, clamp(Math.min(x, imgW - 1 - x) / edgeX, 0, 1));
             a = clamp((pa - 0.08) / 0.84, 0, 1) * fadeE;
           } else {
@@ -574,8 +653,8 @@ export class FaceScanScene {
     this.lastX = e.clientX;
     this.lastY = e.clientY;
     // Keep rotation within the range where the reconstructed bust stays solid (front to ear view).
-    this.userYaw = clamp(this.userYaw + dx * 0.0085, -0.6, 0.6);
-    this.userPitch = clamp(this.userPitch + dy * 0.006, -0.16, 0.16);
+    this.userYaw = clamp(this.userYaw + dx * 0.0085, -0.8, 0.8);
+    this.userPitch = clamp(this.userPitch + dy * 0.006, -0.2, 0.2);
   };
 
   private onPointerUp = (e: PointerEvent): void => {
@@ -638,7 +717,7 @@ export class FaceScanScene {
     let targetYaw = this.userYaw;
     let targetPitch = this.userPitch;
     if (this.autoRotate && !this.interacted && !this.reduced) {
-      targetYaw = Math.sin(this.elapsed * 0.45) * 0.3;
+      targetYaw = Math.sin(this.elapsed * 0.45) * 0.42;
       targetPitch = Math.sin(this.elapsed * 0.3) * 0.03;
     }
     const k = Math.min(1, dt * 8);

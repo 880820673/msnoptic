@@ -120,15 +120,20 @@ export class PersonMask {
 
   private toSoftAlpha(mask: SegmentationMaskLike, width: number, height: number): HTMLCanvasElement | null {
     try {
-      const mw = Math.max(1, Math.round(mask.width || 256));
-      const mh = Math.max(1, Math.round(mask.height || 256));
+      const mw = Math.max(1, mask.width || 256);
+      const mh = Math.max(1, mask.height || 256);
+      // Downsample the mask before upscaling with blur so its low-res blocks turn into a
+      // smooth, continuous alpha edge instead of staircase steps.
+      const sw = Math.min(mw, width, 128);
+      const sh = Math.max(8, Math.round((sw * height) / Math.max(1, width)));
       const small = document.createElement('canvas');
-      small.width = mw;
-      small.height = mh;
+      small.width = sw;
+      small.height = sh;
       const sctx = small.getContext('2d');
       if (!sctx) return null;
-      sctx.drawImage(mask as unknown as CanvasImageSource, 0, 0, mw, mh);
-      const img = sctx.getImageData(0, 0, mw, mh);
+      sctx.imageSmoothingEnabled = true;
+      sctx.drawImage(mask as unknown as CanvasImageSource, 0, 0, mw, mh, 0, 0, sw, sh);
+      const img = sctx.getImageData(0, 0, sw, sh);
       const d = img.data;
       for (let i = 0; i < d.length; i += 4) {
         const a = Math.round((d[i] * d[i + 3]) / 255);
@@ -146,11 +151,11 @@ export class PersonMask {
       if (!octx) return null;
       octx.imageSmoothingEnabled = true;
       try {
-        octx.filter = 'blur(5px)';
+        octx.filter = `blur(${Math.max(4, Math.round(width * 0.016))}px)`;
       } catch {
         // filter unsupported: keep hard edges
       }
-      octx.drawImage(small, 0, 0, width, height);
+      octx.drawImage(small, 0, 0, sw, sh, 0, 0, width, height);
       octx.filter = 'none';
       return out;
     } catch {
