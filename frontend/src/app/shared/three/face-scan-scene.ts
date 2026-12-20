@@ -278,10 +278,7 @@ export class FaceScanScene {
         const mat = this.buildHeadMaterial(root);
         root.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
-          if (mesh.isMesh) {
-            mesh.material = mat;
-            mesh.frustumCulled = false;
-          }
+          if (mesh.isMesh) mesh.frustumCulled = false;
         });
         const holder = new THREE.Group();
         holder.add(root);
@@ -442,6 +439,68 @@ export class FaceScanScene {
     const skinColor = toHex(skinRgb, '#b48c72');
     const clothColor = toHex(clothRgb, '#9a9083');
 
+    // Three hair tones from the photo's dark person pixels: base, a lighter strand
+    // highlight and a deeper shadow, so the 3D hair carries the user's real hair colour.
+    let hairBase = hairRgb || [32, 25, 21];
+    let hairHi: [number, number, number] = [hairBase[0] + 34, hairBase[1] + 29, hairBase[2] + 25];
+    let hairLo: [number, number, number] = [hairBase[0] * 0.62, hairBase[1] * 0.62, hairBase[2] * 0.62];
+    let hairBottom = ay - 0.8;
+    if (data && imgW && imgH) {
+      let ar = 0;
+      let ag = 0;
+      let ab = 0;
+      let an = 0;
+      let lr = 0;
+      let lg = 0;
+      let lb = 0;
+      let ln = 0;
+      let dr = 0;
+      let dg = 0;
+      let db = 0;
+      let dn = 0;
+      const step = Math.max(1, Math.round(imgW / 120));
+      for (let y = 0; y < imgH; y += step) {
+        for (let x = 0; x < imgW; x += step) {
+          const i = y * imgW + x;
+          if (maskA && maskA[i] < 0.5) continue;
+          const r = data[i * 4];
+          const g = data[i * 4 + 1];
+          const b = data[i * 4 + 2];
+          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          if (lum > 0.3) continue;
+          const p = photoPoint(x + 0.5, y + 0.5);
+          const vx = p.nx - ax;
+          const vy = p.ny - ay;
+          const mx = ax + cosR * vx + sinR * vy;
+          const my = ay - sinR * vx + cosR * vy;
+          const side = Math.abs(mx - ax);
+          if (my < hairBottom && side > 0.5) hairBottom = my;
+          if (p.ny > ay + 0.45 && side > 1.05) {
+            if (lum > 0.16) {
+              lr += r;
+              lg += g;
+              lb += b;
+              ln++;
+            } else {
+              dr += r;
+              dg += g;
+              db += b;
+              dn++;
+            }
+          }
+          ar += r;
+          ag += g;
+          ab += b;
+          an++;
+        }
+      }
+      if (an > 20) hairBase = [ar / an, ag / an, ab / an];
+      if (ln > 12) hairHi = [lr / ln, lg / ln, lb / ln];
+      if (dn > 12) hairLo = [dr / dn, dg / dn, db / dn];
+    }
+    hairHi = [hairHi[0] * 1.4, hairHi[1] * 1.4, hairHi[2] * 1.4];
+    hairBottom = clamp(hairBottom, ay - 1.72, ay - 0.6);
+
     // Canvas laid out in straight model space, 1 face unit = CANVAS_SCALE pixels.
     const LEFT_X = ax - 2.0;
     const TOP_Y = ay + 1.8;
@@ -594,7 +653,267 @@ export class FaceScanScene {
       mesh.material = material;
     });
 
+    this.buildHair(root, {
+      ax,
+      ay,
+      ovalDistance,
+      hairBase,
+      hairHi,
+      hairLo,
+      hairBottom
+    });
     return material;
+  }
+
+  /**
+   * Adds real 3D hair over the dressed bust: a sculpted hair shell lifted off the scalp and
+   * skull (crown, sides, ears and back) for volume, plus long-hair curtains that fall beside
+   * the face down to the hair length detected in the photo. Both use a procedural strand
+   * texture coloured with the hair tones sampled from the user's own photo.
+   */
+  private buildHair(
+    root: THREE.Object3D,
+    info: {
+      ax: number;
+      ay: number;
+      ovalDistance: (x: number, y: number) => number;
+      hairBase: [number, number, number];
+      hairHi: [number, number, number];
+      hairLo: [number, number, number];
+      hairBottom: number;
+    }
+  ): void {
+    const { ax, ay, ovalDistance, hairBase, hairHi, hairLo, hairBottom } = info;
+    const sstep = (e0: number, e1: number, x: number): number => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const rgb = (c: [number, number, number]): string => {
+      const v = (n: number): number => Math.round(clamp(n, 0, 255));
+      return `rgb(${v(c[0])},${v(c[1])},${v(c[2])})`;
+    };
+
+    // Strand texture: wavy vertical locks in the user's hair tones.
+    const strandCanvas = document.createElement('canvas');
+    strandCanvas.width = 256;
+    strandCanvas.height = 512;
+    const sctx = strandCanvas.getContext('2d');
+    if (sctx) {
+      sctx.fillStyle = rgb(hairBase);
+      sctx.fillRect(0, 0, 256, 512);
+      let seed = 1337;
+      const rnd = (): number => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      // Soft vertical shading bands first, then many fine wavy strands.
+      for (let i = 0; i < 26; i++) {
+        const x = rnd() * 256;
+        const w = 4 + rnd() * 22;
+        const grad = sctx.createLinearGradient(x - w, 0, x + w, 0);
+        const tone = rnd() > 0.5 ? rgb(hairHi) : rgb(hairLo);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(0.5, tone);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        sctx.globalAlpha = 0.1 + rnd() * 0.12;
+        sctx.fillStyle = grad;
+        sctx.fillRect(x - w, 0, w * 2, 512);
+      }
+      for (let i = 0; i < 1100; i++) {
+        const x0 = rnd() * 256;
+        const amp = 1.5 + rnd() * 3.5;
+        const freq = 1 + Math.floor(rnd() * 2);
+        const phase = rnd() * 6.28;
+        const pick = rnd();
+        sctx.strokeStyle = pick > 0.62 ? rgb(hairHi) : pick > 0.28 ? rgb(hairBase) : rgb(hairLo);
+        sctx.globalAlpha = 0.09 + rnd() * 0.15;
+        sctx.lineWidth = 0.5 + rnd() * 0.9;
+        for (const wrap of [-256, 0, 256]) {
+          sctx.beginPath();
+          for (let y = 0; y <= 512; y += 16) {
+            const x = x0 + wrap + Math.sin((y / 512) * 6.283 * freq + phase) * amp;
+            if (y === 0) sctx.moveTo(x, y);
+            else sctx.lineTo(x, y);
+          }
+          sctx.stroke();
+        }
+      }
+      sctx.globalAlpha = 1;
+    }
+    const strandTex = new THREE.CanvasTexture(strandCanvas);
+    strandTex.colorSpace = THREE.SRGBColorSpace;
+    strandTex.wrapS = THREE.RepeatWrapping;
+    strandTex.wrapT = THREE.RepeatWrapping;
+    strandTex.anisotropy = 4;
+
+    const zBase = GLASSES_Z - 0.06 - HEAD_SCALE * HEAD_BRIDGE_Z;
+    const napeY = ay - 1.12;
+    const hairGroup = new THREE.Group();
+    const headCx = ax - HEAD_SCALE * 0.025;
+    const headCz = zBase + HEAD_SCALE * 0.05;
+    const hasCurtains = hairBottom < ay - 1.25;
+
+    // 1) Sculpted hair shell: hair triangles of the bust lifted outward along their normals,
+    //    tapering to nothing at the hairline and nape so it reads as hair volume, not a cap.
+    root.updateMatrixWorld(true);
+    const tri = new THREE.Triangle();
+    const va = new THREE.Vector3();
+    const vb = new THREE.Vector3();
+    const vc = new THREE.Vector3();
+    const thickAt = (sx: number, sy: number): number => {
+      const d = ovalDistance(sx, sy);
+      // Full volume over the scalp, tapering to nothing at the hairline and the nape edge.
+      return 0.016 + 0.15 * sstep(0.04, 0.3, d) * sstep(napeY - 0.34, napeY - 0.06, sy);
+    };
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const geo = mesh.geometry as THREE.BufferGeometry;
+      const pos = geo.getAttribute('position');
+      const nrm = geo.getAttribute('normal');
+      const index = geo.getIndex();
+      if (!pos || !nrm || !index) return;
+      const triCount = index.count / 3;
+      const yOff = ay - 0.85;
+      const ySpan = 2.15;
+      const keep: number[] = [];
+      const map = new Map<number, number>();
+      const newPos: number[] = [];
+      const newNrm: number[] = [];
+      const newUv: number[] = [];
+      const pushVert = (vi: number): number => {
+        const old = map.get(vi);
+        if (old !== undefined) return old;
+        const mx = pos.getX(vi);
+        const my = pos.getY(vi);
+        const sx = ax + HEAD_SCALE * (mx - HEAD_EYE_X);
+        const sy = ay + HEAD_SCALE * (my - HEAD_EYE_Y);
+        const t = thickAt(sx, sy);
+        newPos.push(mx + nrm.getX(vi) * t, my + nrm.getY(vi) * t, pos.getZ(vi) + nrm.getZ(vi) * t);
+        newNrm.push(nrm.getX(vi), nrm.getY(vi), nrm.getZ(vi));
+        newUv.push(sx * 0.55, clamp((sy - yOff) / ySpan, 0, 1));
+        const ni = newPos.length / 3 - 1;
+        map.set(vi, ni);
+        return ni;
+      };
+      for (let t = 0; t < triCount; t++) {
+        const ia = index.getX(t * 3);
+        const ib = index.getX(t * 3 + 1);
+        const ic = index.getX(t * 3 + 2);
+        va.set(pos.getX(ia), pos.getY(ia), pos.getZ(ia));
+        vb.set(pos.getX(ib), pos.getY(ib), pos.getZ(ib));
+        vc.set(pos.getX(ic), pos.getY(ic), pos.getZ(ic));
+        tri.set(va, vb, vc);
+        const cx = (va.x + vb.x + vc.x) / 3;
+        const cy = (va.y + vb.y + vc.y) / 3;
+        const cz = (va.z + vb.z + vc.z) / 3;
+        const sx = ax + HEAD_SCALE * (cx - HEAD_EYE_X);
+        const sy = ay + HEAD_SCALE * (cy - HEAD_EYE_Y);
+        if (ovalDistance(sx, sy) < 0.03) continue;
+        if (sy < napeY - 0.3 || sy > ay + 1.45) continue;
+        const nz = (nrm.getX(ia) + nrm.getX(ib) + nrm.getX(ic)) / 3;
+        const ny = (nrm.getY(ia) + nrm.getY(ib) + nrm.getY(ic)) / 3;
+        if (ny < -0.45 || (nz < -0.35 && sy < ay - 0.35)) continue;
+        const na = pushVert(ia);
+        const nb = pushVert(ib);
+        const nc = pushVert(ic);
+        keep.push(na, nb, nc);
+      }
+      if (keep.length) {
+        const hg = new THREE.BufferGeometry();
+        hg.setAttribute('position', new THREE.Float32BufferAttribute(newPos, 3));
+        hg.setAttribute('normal', new THREE.Float32BufferAttribute(newNrm, 3));
+        hg.setAttribute('uv', new THREE.Float32BufferAttribute(newUv, 2));
+        hg.setIndex(keep);
+        const hm = new THREE.MeshStandardMaterial({
+          map: strandTex,
+          roughness: 0.52,
+          metalness: 0.0,
+          envMapIntensity: 0.5
+        });
+        const shell = new THREE.Mesh(hg, hm);
+        shell.frustumCulled = false;
+        // Parent to the model root so the shell follows the holder's scale and position.
+        root.add(shell);
+        this.disposables.push(hm);
+      }
+    });
+
+    // 2) Long-hair curtains: a smooth drape that tucks under the hair shell at the temples and
+    //    hangs beside the face, around the ears and behind the neck to the length seen in the
+    //    photo (only when the photo shows long hair). Subtle waves and a soft wavy hem keep it
+    //    from looking like cut sheets.
+    if (hasCurtains) {
+      const yTop = ay + 0.95;
+      const rows = 22;
+      const cols = 40;
+      const curtainMat = new THREE.MeshStandardMaterial({
+        map: strandTex,
+        roughness: 0.52,
+        metalness: 0.0,
+        envMapIntensity: 0.5,
+        side: THREE.DoubleSide,
+        vertexColors: true
+      });
+      this.disposables.push(curtainMat);
+      for (const side of [-1, 1]) {
+        const posArr: number[] = [];
+        const uvArr: number[] = [];
+        const colArr: number[] = [];
+        const idxArr: number[] = [];
+        for (let r = 0; r <= rows; r++) {
+          const f = r / rows;
+          for (let c = 0; c <= cols; c++) {
+            const g = c / cols;
+            // Inner edge sits behind the temple; the drape wraps around the ear and slightly
+            // overlaps its twin at the centre of the back so no gap shows.
+            const theta = side * (0.98 + g * 2.2);
+            const wave = 0.05 * Math.sin(g * 4.2 + side * 1.3) + 0.022 * Math.sin(g * 8.4 + (side > 0 ? 2.1 : 4.3));
+            const bottomY = hairBottom + wave;
+            const sy = yTop + (bottomY - yTop) * f;
+            const k = clamp((yTop - sy) / Math.max(0.1, yTop - bottomY), 0, 1);
+            // The top edge starts inside the hair shell up under the crown and flares out
+            // below it, so the drape emerges from under the crown without touching it.
+            const depth = yTop - sy;
+            const flare = sstep(0, 0.56, depth);
+            const taper = sstep(0.72, 1, k);
+            // The front edge curls back toward the cheek so it reads as a soft lock, not a cut.
+            const curl = 1 - 0.14 * (1 - sstep(0, 0.1, g)) * sstep(0.2, 0.5, depth);
+            let rx = (0.8 + 0.56 * flare - 0.1 * taper) * curl;
+            let rz = (0.84 + 0.63 * flare - 0.1 * taper) * curl;
+            rx += 0.018 * Math.sin(sy * 4 + side * 0.8);
+            rz += 0.016 * Math.sin(sy * 3.2 + 1);
+            const x = Math.sin(theta) * rx;
+            const z = Math.cos(theta) * rz;
+            posArr.push(headCx + x, sy, headCz + z);
+            uvArr.push(theta * 0.8, (yTop - sy) * 0.5);
+            const shade = 1 - 0.26 * k - 0.05 * (0.5 + 0.5 * Math.sin(g * 23 + side * 3));
+            colArr.push(shade, shade, shade);
+          }
+        }
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const i0 = r * (cols + 1) + c;
+            const i1 = i0 + 1;
+            const i2 = i0 + cols + 1;
+            const i3 = i2 + 1;
+            if (side > 0) idxArr.push(i0, i2, i1, i1, i2, i3);
+            else idxArr.push(i0, i1, i2, i1, i3, i2);
+          }
+        }
+        const cg = new THREE.BufferGeometry();
+        cg.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+        cg.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
+        cg.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
+        cg.setIndex(idxArr);
+        cg.computeVertexNormals();
+        const curtain = new THREE.Mesh(cg, curtainMat);
+        curtain.frustumCulled = false;
+        hairGroup.add(curtain);
+      }
+    }
+
+    this.head.add(hairGroup);
   }
 
   private facePoint(i: number): { x: number; y: number; z: number } {
