@@ -1,33 +1,23 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { environment } from 'src/environments/environment';
 import { BasketService } from '../basket/basket.service';
 import { IProduct } from '../shared/models/product';
 import { IPagination } from '../shared/models/pagination';
-import { LensKind } from '../shared/three/frame-designs';
+import { FrameDesign as ScanFrameDesign, LensKind, resolveFrameDesign } from '../shared/three/frame-designs';
+import { FaceScanData } from '../shared/three/face-scan-scene';
+import { FaceScan3DComponent } from '../shared/components/face-scan-3d/face-scan-3d.component';
+import { FaceTracker, ScanLandmark } from '../shared/face/face-tracker';
+import { PersonMask } from '../shared/face/person-mask';
+import { VECTOR_DESIGNS, VECTOR_SHAPES, VectorFrameDesign, VectorFrameShape } from './try-on-vector';
 
-interface FrameShape {
-  lens: string;
-  bridge: string;
-  doubleBridge?: string;
-  temple: string;
-  brow?: string;
-  lensScale: number;
-  browScale: number;
-  hingeX: number;
-  hingeY: number;
-}
-
-interface FrameDesign {
-  shape: string;
-  color: string;
-  color2?: string;
-  rim: number;
-  brow?: string;
-  doubleBridge?: boolean;
-  accent?: string;
+declare global {
+  interface Window {
+    FACEMESH_TESSELATION?: [number, number][];
+    FACEMESH_FACE_OVAL?: [number, number][];
+  }
 }
 
 interface LensOption {
@@ -36,6 +26,13 @@ interface LensOption {
   desc: string;
   icon: string;
 }
+
+export type TryOnScene = 'scan' | 'result';
+
+const SCAN_TARGET_SCORE = 1050;
+const SCAN_FALLBACK_MS = 15000;
+const SCAN_FALLBACK_END_MS = 20000;
+const SCAN_TIMEOUT_MS = 35000;
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Default,
@@ -47,24 +44,61 @@ interface LensOption {
 export class TryOnComponent implements OnInit, OnDestroy {
   @ViewChild('stage') stageRef?: ElementRef<HTMLDivElement>;
   @ViewChild('video') videoRef?: ElementRef<HTMLVideoElement>;
-  @ViewChild('glasses') glassesSvgRef?: ElementRef<SVGSVGElement>;
+  @ViewChild('overlayCanvas') overlayCanvasRef?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('glassesSvg') glassesSvgRef?: ElementRef<SVGSVGElement>;
+  @ViewChild('scan3d') scan3dRef?: FaceScan3DComponent;
 
   products: IProduct[] = [];
   selectedProduct: IProduct = null;
   loadingProducts = true;
   lensOnly = false;
 
-  photoUrl: string = null;
-  photoName = '';
+  /* ---------- scan state ---------- */
+  sceneMode: TryOnScene = 'scan';
+  scanResult: FaceScanData = null;
   cameraOn = false;
   cameraStarting = false;
+  trackerLoading = false;
+  photoScanning = false;
+  scanning = false;
+  scanProgress = 0;
+  scanPrompt = 'به دوربین نگاه کن';
+  faceDetected = false;
+  autoRotate3d = true;
+  frameScale = 100;
+  dragOver = false;
+  cameraSupported = typeof navigator !== 'undefined' && !!navigator.mediaDevices && !!navigator.mediaDevices.getUserMedia;
+  readonly httpsTryOnUrl = typeof window !== 'undefined' && window.location
+    ? `https://${window.location.hostname}:8443/try-on`
+    : 'https://localhost:8443/try-on';
+  readonly caCertUrl = typeof window !== 'undefined' && window.location
+    ? `https://${window.location.hostname}:8443/msn-optic-ca.crt`
+    : 'https://localhost:8443/msn-optic-ca.crt';
+
   private stream: MediaStream = null;
+  private readonly tracker = new FaceTracker();
+  private readonly personMask = new PersonMask();
+  private trackerUnsub: () => void = null;
+  private rawLandmarks: ScanLandmark[] = null;
+  private smoothLandmarks: ScanLandmark[] = null;
+  private loopRaf = 0;
+  private lastSendTs = 0;
+  private destroyed = false;
+  private scanStartTs = 0;
+  private scanScore = 0;
+  private scanFrames = 0;
+  private coverage = { center: false, left: false, right: false };
+  private finishHoldSince = 0;
+
+  private liveGlassesImg: HTMLImageElement = null;
+  private liveGlassesKey = '';
+  private liveGlassesBusy = false;
 
   prescriptionUrl: string = null;
   prescriptionName = '';
 
-  design: FrameDesign = null;
-  shape: FrameShape = null;
+  design: VectorFrameDesign = null;
+  shape: VectorFrameShape = null;
 
   lensType: LensKind = 'clear';
   lensOptions: LensOption[] = [
@@ -74,104 +108,9 @@ export class TryOnComponent implements OnInit, OnDestroy {
     { key: 'blue', title: 'فیلتر نور آبی', desc: 'مناسب نمایشگر', icon: 'fa-laptop' }
   ];
 
-  posX = 50;
-  posY = 45;
-  frameWidth = 36;
-  rotation = 0;
-  flipped = false;
-  dragging = false;
-  private dragStartClientX = 0;
-  private dragStartClientY = 0;
-  private dragStartX = 0;
-  private dragStartY = 0;
-  dragOver = false;
-
   adding = false;
   saving = false;
   private pendingProductId: number = null;
-
-  private readonly shapes: { [key: string]: FrameShape } = {
-    round: {
-      lens: 'M 112 38 A 47 47 0 1 1 112 132 A 47 47 0 1 1 112 38 Z',
-      bridge: 'M 164 74 Q 200 58 236 74',
-      temple: 'M 54 64 Q 30 56 6 48',
-      lensScale: 1.26,
-      browScale: 1,
-      hingeX: 56,
-      hingeY: 65
-    },
-    square: {
-      lens: 'M 76 44 H 148 Q 164 44 164 60 V 104 Q 164 122 146 122 H 78 Q 60 122 60 104 V 60 Q 60 44 76 44 Z',
-      bridge: 'M 170 72 Q 200 58 230 72',
-      temple: 'M 46 62 Q 26 55 6 48',
-      lensScale: 1.26,
-      browScale: 1,
-      hingeX: 47,
-      hingeY: 62
-    },
-    clubmaster: {
-      lens: 'M 54 54 Q 64 38 112 38 Q 160 38 168 52 Q 168 90 154 108 Q 140 124 108 124 Q 76 124 66 104 Q 54 84 54 54 Z',
-      brow: 'M 44 52 Q 58 26 112 28 Q 166 26 176 46 L 174 56 Q 116 42 48 64 Z',
-      bridge: 'M 176 62 Q 200 48 224 62',
-      temple: 'M 40 58 Q 24 52 6 46',
-      lensScale: 1.26,
-      browScale: 1.22,
-      hingeX: 41,
-      hingeY: 58
-    },
-    aviator: {
-      lens: 'M 60 54 Q 80 34 112 36 Q 150 38 164 54 Q 160 92 138 112 Q 112 128 88 114 Q 62 96 60 54 Z',
-      bridge: 'M 172 60 Q 200 46 228 60',
-      doubleBridge: 'M 168 70 H 232',
-      temple: 'M 46 56 Q 26 50 6 44',
-      lensScale: 1.26,
-      browScale: 1,
-      hingeX: 48,
-      hingeY: 56
-    },
-    cateye: {
-      lens: 'M 50 46 Q 76 36 112 44 Q 148 50 168 44 Q 166 78 146 102 Q 124 124 96 116 Q 66 106 58 80 Q 52 62 50 46 Z',
-      bridge: 'M 176 62 Q 200 50 224 62',
-      temple: 'M 36 52 Q 22 47 6 42',
-      lensScale: 1.26,
-      browScale: 1,
-      hingeX: 37,
-      hingeY: 52
-    },
-    butterfly: {
-      lens: 'M 42 36 Q 72 30 112 46 Q 148 54 170 46 Q 168 84 146 108 Q 122 128 92 118 Q 60 106 52 76 Q 46 54 42 36 Z',
-      bridge: 'M 180 64 Q 200 52 220 64',
-      temple: 'M 26 44 Q 16 41 5 38',
-      lensScale: 1.26,
-      browScale: 1,
-      hingeX: 27,
-      hingeY: 44
-    },
-    rect: {
-      lens: 'M 74 34 H 150 Q 170 34 170 54 V 112 Q 170 134 148 134 H 76 Q 54 134 54 112 V 54 Q 54 34 74 34 Z',
-      bridge: 'M 178 68 Q 200 56 222 68',
-      temple: 'M 42 56 Q 24 50 6 44',
-      lensScale: 1.26,
-      browScale: 1,
-      hingeX: 42,
-      hingeY: 56
-    }
-  };
-
-  private readonly designs: { [key: number]: FrameDesign } = {
-    1: { shape: 'round', color: '#8b8c94', color2: '#c7c8d0', rim: 7 },
-    2: { shape: 'square', color: '#e9a68e', color2: '#c47458', rim: 6 },
-    3: { shape: 'clubmaster', color: '#c9a45c', color2: '#8a6a2c', rim: 4.5, brow: '#1b1916', accent: '#e2c27c' },
-    4: { shape: 'aviator', color: '#a0602f', color2: '#d39a5c', rim: 5, doubleBridge: true },
-    5: { shape: 'butterfly', color: '#16140f', color2: '#453d32', rim: 10, accent: '#d9b06a' },
-    6: { shape: 'square', color: '#2f9e6e', color2: '#3d7fd2', rim: 8 },
-    7: { shape: 'round', color: '#16151a', color2: '#3b3944', rim: 8, accent: '#b9bcc4' },
-    8: { shape: 'cateye', color: '#6d7077', color2: '#a3a6ae', rim: 7 },
-    9: { shape: 'cateye', color: '#3c6bb3', color2: '#2b4f86', rim: 7, accent: '#d4af37' },
-    10: { shape: 'round', color: '#ef98b3', color2: '#f9c6d5', rim: 7, accent: '#f7d27a' },
-    11: { shape: 'square', color: '#5c6269', color2: '#8d949c', rim: 7 },
-    12: { shape: 'rect', color: '#171512', color2: '#3a342d', rim: 9, accent: '#e2a48e' }
-  };
 
   constructor(
     private http: HttpClient,
@@ -179,10 +118,14 @@ export class TryOnComponent implements OnInit, OnDestroy {
     private toast: ToastrService,
     private router: Router,
     private route: ActivatedRoute,
+    private zone: NgZone,
     private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
+    this.trackerUnsub = this.tracker.onResult((lm) => {
+      this.rawLandmarks = lm;
+    });
     this.route.queryParamMap.subscribe((params) => {
       const id = Number(params.get('product'));
       if (id) {
@@ -194,12 +137,22 @@ export class TryOnComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.stopCamera();
-    this.revokePhoto();
+    if (this.trackerUnsub) {
+      this.trackerUnsub();
+      this.trackerUnsub = null;
+    }
+    this.tracker.dispose();
+    this.personMask.dispose();
   }
 
   trackProduct(_index: number, item: IProduct): number {
     return item.id;
+  }
+
+  get sceneDesign(): ScanFrameDesign {
+    return resolveFrameDesign(this.selectedProduct?.id || 1);
   }
 
   private loadProducts(): void {
@@ -245,19 +198,18 @@ export class TryOnComponent implements OnInit, OnDestroy {
 
   selectProduct(product: IProduct): void {
     if (!product) return;
-    const hadFrame = !!this.design;
     this.selectedProduct = product;
     this.lensOnly = false;
-    const mapped = this.designs[product.id];
+    const mapped = VECTOR_DESIGNS[product.id];
     if (mapped) {
       this.design = mapped;
-      this.shape = this.shapes[mapped.shape];
+      this.shape = VECTOR_SHAPES[mapped.shape];
     } else {
       const fallbackShape = product.id % 3 === 0 ? 'cateye' : product.id % 2 === 0 ? 'round' : 'square';
       this.design = { shape: fallbackShape, color: '#1a1916', color2: '#4a443b', rim: 8 };
-      this.shape = this.shapes[fallbackShape];
+      this.shape = VECTOR_SHAPES[fallbackShape];
     }
-    if (!hadFrame) this.resetAdjustments();
+    void this.ensureLiveGlasses();
   }
 
   chooseLensOnly(): void {
@@ -266,53 +218,57 @@ export class TryOnComponent implements OnInit, OnDestroy {
 
   setLens(key: string): void {
     this.lensType = key as LensKind;
+    void this.ensureLiveGlasses();
   }
 
-  // ---------- photo & camera ----------
-  onPhotoSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files && input.files[0];
-    input.value = '';
-    if (file) this.handlePhotoFile(file);
+  // ---------- frame scale ----------
+  setFrameScale(value: string | number): void {
+    this.frameScale = this.clamp(Number(value), 70, 140);
   }
 
-  handlePhotoFile(file: File): void {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      this.toast.error('فقط فایل تصویری مجاز است');
+  bumpFrameScale(delta: number): void {
+    this.frameScale = this.clamp(this.frameScale + delta, 70, 140);
+  }
+
+  resetFrameScale(): void {
+    this.frameScale = 100;
+  }
+
+  toggleAutoRotate(): void {
+    this.autoRotate3d = !this.autoRotate3d;
+  }
+
+  setSceneMode(mode: TryOnScene): void {
+    if (mode === 'result' && !this.scanResult) return;
+    if (mode === 'scan' && this.cameraOn) this.stopCamera();
+    this.sceneMode = mode;
+  }
+
+  on3dUnavailable(): void {
+    this.toast.info('نمایش سه‌بعدی در این مرورگر فعال نیست', 'مرورگر دیگری را امتحان کن');
+  }
+
+  // ---------- camera scan ----------
+  async startScan(): Promise<void> {
+    if (this.cameraStarting || this.scanning || this.photoScanning) return;
+    if (this.cameraOn) {
+      this.beginScanning();
+      this.cdr.detectChanges();
       return;
     }
-    if (file.size > 15 * 1024 * 1024) {
-      this.toast.error('حجم عکس زیاد است', 'لطفاً عکسی کوچک‌تر از ۱۵ مگابایت انتخاب کن');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      this.stopCamera();
-      this.revokePhoto();
-      this.photoUrl = String(reader.result || '');
-      this.photoName = file.name;
-    };
-    reader.onerror = () => this.toast.error('خواندن فایل عکس ممکن نشد');
-    reader.readAsDataURL(file);
-  }
-
-  async startCamera(): Promise<void> {
-    if (this.cameraOn || this.cameraStarting) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      this.toast.error('مرورگر از دوربین پشتیبانی نمی‌کند', 'لطفاً از آپلود عکس استفاده کن');
+      this.toast.error('دوربین در این آدرس در دسترس نیست', 'از «اسکن از روی عکس» استفاده کن یا نسخهٔ امن (HTTPS) را باز کن');
       return;
     }
+    this.sceneMode = 'scan';
     this.cameraStarting = true;
+    this.cdr.detectChanges();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1200 } },
+        video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } },
         audio: false
       });
       this.stream = stream;
-      this.revokePhoto();
-      this.photoUrl = null;
-      this.photoName = '';
       this.cameraOn = true;
       this.cameraStarting = false;
       this.cdr.detectChanges();
@@ -323,41 +279,399 @@ export class TryOnComponent implements OnInit, OnDestroy {
         try {
           await video.play();
         } catch {
-          // autoplay may be blocked; stream stays attached for the next gesture
+          // autoplay may be blocked; the stream stays attached for the next frame
         }
       }
     } catch {
       this.cameraStarting = false;
       this.stopCamera();
-      this.toast.error('دسترسی به دوربین ممکن نشد', 'اجازه دسترسی به دوربین را بده یا عکس آپلود کن');
+      this.cdr.detectChanges();
+      this.toast.error('دسترسی به دوربین ممکن نشد', 'اجازه دسترسی به دوربین را بده یا از «اسکن از روی عکس» استفاده کن');
+      return;
     }
+
+    this.trackerLoading = true;
+    this.cdr.detectChanges();
+    try {
+      await this.tracker.init();
+    } catch {
+      this.trackerLoading = false;
+      this.stopCamera();
+      this.cdr.detectChanges();
+      this.toast.error('موتور اسکن چهره بارگذاری نشد', 'صفحه را دوباره باز کن');
+      return;
+    }
+    this.trackerLoading = false;
+    if (!this.cameraOn || this.destroyed) {
+      this.cdr.detectChanges();
+      return;
+    }
+    void this.personMask.init().catch(() => undefined);
+    this.beginScanning();
+    this.cdr.detectChanges();
+    this.startTrackerLoop();
+  }
+
+  async restartScan(): Promise<void> {
+    if (this.cameraStarting || this.photoScanning) return;
+    this.stopCamera();
+    this.scanResult = null;
+    this.sceneMode = 'scan';
+    this.scanProgress = 0;
+    this.cdr.detectChanges();
+    await this.startScan();
+  }
+
+  private beginScanning(): void {
+    this.smoothLandmarks = null;
+    this.rawLandmarks = null;
+    this.scanFrames = 0;
+    this.scanScore = 0;
+    this.coverage = { center: false, left: false, right: false };
+    this.finishHoldSince = 0;
+    this.scanProgress = 0;
+    this.scanPrompt = 'به دوربین نگاه کن';
+    this.faceDetected = false;
+    this.scanStartTs = performance.now();
+    this.scanning = true;
   }
 
   stopCamera(): void {
+    this.stopTrackerLoop();
     if (this.stream) {
       this.stream.getTracks().forEach((track) => track.stop());
       this.stream = null;
     }
     this.cameraOn = false;
     this.cameraStarting = false;
+    this.trackerLoading = false;
+    this.scanning = false;
+    this.faceDetected = false;
+    this.rawLandmarks = null;
     const video = this.videoRef?.nativeElement;
-    if (video) video.srcObject = null;
-  }
-
-  clearPhoto(notify = false): void {
-    this.revokePhoto();
-    this.photoUrl = null;
-    this.photoName = '';
-    if (notify) this.toast.info('عکس از روی صحنه برداشته شد');
-  }
-
-  private revokePhoto(): void {
-    if (this.photoUrl && this.photoUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(this.photoUrl);
+    if (video) {
+      try {
+        video.pause();
+      } catch {
+        // ignore
+      }
+      video.srcObject = null;
+    }
+    const canvas = this.overlayCanvasRef?.nativeElement;
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
   }
 
-  // ---------- drag & drop photo ----------
+  private stopTrackerLoop(): void {
+    if (this.loopRaf) {
+      cancelAnimationFrame(this.loopRaf);
+      this.loopRaf = 0;
+    }
+  }
+
+  private startTrackerLoop(): void {
+    this.stopTrackerLoop();
+    this.zone.runOutsideAngular(() => {
+      const step = async (ts: number): Promise<void> => {
+        if (this.destroyed || !this.cameraOn) return;
+        this.loopRaf = requestAnimationFrame((next) => void step(next));
+        const video = this.videoRef?.nativeElement;
+        if (!video || video.readyState < 2 || !video.videoWidth) return;
+        if (this.tracker.busy) return;
+        if (ts - this.lastSendTs < 38) return;
+        this.lastSendTs = ts;
+        this.rawLandmarks = null;
+        await this.tracker.sendFrame(video);
+        if (this.destroyed || !this.cameraOn) return;
+        const lm = this.rawLandmarks;
+        this.drawLiveOverlay(video, lm);
+        this.handleTracked(lm, video);
+      };
+      this.loopRaf = requestAnimationFrame((ts) => void step(ts));
+    });
+  }
+
+  private handleTracked(lm: ScanLandmark[] | null, video: HTMLVideoElement): void {
+    const detected = !!lm && lm.length >= 400;
+    if (detected !== this.faceDetected) {
+      this.zone.run(() => {
+        this.faceDetected = detected;
+        this.cdr.detectChanges();
+      });
+    }
+    if (!this.scanning) return;
+
+    const now = performance.now();
+    if (!detected) {
+      if (now - this.scanStartTs > SCAN_TIMEOUT_MS) {
+        this.failScan('چهره‌ای در دوربین تشخیص داده نشد');
+        return;
+      }
+      this.updateScanHud(this.scanProgress, 'صورتت را داخل کادر دوربین قرار بده');
+      return;
+    }
+
+    if (!this.smoothLandmarks) {
+      this.smoothLandmarks = lm.map((p) => ({ x: p.x, y: p.y, z: p.z }));
+    } else {
+      for (let i = 0; i < lm.length; i++) {
+        const s = this.smoothLandmarks[i];
+        const p = lm[i];
+        s.x += (p.x - s.x) * 0.5;
+        s.y += (p.y - s.y) * 0.5;
+        s.z += (p.z - s.z) * 0.5;
+      }
+    }
+
+    const yaw = this.estimateYaw(lm);
+    if (Math.abs(yaw) < 0.18) this.coverage.center = true;
+    else if (yaw < -0.22) this.coverage.left = true;
+    else if (yaw > 0.22) this.coverage.right = true;
+
+    this.scanFrames++;
+    const frontal = Math.max(0, 1 - Math.abs(yaw) / 0.55);
+    const covered = (this.coverage.center ? 1 : 0) + (this.coverage.left ? 1 : 0) + (this.coverage.right ? 1 : 0);
+    this.scanScore += 0.55 + frontal * 0.85 + covered * 0.22;
+
+    const elapsed = now - this.scanStartTs;
+    let pct = Math.min(100, Math.round((this.scanScore / SCAN_TARGET_SCORE) * 100));
+    if (elapsed > SCAN_FALLBACK_MS) {
+      const fallback = Math.min(100, Math.round((elapsed / SCAN_FALLBACK_END_MS) * 100));
+      pct = Math.max(pct, fallback);
+    }
+
+    // Keep the whole head inside the frame: a cropped forehead or hair cannot be reconstructed.
+    let minX = 1;
+    let maxX = 0;
+    let minY = 1;
+    let maxY = 0;
+    for (const p of lm) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const tooClose =
+      minX < 0.035 || maxX > 0.965 || minY < 0.035 || maxY > 0.93 || maxX - minX > 0.78;
+
+    let prompt = 'عالی! در حال تکمیل اسکن...';
+    if (tooClose) prompt = 'کمی دورتر بایست تا کل سر، موها و شانه‌ها در کادر جا شود';
+    else if (!this.coverage.center) prompt = 'به دوربین نگاه کن';
+    else if (!this.coverage.left) prompt = 'کمی صورتت را به چپ بچرخان';
+    else if (!this.coverage.right) prompt = 'حالا کمی صورتت را به راست بچرخان';
+
+    if (pct >= 100) {
+      if (Math.abs(yaw) <= 0.2) {
+        void this.finishScan(video, lm);
+        return;
+      }
+      if (!this.finishHoldSince) this.finishHoldSince = now;
+      if (now - this.finishHoldSince > 1800) {
+        void this.finishScan(video, lm);
+        return;
+      }
+      this.updateScanHud(100, 'برای ثبت نهایی، روبه‌روی دوربین نگاه کن');
+      return;
+    }
+    this.updateScanHud(pct, prompt);
+  }
+
+  private updateScanHud(pct: number, prompt: string): void {
+    if (pct === this.scanProgress && prompt === this.scanPrompt) return;
+    this.zone.run(() => {
+      this.scanProgress = pct;
+      this.scanPrompt = prompt;
+      this.cdr.detectChanges();
+    });
+  }
+
+  private async finishScan(video: HTMLVideoElement, current?: ScanLandmark[]): Promise<void> {
+    // Prefer the raw landmarks of the very frame being captured so the texture and the
+    // 3D mesh line up exactly (a smoothed/turned pose can distort the nose).
+    const source =
+      current && current.length >= 400
+        ? current
+        : this.rawLandmarks && this.rawLandmarks.length >= 400
+        ? this.rawLandmarks
+        : this.smoothLandmarks;
+    const lm = source ? source.map((p) => ({ x: p.x, y: p.y, z: p.z })) : null;
+    if (!lm) {
+      this.failScan('اسکن کامل نشد');
+      return;
+    }
+    const texture = this.captureVideoCanvas(video);
+    if (!texture) {
+      this.failScan('گرفتن تصویر از دوربین ممکن نشد');
+      return;
+    }
+    const aspect = texture.width / texture.height;
+    this.stopCamera();
+    this.zone.run(() => {
+      this.scanProgress = 100;
+      this.cdr.detectChanges();
+    });
+    let mask: HTMLCanvasElement = null;
+    try {
+      mask = await this.personMask.segment(texture, texture.width, texture.height);
+    } catch {
+      mask = null;
+    }
+    if (this.destroyed) return;
+    this.zone.run(() => {
+      this.scanResult = { landmarks: lm, texture, aspect, mask };
+      this.sceneMode = 'result';
+      this.autoRotate3d = true;
+      this.cdr.detectChanges();
+      this.toast.success('اسکن چهره کامل شد', 'مدل سه‌بعدی ساخته شد؛ آن را بچرخان و فریم را عوض کن');
+    });
+  }
+
+  private failScan(message: string): void {
+    this.zone.run(() => {
+      this.stopCamera();
+      this.scanProgress = 0;
+      this.cdr.detectChanges();
+      this.toast.error(message, 'دوباره تلاش کن یا از «اسکن از روی عکس» استفاده کن');
+    });
+  }
+
+  private estimateYaw(lm: ScanLandmark[]): number {
+    const left = lm[234];
+    const right = lm[454];
+    if (!left || !right) return 0;
+    const width = Math.hypot(right.x - left.x, right.y - left.y) || 1;
+    const midX = (lm[33].x + lm[263].x) / 2;
+    return this.clamp(((lm[1].x - midX) / width) * 2.4, -1.2, 1.2);
+  }
+
+  // ---------- live overlay (webcam + tracked frame) ----------
+  private drawLiveOverlay(video: HTMLVideoElement, lm: ScanLandmark[] | null): void {
+    const canvas = this.overlayCanvasRef?.nativeElement;
+    const stage = this.stageRef?.nativeElement;
+    if (!canvas || !stage) return;
+    const sw = stage.clientWidth;
+    const sh = stage.clientHeight;
+    if (!sw || !sh) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.round(sw * dpr);
+    const ch = Math.round(sh * dpr);
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    if (!lm || lm.length < 400) return;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const scale = Math.max(sw / vw, sh / vh);
+    const dw = vw * scale;
+    const dh = vh * scale;
+    const ox = (sw - dw) / 2;
+    const oy = (sh - dh) / 2;
+    const map = (i: number): { x: number; y: number } => {
+      const p = lm[i];
+      return { x: ox + (1 - p.x) * dw, y: oy + p.y * dh };
+    };
+
+    const tess = window.FACEMESH_TESSELATION;
+    if (tess && tess.length) {
+      ctx.beginPath();
+      for (let i = 0; i < tess.length; i++) {
+        const a = map(tess[i][0]);
+        const b = map(tess[i][1]);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+      ctx.strokeStyle = 'rgba(255, 246, 232, 0.3)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+
+    const oval = window.FACEMESH_FACE_OVAL;
+    if (oval && oval.length) {
+      ctx.beginPath();
+      for (let i = 0; i < oval.length; i++) {
+        const a = map(oval[i][0]);
+        const b = map(oval[i][1]);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+      ctx.strokeStyle = 'rgba(255, 224, 170, 0.95)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = 'rgba(255, 240, 214, 0.85)';
+    for (let i = 0; i < lm.length; i += 2) {
+      const p = map(i);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 1.05, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (!this.lensOnly && this.design && this.shape && this.liveGlassesImg) {
+      const eA = map(33);
+      const eB = map(263);
+      const eyeMidX = (eA.x + eB.x) / 2;
+      const eyeMidY = (eA.y + eB.y) / 2;
+      const eyeDist = Math.hypot(eB.x - eA.x, eB.y - eA.y);
+      const roll = Math.atan2(eB.y - eA.y, eB.x - eA.x);
+      const yaw = this.estimateYaw(lm);
+      const yawScaleX = Math.max(0.45, Math.cos(Math.min(1.15, Math.abs(yaw))));
+      const ow = eyeDist * 1.5 * (this.frameScale / 100);
+      const oh = ow * (170 / 400);
+      ctx.save();
+      ctx.translate(eyeMidX, eyeMidY + eyeDist * 0.02);
+      ctx.rotate(roll);
+      ctx.scale(yawScaleX, 1);
+      ctx.shadowColor = 'rgba(20, 15, 8, 0.28)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 5;
+      ctx.drawImage(this.liveGlassesImg, -ow / 2, -oh / 2, ow, oh);
+      ctx.restore();
+    }
+  }
+
+  private async ensureLiveGlasses(): Promise<void> {
+    const key = `${this.selectedProduct?.id || 0}-${this.lensType}`;
+    if (key === this.liveGlassesKey && this.liveGlassesImg) return;
+    if (this.liveGlassesBusy) return;
+    const svgEl = this.glassesSvgRef?.nativeElement;
+    if (!svgEl) return;
+    this.liveGlassesBusy = true;
+    try {
+      const clone = svgEl.cloneNode(true) as SVGSVGElement;
+      clone.removeAttribute('class');
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      clone.setAttribute('width', '400');
+      clone.setAttribute('height', '170');
+      const xml = new XMLSerializer().serializeToString(clone);
+      const img = await this.loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml));
+      this.liveGlassesImg = img;
+      this.liveGlassesKey = key;
+    } catch {
+      // overlay will retry on the next selection
+    } finally {
+      this.liveGlassesBusy = false;
+    }
+  }
+
+  // ---------- photo scan fallback + drag & drop ----------
+  onPhotoSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (file) void this.handleScanPhoto(file);
+  }
+
   onDragOver(event: DragEvent): void {
     event.preventDefault();
     event.stopPropagation();
@@ -375,64 +689,56 @@ export class TryOnComponent implements OnInit, OnDestroy {
     event.stopPropagation();
     this.dragOver = false;
     const files = event.dataTransfer?.files;
-    if (files && files.length) {
-      this.handlePhotoFile(files[0]);
+    if (files && files.length) void this.handleScanPhoto(files[0]);
+  }
+
+  async handleScanPhoto(file: File): Promise<void> {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.toast.error('فقط فایل تصویری مجاز است');
+      return;
     }
-  }
-
-  // ---------- dragging the frame ----------
-  startDrag(event: PointerEvent): void {
-    if (this.lensOnly || !this.design) return;
-    event.preventDefault();
-    this.dragging = true;
-    this.dragStartClientX = event.clientX;
-    this.dragStartClientY = event.clientY;
-    this.dragStartX = this.posX;
-    this.dragStartY = this.posY;
-  }
-
-  @HostListener('window:pointermove', ['$event'])
-  onPointerMove(event: PointerEvent): void {
-    if (!this.dragging) return;
-    const stage = this.stageRef?.nativeElement;
-    if (!stage) return;
-    const rect = stage.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const dx = ((event.clientX - this.dragStartClientX) / rect.width) * 100;
-    const dy = ((event.clientY - this.dragStartClientY) / rect.height) * 100;
-    this.posX = this.clamp(this.dragStartX + dx, 2, 98);
-    this.posY = this.clamp(this.dragStartY + dy, 2, 98);
-  }
-
-  @HostListener('window:pointerup')
-  @HostListener('window:pointercancel')
-  onPointerUp(): void {
-    this.dragging = false;
-  }
-
-  // ---------- adjustments ----------
-  setWidth(value: string | number): void {
-    this.frameWidth = this.clamp(Number(value), 14, 75);
-  }
-
-  bumpWidth(delta: number): void {
-    this.frameWidth = this.clamp(this.frameWidth + delta, 14, 75);
-  }
-
-  setRotation(value: string | number): void {
-    this.rotation = this.clamp(Number(value), -30, 30);
-  }
-
-  bumpRotation(delta: number): void {
-    this.rotation = this.clamp(this.rotation + delta, -30, 30);
-  }
-
-  resetAdjustments(): void {
-    this.posX = 50;
-    this.posY = 45;
-    this.frameWidth = 36;
-    this.rotation = 0;
-    this.flipped = false;
+    if (file.size > 15 * 1024 * 1024) {
+      this.toast.error('حجم عکس زیاد است', 'لطفاً عکسی کوچک‌تر از ۱۵ مگابایت انتخاب کن');
+      return;
+    }
+    if (this.photoScanning) return;
+    this.sceneMode = 'scan';
+    this.stopCamera();
+    this.photoScanning = true;
+    this.trackerLoading = true;
+    this.cdr.detectChanges();
+    try {
+      const dataUrl = await this.readFileAsDataUrl(file);
+      const img = await this.loadImage(dataUrl);
+      const canvas = this.imageToCanvas(img, 800);
+      const lm = await this.tracker.detect(canvas);
+      if (!lm || lm.length < 400) {
+        this.toast.error('چهره در عکس پیدا نشد', 'از یک عکس روبه‌رو و واضح با نور کافی استفاده کن');
+        return;
+      }
+      let mask: HTMLCanvasElement = null;
+      try {
+        mask = await this.personMask.segment(canvas, canvas.width, canvas.height);
+      } catch {
+        mask = null;
+      }
+      this.scanResult = {
+        landmarks: lm.map((p) => ({ x: p.x, y: p.y, z: p.z })),
+        texture: canvas,
+        aspect: canvas.width / canvas.height,
+        mask
+      };
+      this.sceneMode = 'result';
+      this.autoRotate3d = true;
+      this.toast.success('عکس اسکن شد', 'مدل سه‌بعدی چهره ساخته شد؛ آن را بچرخان');
+    } catch {
+      this.toast.error('اسکن عکس ممکن نشد', 'لطفاً عکس دیگری امتحان کن');
+    } finally {
+      this.photoScanning = false;
+      this.trackerLoading = false;
+      this.cdr.detectChanges();
+    }
   }
 
   // ---------- prescription ----------
@@ -464,112 +770,99 @@ export class TryOnComponent implements OnInit, OnDestroy {
     if (this.saving) return;
     this.saving = true;
     try {
-      const W = 900;
-      const H = 1125;
-      const canvas = document.createElement('canvas');
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('canvas-unsupported');
-
-      ctx.fillStyle = '#efe9df';
-      ctx.fillRect(0, 0, W, H);
-
-      let drewSource = false;
-      if (this.photoUrl) {
-        const img = await this.loadImage(this.photoUrl);
-        this.drawCover(ctx, img, img.naturalWidth || img.width, img.naturalHeight || img.height, W, H);
-        drewSource = true;
+      let blob: Blob = null;
+      const name = `msn-optic-3d-scan-${this.selectedProduct?.id || 'frame'}`;
+      if (this.sceneMode === 'result' && this.scanResult) {
+        const snap = this.scan3dRef?.snapshot();
+        if (!snap) throw new Error('snapshot-failed');
+        const res = await fetch(snap);
+        blob = await res.blob();
       } else if (this.cameraOn) {
-        const video = this.videoRef?.nativeElement;
-        if (video && video.readyState >= 2 && video.videoWidth) {
-          this.drawCover(ctx, video, video.videoWidth, video.videoHeight, W, H);
-          drewSource = true;
-        }
+        blob = await this.captureLiveBlob();
+      } else {
+        this.toast.info('اول چهره را با دوربین یا عکس اسکن کن');
+        return;
       }
-
-      if (!drewSource) {
-        this.drawGuidePlaceholder(ctx, W, H);
-      }
-
-      if (!this.lensOnly && this.shape && this.design) {
-        const svgEl = this.glassesSvgRef?.nativeElement;
-        if (svgEl) {
-          const clone = svgEl.cloneNode(true) as SVGSVGElement;
-          clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-          clone.setAttribute('width', '400');
-          clone.setAttribute('height', '170');
-          const xml = new XMLSerializer().serializeToString(clone);
-          const svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
-          const glassesImg = await this.loadImage(svgUrl);
-          const ow = (this.frameWidth / 100) * W;
-          const oh = ow * (170 / 400);
-          ctx.save();
-          ctx.translate((this.posX / 100) * W, (this.posY / 100) * H);
-          ctx.rotate((this.rotation * Math.PI) / 180);
-          ctx.scale(this.flipped ? -1 : 1, 1);
-          ctx.drawImage(glassesImg, -ow / 2, -oh / 2, ow, oh);
-          ctx.restore();
-        }
-      }
-
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) throw new Error('blob-failed');
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `msn-optic-try-on-${this.selectedProduct?.id || 'frame'}.png`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      this.toast.success('عکس تست فریم ذخیره شد', 'می‌توانی آن را با دوستانت به اشتراک بگذاری');
+      this.downloadBlob(blob, `${name}.png`);
+      this.toast.success('تصویر ذخیره شد', 'می‌توانی آن را با دوستانت به اشتراک بگذاری');
     } catch {
-      this.toast.error('ذخیره عکس ممکن نشد', 'لطفاً دوباره تلاش کن');
+      this.toast.error('ذخیره تصویر ممکن نشد', 'لطفاً دوباره تلاش کن');
     } finally {
       this.saving = false;
       this.cdr.detectChanges();
     }
   }
 
-  private drawCover(ctx: CanvasRenderingContext2D, source: CanvasImageSource, sw: number, sh: number, cw: number, ch: number): void {
-    if (!sw || !sh) return;
-    const scale = Math.max(cw / sw, ch / sh);
-    const dw = sw * scale;
-    const dh = sh * scale;
-    ctx.drawImage(source, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+  private async captureLiveBlob(): Promise<Blob> {
+    const video = this.videoRef?.nativeElement;
+    if (!video || video.readyState < 2 || !video.videoWidth) throw new Error('video-not-ready');
+    const W = 900;
+    const H = 1125;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas-unsupported');
+    const scale = Math.max(W / video.videoWidth, H / video.videoHeight);
+    const dw = video.videoWidth * scale;
+    const dh = video.videoHeight * scale;
+    ctx.save();
+    ctx.translate(W, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    ctx.restore();
+    const overlay = this.overlayCanvasRef?.nativeElement;
+    if (overlay && overlay.width) ctx.drawImage(overlay, 0, 0, W, H);
+    return new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('blob-failed'))), 'image/png');
+    });
   }
 
-  private drawGuidePlaceholder(ctx: CanvasRenderingContext2D, W: number, H: number): void {
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#f3eee6');
-    bg.addColorStop(1, '#e8e0f4');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+  private downloadBlob(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
 
-    const cx = W / 2;
-    const cy = H * 0.45;
-    ctx.strokeStyle = 'rgba(20, 19, 15, 0.35)';
-    ctx.lineWidth = 4;
-    ctx.setLineDash([14, 14]);
-    ctx.beginPath();
-    ctx.arc(cx - W * 0.15, cy, W * 0.115, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx + W * 0.15, cy, W * 0.115, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+  private captureVideoCanvas(video: HTMLVideoElement): HTMLCanvasElement {
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh) return null;
+    const maxSide = 800;
+    const scale = Math.min(1, maxSide / Math.max(vw, vh));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(vw * scale);
+    canvas.height = Math.round(vh * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
 
-    ctx.strokeStyle = 'rgba(20, 19, 15, 0.16)';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.ellipse(cx, H * 0.46, W * 0.24, H * 0.25, 0, 0, Math.PI * 2);
-    ctx.stroke();
+  private imageToCanvas(img: HTMLImageElement, maxSide: number): HTMLCanvasElement {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    const scale = Math.min(1, maxSide / Math.max(iw, ih));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(iw * scale));
+    canvas.height = Math.max(1, Math.round(ih * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
 
-    ctx.fillStyle = 'rgba(20, 19, 15, 0.55)';
-    ctx.textAlign = 'center';
-    ctx.font = '500 30px Tahoma, sans-serif';
-    ctx.fillText('عکس چهره خود را آپلود کنید', cx, H * 0.87);
+  private readFileAsDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('file-read-failed'));
+      reader.readAsDataURL(file);
+    });
   }
 
   private loadImage(src: string): Promise<HTMLImageElement> {

@@ -4,15 +4,17 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
+  EventEmitter,
   Input,
   NgZone,
   OnChanges,
   OnDestroy,
+  Output,
   SimpleChanges,
   ViewChild
 } from '@angular/core';
 import { FrameDesign, LensKind, resolveFrameDesign } from '../../three/frame-designs';
-import { GlassesScene, SceneVariant } from '../../three/glasses-scene';
+import { GlassesPlacement, GlassesScene, SceneVariant } from '../../three/glasses-scene';
 
 @Component({
   selector: 'app-glasses-3d',
@@ -31,6 +33,18 @@ export class Glasses3DComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() showBadge = true;
   @Input() showLensToggle = false;
   @Input() designOverride: FrameDesign = null;
+
+  /** Render the frame as a transparent overlay that sits on top of a photo. */
+  @Input() overlay = false;
+  @Input() overlayX = 50;
+  @Input() overlayY = 45;
+  @Input() overlayWidth = 36;
+  @Input() overlayRoll = 0;
+  @Input() overlayYaw = 0;
+  @Input() overlayFlip = false;
+
+  /** Emitted when WebGL is unavailable so the host page can fall back to 2D. */
+  @Output() unavailable = new EventEmitter<void>();
 
   @ViewChild('canvas') canvasRef: ElementRef<HTMLCanvasElement>;
 
@@ -66,8 +80,10 @@ export class Glasses3DComponent implements AfterViewInit, OnChanges, OnDestroy {
           lens: this.activeLens,
           interactive: this.interactive,
           autoRotate: this.autoRotate,
-          reducedMotion: reduced
+          reducedMotion: reduced,
+          overlay: this.overlay
         });
+        if (this.overlay) this.scene.setPlacement(this.overlayPlacement());
         this.scene.setRunning(false);
 
         if (typeof IntersectionObserver !== 'undefined') {
@@ -90,10 +106,26 @@ export class Glasses3DComponent implements AfterViewInit, OnChanges, OnDestroy {
       } catch {
         this.zone.run(() => {
           this.webglError = true;
+          this.unavailable.emit();
           this.cdr.detectChanges();
         });
       }
     });
+  }
+
+  private overlayPlacement(): GlassesPlacement {
+    return {
+      x: this.overlayX,
+      y: this.overlayY,
+      width: this.overlayWidth,
+      roll: this.overlayRoll,
+      yaw: this.overlayYaw,
+      flip: this.overlayFlip
+    };
+  }
+
+  private syncPlacement(): void {
+    if (this.overlay && this.scene) this.scene.setPlacement(this.overlayPlacement());
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -110,6 +142,16 @@ export class Glasses3DComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (changes['autoRotate'] && !changes['autoRotate'].firstChange) {
       this.scene?.setAutoRotate(changes['autoRotate'].currentValue !== false);
     }
+    if (
+      changes['overlayX'] ||
+      changes['overlayY'] ||
+      changes['overlayWidth'] ||
+      changes['overlayRoll'] ||
+      changes['overlayYaw'] ||
+      changes['overlayFlip']
+    ) {
+      this.syncPlacement();
+    }
   }
 
   setLens(kind: LensKind): void {
@@ -119,6 +161,11 @@ export class Glasses3DComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   resetView(): void {
     this.scene?.resetView();
+  }
+
+  /** Transparent PNG of the current 3D canvas (used to export the try-on photo). */
+  snapshot(): string | null {
+    return this.scene?.snapshot() ?? null;
   }
 
   ngOnDestroy(): void {

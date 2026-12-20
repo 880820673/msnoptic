@@ -1,15 +1,17 @@
 <div class="page-shell tryon-page">
   <header class="tryon-head">
-    <span class="eyebrow" appReveal="fade"><span class="dot"></span> تست فریم مجازی عینک مهندس</span>
-    <h1 appReveal="up" [appRevealDelay]="70">فریم را روی <span class="hl-marker">صورت خودت</span> ببین</h1>
-    <h2 class="visually-hidden">مراحل تست فریم مجازی</h2>
+    <span class="eyebrow" appReveal="fade"><span class="dot"></span> اسکن سه‌بعدی چهره — عینک مهندس</span>
+    <h1 appReveal="up" [appRevealDelay]="70">صورتت را با دوربین <span class="hl-marker">اسکن</span> کن، فریم را سه‌بعدی ببین</h1>
+    <h2 class="visually-hidden">مراحل اسکن چهره و تست فریم مجازی</h2>
     <p appReveal="up" [appRevealDelay]="150">
-      عکس چهره‌ات را آپلود کن یا دوربین را روشن کن؛ بعد فریم و عدسی دلخواه را انتخاب کن، اندازه و زاویه‌اش را
-      تنظیم کن و در پایان عکس تست را ذخیره کن. همه‌چیز داخل مرورگر خودت انجام می‌شود.
+      دوربین چهره‌ات را در چند زاویهٔ کوتاه اسکن می‌کند، از روی نقاط صورت یک مدل سه‌بعدی می‌سازد و فریم انتخابی را
+      روی همان مدل می‌نشاند؛ می‌توانی مدل را بچرخانی، فریم و عدسی را عوض کنی و تصویر سه‌بعدی را ذخیره کنی.
+      همه‌چیز داخل مرورگر خودت انجام می‌شود.
     </p>
     <div class="head-chips" appReveal="up" [appRevealDelay]="230">
-      <span class="head-chip"><span class="fas fa-shield-halved"></span> بدون ارسال عکس به سرور</span>
-      <span class="head-chip"><span class="fas fa-bolt"></span> نتیجه فوری</span>
+      <span class="head-chip"><span class="fas fa-shield-halved"></span> بدون ارسال تصویر به سرور</span>
+      <span class="head-chip"><span class="fas fa-camera-retro"></span> اسکن زندهٔ چهره با دوربین</span>
+      <span class="head-chip"><span class="fas fa-cube"></span> مدل سه‌بعدی قابل چرخش</span>
       <span class="head-chip"><span class="fas fa-cart-plus"></span> خرید مستقیم فریم انتخابی</span>
     </div>
   </header>
@@ -20,190 +22,183 @@
       <div class="stage-card" appReveal="up" [appRevealDelay]="120">
         <div class="stage-topbar">
           <div class="stage-status">
-            <span class="status-dot" [class.live]="cameraOn" [class.has-photo]="!!photoUrl"></span>
-            <span *ngIf="cameraOn">دوربین فعال است</span>
-            <span *ngIf="!cameraOn && photoUrl">عکس آپلودشده: {{ photoName || 'تصویر چهره' }}</span>
-            <span *ngIf="!cameraOn && !photoUrl">حالت نمونه — عکس آپلود کن یا دوربین را روشن کن</span>
+            <span class="status-dot" [class.live]="cameraOn && scanning && faceDetected" [class.has-photo]="!!scanResult"></span>
+            <span *ngIf="sceneMode === 'result' && scanResult">مدل سه‌بعدی چهره — {{ selectedProduct ? (selectedProduct.productBrand + ' • ' + selectedProduct.title) : 'فریم' }}</span>
+            <span *ngIf="sceneMode === 'scan' && cameraOn && scanning">در حال اسکن چهره — {{ scanProgress }}٪</span>
+            <span *ngIf="sceneMode === 'scan' && cameraOn && !scanning">دوربین روشن است</span>
+            <span *ngIf="sceneMode === 'scan' && !cameraOn && (trackerLoading || photoScanning)">در حال آماده‌سازی اسکن...</span>
+            <span *ngIf="sceneMode === 'scan' && !cameraOn && !trackerLoading && !photoScanning">اسکن سه‌بعدی چهره با دوربین</span>
           </div>
-          <button type="button" class="reset-chip" (click)="resetAdjustments()" title="بازنشانی موقعیت فریم">
-            <span class="fas fa-rotate-left"></span>
-            بازنشانی
-          </button>
+          <div class="stage-topbar-actions">
+            <div class="mode-toggle" role="tablist" aria-label="حالت نمایش" *ngIf="scanResult">
+              <button type="button" role="tab" [attr.aria-selected]="sceneMode === 'scan'" [class.active]="sceneMode === 'scan'" (click)="setSceneMode('scan')">
+                <span class="fas fa-camera"></span>
+                دوربین
+              </button>
+              <button type="button" role="tab" [attr.aria-selected]="sceneMode === 'result'" [class.active]="sceneMode === 'result'" (click)="setSceneMode('result')">
+                <span class="fas fa-cube"></span>
+                مدل سه‌بعدی
+              </button>
+            </div>
+          </div>
         </div>
 
         <div
           #stage
-          class="tryon-stage"
+          class="tryon-stage scan-stage"
           [class.drag-over]="dragOver"
-          [class.dragging]="dragging"
-          [class.has-media]="!!photoUrl || cameraOn"
-          (pointerdown)="startDrag($event)"
+          [class.camera-live]="cameraOn && sceneMode === 'scan'"
+          [class.has-media]="(cameraOn && sceneMode === 'scan') || (sceneMode === 'result' && !!scanResult)"
           (dragover)="onDragOver($event)"
           (dragleave)="onDragLeave($event)"
           (drop)="onDrop($event)"
         >
-          <img *ngIf="photoUrl" class="stage-photo" [src]="photoUrl" alt="عکس چهره شما برای تست فریم مجازی" draggable="false" />
-          <video *ngIf="cameraOn" #video class="stage-photo stage-video" autoplay playsinline muted></video>
+          <!-- ============ LIVE CAMERA SCAN ============ -->
+          <ng-container *ngIf="sceneMode === 'scan' || !scanResult">
+            <video *ngIf="cameraOn" #video class="stage-photo stage-video" autoplay playsinline muted></video>
+            <canvas *ngIf="cameraOn" #overlayCanvas class="scan-overlay" aria-hidden="true"></canvas>
 
-          <div class="stage-guide" *ngIf="!photoUrl && !cameraOn" aria-hidden="true">
-            <svg viewBox="0 0 320 400" role="presentation">
-              <defs>
-                <linearGradient id="gSkin" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="#f6dfcd" />
-                  <stop offset="1" stop-color="#eac7ad" />
-                </linearGradient>
-              </defs>
-              <circle cx="160" cy="188" r="132" fill="#ffffff" opacity="0.55" />
-              <path d="M40 400 C44 332 94 300 160 300 C226 300 276 332 280 400 Z" fill="#1d1b17" opacity="0.9" />
-              <rect x="138" y="250" width="44" height="58" rx="18" fill="#e3b896" />
-              <ellipse cx="160" cy="180" rx="74" ry="94" fill="url(#gSkin)" />
-              <path d="M84 178 C80 106 116 72 162 72 C214 72 244 110 236 178 C224 142 206 122 160 120 C114 122 96 146 84 178 Z" fill="#231d18" />
-              <path d="M108 162 Q126 152 144 160" fill="none" stroke="#3a2c20" stroke-width="4" stroke-linecap="round" />
-              <path d="M176 160 Q194 152 212 162" fill="none" stroke="#3a2c20" stroke-width="4" stroke-linecap="round" />
-              <ellipse cx="126" cy="180" rx="13" ry="6.5" fill="#ffffff" />
-              <circle cx="126" cy="180" r="7" fill="#4a3524" />
-              <ellipse cx="194" cy="180" rx="13" ry="6.5" fill="#ffffff" />
-              <circle cx="194" cy="180" r="7" fill="#4a3524" />
-              <path d="M160 180 Q153 204 157 212 Q163 216 169 212" fill="none" stroke="#c99674" stroke-width="3.5" stroke-linecap="round" />
-              <path d="M140 236 Q160 248 180 236" fill="none" stroke="#b56a5a" stroke-width="5" stroke-linecap="round" />
-              <circle cx="126" cy="180" r="30" fill="none" stroke="#0e0e0e" stroke-width="1.4" stroke-dasharray="4 7" />
-              <circle cx="194" cy="180" r="30" fill="none" stroke="#0e0e0e" stroke-width="1.4" stroke-dasharray="4 7" />
-            </svg>
-            <div class="guide-tip">
-              <strong>عکس چهره خود را آپلود کنید</strong>
-              <small>صورت خود را با دایره‌های راهنما تطبیق دهید</small>
+            <!-- idle placeholder with start CTA -->
+            <div class="scan-empty" *ngIf="!cameraOn && !trackerLoading && !photoScanning">
+              <div class="scan-rings" aria-hidden="true"><span></span><span></span><span></span></div>
+              <span class="scan-empty-ic"><span class="fas fa-camera-retro"></span></span>
+              <strong>صورتت را با دوربین اسکن کن</strong>
+              <p>
+                دوربین را روبه‌روی صورتت بگیر، کمی دورتر بایست تا کل سر، موها و شانه‌ها در کادر باشد؛ نقاط چهره‌ات ثبت می‌شود و از روی آن‌ها یک مدل سه‌بعدی ساخته می‌شود
+                که فریم را روی آن می‌بینی.
+              </p>
+              <button type="button" class="btn-lux btn-lux-accent scan-start-btn" [disabled]="cameraStarting" (click)="startScan()">
+                <span class="fas fa-camera"></span>
+                شروع اسکن چهره
+              </button>
+              <label class="scan-photo-link" for="scanPhotoInput">
+                <span class="fas fa-image"></span>
+                یا اسکن از روی عکس چهره
+              </label>
+              <input id="scanPhotoInput" type="file" accept="image/*" hidden (change)="onPhotoSelected($event)" />
+              <small class="scan-privacy"><span class="fas fa-shield-halved"></span> پردازش کامل داخل مرورگر خودت — بدون ارسال به سرور</small>
             </div>
-          </div>
 
-          <div
-            class="glasses-layer"
-            *ngIf="!lensOnly && design && shape"
-            [style.left.%]="posX"
-            [style.top.%]="posY"
-            [style.width.%]="frameWidth"
-            [style.transform]="'translate(-50%, -50%) rotate(' + rotation + 'deg) scaleX(' + (flipped ? -1 : 1) + ')'"
-          >
-            <svg
-              #glasses
-              class="glasses-svg"
-              viewBox="0 0 400 170"
-              role="img"
-              [attr.aria-label]="'پیش‌نمایش ' + (selectedProduct?.title || 'فریم')"
-            >
-              <defs>
-                <linearGradient id="frameGrad" x1="0" y1="0" x2="0.9" y2="1">
-                  <stop offset="0" [attr.stop-color]="design.color" />
-                  <stop offset="1" [attr.stop-color]="design.color2 || design.color" />
-                </linearGradient>
-                <linearGradient id="lens-clear" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#d7e9ff" stop-opacity="0.45" />
-                  <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.08" />
-                  <stop offset="1" stop-color="#bcd6ff" stop-opacity="0.3" />
-                </linearGradient>
-                <linearGradient id="lens-sun" x1="0" y1="0" x2="0.8" y2="1">
-                  <stop offset="0" stop-color="#15151a" stop-opacity="0.9" />
-                  <stop offset="0.6" stop-color="#3a2f28" stop-opacity="0.85" />
-                  <stop offset="1" stop-color="#5a4636" stop-opacity="0.8" />
-                </linearGradient>
-                <linearGradient id="lens-blue" x1="0" y1="0" x2="0.9" y2="1">
-                  <stop offset="0" stop-color="#4f7cff" stop-opacity="0.48" />
-                  <stop offset="1" stop-color="#a06bff" stop-opacity="0.36" />
-                </linearGradient>
-              </defs>
+            <!-- loading overlay -->
+            <div class="scan-loading" *ngIf="cameraStarting || trackerLoading || photoScanning">
+              <span class="mini-spinner"></span>
+              <strong>{{ photoScanning ? 'در حال اسکن عکس...' : (trackerLoading ? 'در حال آماده‌سازی موتور اسکن چهره...' : 'در حال روشن کردن دوربین...') }}</strong>
+              <small>چند لحظه صبر کن</small>
+            </div>
 
-              <ellipse cx="200" cy="150" rx="136" ry="8" fill="#14130f" opacity="0.1" />
+            <!-- scanner frame corners + HUD -->
+            <div class="scan-frame" *ngIf="cameraOn" aria-hidden="true">
+              <span class="corner tl"></span>
+              <span class="corner tr"></span>
+              <span class="corner bl"></span>
+              <span class="corner br"></span>
+            </div>
+            <div class="scan-hud" *ngIf="cameraOn && scanning">
+              <div class="scan-prompt-pill" [class.warn]="!faceDetected">
+                <span class="fas" [ngClass]="faceDetected ? 'fa-face-smile' : 'fa-user-slash'"></span>
+                {{ scanPrompt }}
+              </div>
+              <div class="scan-progress">
+                <div class="scan-progress-track"><span [style.width.%]="scanProgress"></span></div>
+                <span class="scan-progress-num">{{ scanProgress }}٪</span>
+              </div>
+            </div>
 
-              <!-- temples -->
-              <g fill="none" stroke="url(#frameGrad)" [attr.stroke-width]="design.rim" stroke-linecap="round">
-                <path [attr.d]="shape.temple" />
-                <path [attr.d]="shape.temple" transform="translate(400 0) scale(-1 1)" />
-              </g>
+            <div class="stage-chip top-chip" *ngIf="cameraOn && !lensOnly && selectedProduct">
+              <span class="fas fa-glasses"></span>
+              {{ selectedProduct.productBrand }} • {{ selectedProduct.title }}
+            </div>
+            <div class="lens-only-banner" *ngIf="lensOnly && cameraOn">
+              <span class="fas fa-eye"></span>
+              حالت فقط عدسی — برای دیدن فریم، یکی از فریم‌ها را انتخاب کن
+            </div>
+            <div class="drop-hint" *ngIf="dragOver">
+              <span class="fas fa-image"></span>
+              عکس چهره را برای اسکن رها کن
+            </div>
+          </ng-container>
 
-              <!-- lens fill -->
-              <g *ngIf="lensType !== 'none'" [attr.fill]="'url(#lens-' + lensType + ')'">
-                <path [attr.d]="shape.lens" [attr.transform]="lensTf" />
-                <path [attr.d]="shape.lens" [attr.transform]="lensTfMirror" />
-              </g>
+          <!-- ============ 3D SCAN RESULT ============ -->
+          <ng-container *ngIf="sceneMode === 'result' && scanResult">
+            <app-face-scan-3d
+              #scan3d
+              class="scan3d-host"
+              [scan]="scanResult"
+              [design]="sceneDesign"
+              [lens]="lensType"
+              [autoRotate]="autoRotate3d"
+              [frameScale]="frameScale"
+              [showGlasses]="!lensOnly"
+              (unavailable)="on3dUnavailable()"
+            ></app-face-scan-3d>
 
-              <!-- lens glare -->
-              <g *ngIf="lensType !== 'none'" fill="#ffffff" opacity="0.34">
-                <path d="M 80 62 L 98 50 L 107 54 L 89 66 Z" />
-                <path d="M 300 62 L 318 50 L 327 54 L 309 66 Z" />
-                <path d="M 108 74 L 118 67 L 122 70 L 112 77 Z" opacity="0.6" />
-                <path d="M 282 74 L 292 67 L 296 70 L 286 77 Z" opacity="0.6" />
-              </g>
-
-              <!-- rim + bridge -->
-              <g fill="none" stroke="url(#frameGrad)" [attr.stroke-width]="design.rim" stroke-linejoin="round" stroke-linecap="round">
-                <path [attr.d]="shape.lens" [attr.transform]="lensTf" />
-                <path [attr.d]="shape.lens" [attr.transform]="lensTfMirror" />
-                <path [attr.d]="shape.bridge" [attr.stroke-width]="design.rim * 0.85" />
-                <path *ngIf="design.doubleBridge && shape.doubleBridge" [attr.d]="shape.doubleBridge" [attr.stroke-width]="design.rim * 0.7" />
-              </g>
-
-              <!-- browline -->
-              <g *ngIf="shape.brow" [attr.fill]="design.brow || design.color">
-                <path [attr.d]="shape.brow" [attr.transform]="browTf" />
-                <path [attr.d]="shape.brow" [attr.transform]="browTfMirror" />
-              </g>
-
-              <!-- hinge accents -->
-              <g *ngIf="design.accent" [attr.fill]="design.accent">
-                <circle [attr.cx]="shape.hingeX" [attr.cy]="shape.hingeY" r="3.6" />
-                <circle [attr.cx]="400 - shape.hingeX" [attr.cy]="shape.hingeY" r="3.6" />
-              </g>
-            </svg>
-          </div>
-
-          <div class="stage-chip top-chip" *ngIf="!lensOnly && selectedProduct">
-            <span class="fas fa-glasses"></span>
-            {{ selectedProduct.productBrand }} • {{ selectedProduct.title }}
-          </div>
-          <div class="stage-chip lens-chip" *ngIf="lensType !== 'none'">
-            <span class="fas fa-circle"></span>
-            {{ (lensType === 'clear' ? 'عدسی شفاف' : lensType === 'sun' ? 'عدسی آفتابی' : 'فیلتر نور آبی') }}
-          </div>
-          <div class="lens-only-banner" *ngIf="lensOnly">
-            <span class="fas fa-eye"></span>
-            حالت فقط عدسی — برای دیدن فریم، یکی از فریم‌ها را انتخاب کن
-          </div>
-          <div class="drop-hint" *ngIf="dragOver">
-            <span class="fas fa-image"></span>
-            عکس را اینجا رها کن
-          </div>
+            <div class="result-chip">
+              <span class="fas fa-cube"></span>
+              مدل سه‌بعدی از اسکن چهره
+            </div>
+            <div class="result-chip product-chip" *ngIf="!lensOnly && selectedProduct">
+              <span class="fas fa-glasses"></span>
+              {{ selectedProduct.productBrand }} • {{ selectedProduct.title }}
+            </div>
+            <div class="lens-only-banner" *ngIf="lensOnly">
+              <span class="fas fa-eye"></span>
+              حالت فقط عدسی — برای دیدن فریم، یکی از فریم‌ها را انتخاب کن
+            </div>
+            <div class="scan3d-hint">
+              <span class="fas fa-hand-pointer"></span>
+              برای چرخاندن مدل سه‌بعدی، آن را با ماوس یا انگشت بکش
+            </div>
+          </ng-container>
         </div>
 
+        <!-- stage tools -->
         <div class="stage-tools">
-          <label class="tool-btn primary" for="tryonPhotoInput" title="آپلود عکس چهره">
-            <span class="fas fa-upload"></span>
-            <span>آپلود عکس</span>
-          </label>
-          <input id="tryonPhotoInput" type="file" accept="image/*" hidden (change)="onPhotoSelected($event)" />
+          <ng-container *ngIf="sceneMode === 'scan' || !scanResult">
+            <button type="button" class="tool-btn primary" *ngIf="!cameraOn" (click)="startScan()">
+              <span class="fas fa-camera"></span>
+              شروع اسکن چهره
+            </button>
+            <button type="button" class="tool-btn" *ngIf="cameraOn" (click)="stopCamera()">
+              <span class="fas fa-video-slash"></span>
+              توقف دوربین
+            </button>
+            <label class="tool-btn" for="scanPhotoInput" title="اسکن از روی عکس چهره">
+              <span class="fas fa-image"></span>
+              اسکن از روی عکس
+            </label>
+            <button type="button" class="tool-btn save-btn" [disabled]="saving || !cameraOn" (click)="saveImage()">
+              <span class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-download'"></span>
+              <span>{{ saving ? 'در حال ساخت تصویر...' : 'ذخیره تصویر' }}</span>
+            </button>
+          </ng-container>
 
-          <button type="button" class="tool-btn" [class.active]="cameraOn" [disabled]="cameraStarting" (click)="cameraOn ? stopCamera() : startCamera()" title="دوربین">
-            <span class="fas" [ngClass]="cameraOn ? 'fa-video-slash' : 'fa-camera'"></span>
-            <span>{{ cameraOn ? 'خاموش کردن دوربین' : (cameraStarting ? 'در حال روشن شدن...' : 'دوربین') }}</span>
-          </button>
-
-          <span class="tool-sep"></span>
-
-          <button type="button" class="tool-btn icon-only" (click)="bumpRotation(-5)" title="چرخش ۵ درجه" aria-label="چرخش به راست"><span class="fas fa-rotate-left"></span></button>
-          <button type="button" class="tool-btn icon-only" (click)="bumpRotation(5)" title="چرخش ۵ درجه" aria-label="چرخش به چپ"><span class="fas fa-rotate-right"></span></button>
-          <button type="button" class="tool-btn icon-only" (click)="bumpWidth(-4)" title="کوچک‌تر" aria-label="کوچک‌تر کردن فریم"><span class="fas fa-minus"></span></button>
-          <button type="button" class="tool-btn icon-only" (click)="bumpWidth(4)" title="بزرگ‌تر" aria-label="بزرگ‌تر کردن فریم"><span class="fas fa-plus"></span></button>
-          <button type="button" class="tool-btn icon-only" [class.active]="flipped" (click)="flipped = !flipped" title="قرینه کردن" aria-label="قرینه کردن فریم"><span class="fas fa-arrows-left-right"></span></button>
-
-          <button type="button" class="tool-btn save-btn" [disabled]="saving" (click)="saveImage()">
-            <span class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-download'"></span>
-            <span>{{ saving ? 'در حال ساخت عکس...' : 'ذخیره عکس' }}</span>
-          </button>
+          <ng-container *ngIf="sceneMode === 'result' && scanResult">
+            <button type="button" class="tool-btn primary" (click)="restartScan()">
+              <span class="fas fa-camera-rotate"></span>
+              اسکن مجدد
+            </button>
+            <button type="button" class="tool-btn" (click)="scan3dRef?.resetView()">
+              <span class="fas fa-rotate-left"></span>
+              بازنشانی نما
+            </button>
+            <button type="button" class="tool-btn" [class.active]="autoRotate3d" (click)="toggleAutoRotate()">
+              <span class="fas fa-arrows-spin"></span>
+              چرخش خودکار
+            </button>
+            <button type="button" class="tool-btn save-btn" [disabled]="saving" (click)="saveImage()">
+              <span class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-download'"></span>
+              <span>{{ saving ? 'در حال ساخت تصویر...' : 'ذخیره تصویر سه‌بعدی' }}</span>
+            </button>
+          </ng-container>
         </div>
       </div>
 
       <p class="stage-hint" appReveal="fade" [appRevealDelay]="120">
         <span class="fas fa-circle-info"></span>
-        فریم را با ماوس یا انگشت روی صورت جابه‌جا کن؛ برای تغییر اندازه و زاویه از اسلایدرها یا دکمه‌های بالا استفاده کن.
+        دوربین را روبه‌روی صورتت بگیر و حدود ۲۰ ثانیه ثابت بمان؛ برای اینکه کل سر، موها و شانه‌ها در مدل بیاید کمی دورتر بایست تا همه‌چیز داخل کادر باشد. در این مدت صورتت را کمی به چپ و راست بچرخان تا اسکن کامل شود.
+        سپس مدل سه‌بعدی از چهره‌ات ساخته می‌شود و فریم انتخابی روی آن قرار می‌گیرد؛ می‌توانی مدل را بچرخانی و از زوایای مختلف ببینی.
       </p>
+
       <div class="stage-cta-row" appReveal="up" [appRevealDelay]="80">
         <a routerLink="/shop" class="btn-lux btn-lux-light">
           <span class="fas fa-store"></span>
@@ -214,41 +209,82 @@
           افزودن به سبد خرید و پرداخت
         </button>
       </div>
-
-      <div class="preview3d-card" *ngIf="!lensOnly && selectedProduct as sp" appReveal="up">
-        <div class="preview3d-head">
-          <h3><span class="preview3d-ic"><span class="fas fa-cube"></span></span> نمای سه‌بعدی فریم انتخابی</h3>
-          <span class="preview3d-name">{{ sp.productBrand }} • {{ sp.title }}</span>
-        </div>
-        <div class="preview3d-box">
-          <app-glasses-3d [productId]="sp.id" [lens]="lensType" variant="preview" [showHint]="true"></app-glasses-3d>
-        </div>
-        <p class="preview3d-note">با تغییر فریم یا نوع عدسی، مدل سه‌بعدی هم به‌روز می‌شود؛ فریم را بکش و از همه زوایه ببین.</p>
-      </div>
     </section>
 
     <!-- ================= PANEL ================= -->
     <aside class="panel-col">
       <section class="panel-card photo-card" appReveal="up" [appRevealDelay]="180">
-        <h3><span class="step-dot">۱</span> عکس چهره</h3>
+        <h3>
+          <span class="step-dot">۱</span>
+          اسکن چهره
+          <small class="optional">{{ scanResult ? 'آماده' : (scanning ? scanProgress + '٪' : 'شروع نشده') }}</small>
+        </h3>
+
+        <div class="scan-steps">
+          <div class="scan-step" [class.active]="cameraOn && scanning" [class.done]="!!scanResult">
+            <span class="step-ic"><span class="fas fa-user"></span></span>
+            <div>
+              <strong>روبه‌رو</strong>
+              <small>نگاه مستقیم به دوربین</small>
+            </div>
+          </div>
+          <div class="scan-step" [class.active]="cameraOn && scanning" [class.done]="!!scanResult">
+            <span class="step-ic"><span class="fas fa-user-large"></span></span>
+            <div>
+              <strong>چرخش به چپ</strong>
+              <small>صورت را کمی بچرخان</small>
+            </div>
+          </div>
+          <div class="scan-step" [class.active]="cameraOn && scanning" [class.done]="!!scanResult">
+            <span class="step-ic"><span class="fas fa-user-large fa-flip-horizontal"></span></span>
+            <div>
+              <strong>چرخش به راست</strong>
+              <small>صورت را کمی بچرخان</small>
+            </div>
+          </div>
+        </div>
+
         <div class="photo-actions">
-          <label class="panel-btn primary" for="tryonPhotoInput2">
-            <span class="fas fa-upload"></span>
-            آپلود عکس
-          </label>
-          <input id="tryonPhotoInput2" type="file" accept="image/*" hidden (change)="onPhotoSelected($event)" />
-          <button type="button" class="panel-btn" [class.active]="cameraOn" [disabled]="cameraStarting" (click)="cameraOn ? stopCamera() : startCamera()">
-            <span class="fas" [ngClass]="cameraOn ? 'fa-video-slash' : 'fa-camera'"></span>
-            {{ cameraOn ? 'خاموش کردن دوربین' : (cameraStarting ? 'در حال روشن شدن...' : 'روشن کردن دوربین') }}
+          <button type="button" class="panel-btn primary" *ngIf="!cameraOn" [disabled]="cameraStarting" (click)="startScan()">
+            <span class="fas fa-camera"></span>
+            شروع اسکن با دوربین
           </button>
-          <button type="button" class="panel-btn ghost" *ngIf="photoUrl" (click)="clearPhoto(true)">
-            <span class="fas fa-trash"></span>
-            حذف عکس
+          <button type="button" class="panel-btn" *ngIf="cameraOn" (click)="stopCamera()">
+            <span class="fas fa-video-slash"></span>
+            توقف دوربین
+          </button>
+          <label class="panel-btn" for="scanPhotoInput">
+            <span class="fas fa-image"></span>
+            اسکن از روی عکس
+          </label>
+          <button type="button" class="panel-btn sample-btn" *ngIf="scanResult" [disabled]="cameraStarting || photoScanning" (click)="restartScan()">
+            <span class="fas fa-camera-rotate"></span>
+            اسکن مجدد چهره
           </button>
         </div>
+
         <p class="panel-note">
-          عکس روبه‌رو با نور مناسب بهترین نتیجه را می‌دهد. عکس‌ها فقط در مرورگر خودت پردازش می‌شوند و به جایی ارسال نمی‌شوند.
+          دوربین از چهره‌ات در چند زاویهٔ کوتاه تصویر می‌گیرد، نقاط صورت را تشخیص می‌دهد و از روی آن‌ها مدل سه‌بعدی می‌سازد.
+          برای بهترین نتیجه: نور کافی، صورت داخل کادر و بدون عینک یا کلاه. تصاویر فقط در مرورگر خودت پردازش می‌شوند و به جایی ارسال نمی‌شوند.
         </p>
+
+        <div class="scan-warn" *ngIf="!cameraSupported">
+          <span class="fas fa-lock"></span>
+          <div>
+            <strong>برای اسکن زنده با دوربین، نسخهٔ امن را باز کن</strong>
+            <small>
+              مرورگرها دوربین را فقط روی HTTPS یا localhost فعال می‌کنند. با گوشی روی دکمهٔ زیر بزن تا نسخهٔ امن همین صفحه باز شود؛
+              بار اول اگر هشدار گواهی دیدی، «Advanced / پیشرفته» و سپس «Proceed / ادامه» را بزن. یا فعلاً «اسکن از روی عکس» را امتحان کن.
+            </small>
+            <a class="scan-warn-btn" [href]="httpsTryOnUrl">
+              <span class="fas fa-shield-halved"></span>
+              باز کردن نسخهٔ امن (HTTPS)
+            </a>
+            <small class="scan-warn-sub">
+              برای حذف کامل هشدار گواهی، <a [href]="caCertUrl">گواهی محلی را نصب کن</a>.
+            </small>
+          </div>
+        </div>
       </section>
 
       <section class="panel-card" appReveal="up" [appRevealDelay]="240">
@@ -295,39 +331,38 @@
       </section>
 
       <section class="panel-card" appReveal="up" [appRevealDelay]="360">
-        <h3><span class="step-dot">۴</span> تنظیم دقیق فریم</h3>
+        <h3>
+          <span class="step-dot">۴</span>
+          تنظیم اندازه فریم
+          <small class="optional">{{ frameScale }}٪</small>
+        </h3>
         <div class="slider-row" [class.disabled]="lensOnly">
           <div class="slider-head">
-            <label for="frameWidthRange">اندازه فریم</label>
-            <span>{{ frameWidth }}٪</span>
+            <label for="frameScaleRange">اندازه فریم روی صورت</label>
+            <span>{{ frameScale }}٪</span>
           </div>
           <div class="slider-control">
-            <button type="button" (click)="bumpWidth(-4)" aria-label="کوچک‌تر"><span class="fas fa-minus"></span></button>
-            <input id="frameWidthRange" type="range" min="14" max="75" step="1" [value]="frameWidth" (input)="setWidth($any($event.target).value)" [disabled]="lensOnly" />
-            <button type="button" (click)="bumpWidth(4)" aria-label="بزرگ‌تر"><span class="fas fa-plus"></span></button>
-          </div>
-        </div>
-        <div class="slider-row" [class.disabled]="lensOnly">
-          <div class="slider-head">
-            <label for="rotationRange">چرخش</label>
-            <span>{{ rotation }}°</span>
-          </div>
-          <div class="slider-control">
-            <button type="button" (click)="bumpRotation(-4)" aria-label="چرخش به راست"><span class="fas fa-rotate-left"></span></button>
-            <input id="rotationRange" type="range" min="-30" max="30" step="1" [value]="rotation" (input)="setRotation($any($event.target).value)" [disabled]="lensOnly" />
-            <button type="button" (click)="bumpRotation(4)" aria-label="چرخش به چپ"><span class="fas fa-rotate-right"></span></button>
+            <button type="button" (click)="bumpFrameScale(-4)" aria-label="کوچک‌تر"><span class="fas fa-minus"></span></button>
+            <input
+              id="frameScaleRange"
+              type="range"
+              min="70"
+              max="140"
+              step="1"
+              [value]="frameScale"
+              (input)="setFrameScale($any($event.target).value)"
+              [disabled]="lensOnly"
+            />
+            <button type="button" (click)="bumpFrameScale(4)" aria-label="بزرگ‌تر"><span class="fas fa-plus"></span></button>
           </div>
         </div>
         <div class="adjust-actions">
-          <button type="button" class="mini-adjust" [class.active]="flipped" (click)="flipped = !flipped">
-            <span class="fas fa-arrows-left-right"></span>
-            قرینه کردن
-          </button>
-          <button type="button" class="mini-adjust" (click)="resetAdjustments()">
+          <button type="button" class="mini-adjust" (click)="resetFrameScale()">
             <span class="fas fa-rotate-left"></span>
-            بازنشانی موقعیت
+            اندازهٔ پیش‌فرض
           </button>
         </div>
+        <p class="panel-note">اندازهٔ فریم هم روی نمای زندهٔ دوربین و هم روی مدل سه‌بعدی اعمال می‌شود.</p>
       </section>
 
       <section class="panel-card" appReveal="up" [appRevealDelay]="420">
@@ -365,9 +400,64 @@
         </button>
         <button type="button" class="buy-btn ghost" [disabled]="saving" (click)="saveImage()">
           <span class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-download'"></span>
-          {{ saving ? 'در حال ساخت عکس...' : 'ذخیره عکس تست فریم' }}
+          {{ saving ? 'در حال ساخت تصویر...' : 'ذخیره تصویر سه‌بعدی' }}
         </button>
       </section>
     </aside>
   </div>
+
+  <!-- hidden vector frame used to rasterise the live camera overlay -->
+  <svg #glassesSvg class="glasses-template" viewBox="0 0 400 170" aria-hidden="true">
+    <defs>
+      <linearGradient id="frameGrad" x1="0" y1="0" x2="0.9" y2="1">
+        <stop offset="0" [attr.stop-color]="design?.color || '#16140f'" />
+        <stop offset="1" [attr.stop-color]="design?.color2 || design?.color || '#16140f'" />
+      </linearGradient>
+      <linearGradient id="lens-clear" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#d7e9ff" stop-opacity="0.45" />
+        <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.08" />
+        <stop offset="1" stop-color="#bcd6ff" stop-opacity="0.3" />
+      </linearGradient>
+      <linearGradient id="lens-sun" x1="0" y1="0" x2="0.8" y2="1">
+        <stop offset="0" stop-color="#15151a" stop-opacity="0.9" />
+        <stop offset="0.6" stop-color="#3a2f28" stop-opacity="0.85" />
+        <stop offset="1" stop-color="#5a4636" stop-opacity="0.8" />
+      </linearGradient>
+      <linearGradient id="lens-blue" x1="0" y1="0" x2="0.9" y2="1">
+        <stop offset="0" stop-color="#4f7cff" stop-opacity="0.48" />
+        <stop offset="1" stop-color="#a06bff" stop-opacity="0.36" />
+      </linearGradient>
+    </defs>
+    <ng-container *ngIf="design && shape">
+      <ellipse cx="200" cy="150" rx="136" ry="8" fill="#14130f" opacity="0.1" />
+      <g fill="none" stroke="url(#frameGrad)" [attr.stroke-width]="design.rim" stroke-linecap="round">
+        <path [attr.d]="shape.temple" />
+        <path [attr.d]="shape.temple" transform="translate(400 0) scale(-1 1)" />
+      </g>
+      <g *ngIf="lensType !== 'none'" [attr.fill]="'url(#lens-' + lensType + ')'">
+        <path [attr.d]="shape.lens" [attr.transform]="lensTf" />
+        <path [attr.d]="shape.lens" [attr.transform]="lensTfMirror" />
+      </g>
+      <g *ngIf="lensType !== 'none'" fill="#ffffff" opacity="0.34">
+        <path d="M 80 62 L 98 50 L 107 54 L 89 66 Z" />
+        <path d="M 300 62 L 318 50 L 327 54 L 309 66 Z" />
+        <path d="M 108 74 L 118 67 L 122 70 L 112 77 Z" opacity="0.6" />
+        <path d="M 282 74 L 292 67 L 296 70 L 286 77 Z" opacity="0.6" />
+      </g>
+      <g fill="none" stroke="url(#frameGrad)" [attr.stroke-width]="design.rim" stroke-linejoin="round" stroke-linecap="round">
+        <path [attr.d]="shape.lens" [attr.transform]="lensTf" />
+        <path [attr.d]="shape.lens" [attr.transform]="lensTfMirror" />
+        <path [attr.d]="shape.bridge" [attr.stroke-width]="design.rim * 0.85" />
+        <path *ngIf="design.doubleBridge && shape.doubleBridge" [attr.d]="shape.doubleBridge" [attr.stroke-width]="design.rim * 0.7" />
+      </g>
+      <g *ngIf="shape.brow" [attr.fill]="design.brow || design.color">
+        <path [attr.d]="shape.brow" [attr.transform]="browTf" />
+        <path [attr.d]="shape.brow" [attr.transform]="browTfMirror" />
+      </g>
+      <g *ngIf="design.accent" [attr.fill]="design.accent">
+        <circle [attr.cx]="shape.hingeX" [attr.cy]="shape.hingeY" r="3.6" />
+        <circle [attr.cx]="400 - shape.hingeX" [attr.cy]="shape.hingeY" r="3.6" />
+      </g>
+    </ng-container>
+  </svg>
 </div>

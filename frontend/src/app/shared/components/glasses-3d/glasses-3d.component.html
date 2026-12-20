@@ -1,4 +1,4 @@
-<div class="g3d" [ngClass]="'g3d--' + variant">
+<div class="g3d" [ngClass]="['g3d--' + variant, overlay ? 'g3d--overlay' : '']">
   <canvas #canvas class="g3d-canvas" [class.is-ready]="ready" role="img" aria-label="نمای سه‌بعدی فریم عینک"></canvas>
 
   <div class="g3d-loader" *ngIf="!ready && !webglError" aria-hidden="true">
@@ -17,7 +17,7 @@
     نمایش سه‌بعدی
   </span>
 
-  <span class="g3d-hint" *ngIf="showHint && interactive && !webglError">
+  <span class="g3d-hint" *ngIf="showHint && interactive && !overlay && !webglError">
     <span class="fas fa-hand-pointer"></span>
     برای چرخش، فریم را بکش
   </span>
@@ -38,7 +38,7 @@
   <button
     type="button"
     class="g3d-reset"
-    *ngIf="interactive && variant !== 'hero' && !webglError"
+    *ngIf="interactive && !overlay && variant !== 'hero' && !webglError"
     (click)="resetView()"
     title="بازنشانی زاویه"
     aria-label="بازنشانی زاویه"

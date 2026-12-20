@@ -10,6 +10,9 @@ obj/
 deploy/iis/*
 !deploy/iis/web.config
 
+# local HTTPS certificate authority & keys (generated on each machine)
+deploy/certs/
+
 # local secrets & logs
 *.log
 *.user

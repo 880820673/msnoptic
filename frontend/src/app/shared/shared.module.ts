@@ -19,6 +19,7 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { ShamsiPipe } from './pipes/shamsi.pipe';
 import { OrderDetailComponent } from './modals/order-detail/order-detail.component';
 import { Glasses3DComponent } from './components/glasses-3d/glasses-3d.component';
+import { FaceScan3DComponent } from './components/face-scan-3d/face-scan-3d.component';
 import { CountUpDirective, ParallaxDirective, RevealDirective } from './directives/motion.directives';
 
 @NgModule({
@@ -30,6 +31,7 @@ import { CountUpDirective, ParallaxDirective, RevealDirective } from './directiv
     AddAddressCheckoutComponent,
     OrderDetailComponent,
     Glasses3DComponent,
+    FaceScan3DComponent,
     RevealDirective,
     ParallaxDirective,
     CountUpDirective
@@ -59,6 +61,7 @@ import { CountUpDirective, ParallaxDirective, RevealDirective } from './directiv
     InputComponent,
     StepperComponent,
     Glasses3DComponent,
+    FaceScan3DComponent,
     RevealDirective,
     ParallaxDirective,
     CountUpDirective

@@ -13,7 +13,21 @@ export interface GlassesSceneOptions {
   interactive?: boolean;
   autoRotate?: boolean;
   reducedMotion?: boolean;
+  overlay?: boolean;
 }
+
+/** Placement of the frame on top of a photo, all values in percent of the container. */
+export interface GlassesPlacement {
+  x: number;
+  y: number;
+  width: number;
+  roll?: number;
+  yaw?: number;
+  flip?: boolean;
+}
+
+/** Real-world width of the glasses model in scene units (rims + temples). */
+const MODEL_WIDTH = 4.3;
 
 interface FloatItem {
   obj: THREE.Object3D;
@@ -64,6 +78,10 @@ export class GlassesScene {
   private reduced: boolean;
   private lens: LensKind;
   private resizeObserver: ResizeObserver = null;
+  private overlay: boolean;
+  private placement: GlassesPlacement = null;
+  private viewHalfW = 1;
+  private viewHalfH = 1;
 
   constructor(opts: GlassesSceneOptions) {
     this.canvas = opts.canvas;
@@ -72,12 +90,14 @@ export class GlassesScene {
     this.autoRotate = opts.autoRotate !== false;
     this.reduced = !!opts.reducedMotion;
     this.lens = opts.lens || 'clear';
+    this.overlay = !!opts.overlay;
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       alpha: true,
       antialias: true,
-      powerPreference: 'high-performance'
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: this.overlay
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -89,7 +109,7 @@ export class GlassesScene {
     this.setupEnvironment();
     this.setupLights();
     this.scene.add(this.root);
-    this.buildShadow();
+    if (!this.overlay) this.buildShadow();
     if (this.variant === 'hero') this.buildStage();
 
     this.setDesign(opts.design);
@@ -228,11 +248,51 @@ export class GlassesScene {
     this.root.add(this.model.group);
     this.appear = 0;
     this.swayT = 0;
+    this.applyPlacement();
+    this.renderOnce();
+  }
+
+  setPlacement(placement: GlassesPlacement | null): void {
+    this.placement = placement;
+    this.applyPlacement();
+    this.renderOnce();
+  }
+
+  private renderOnce(): void {
+    if (!this.running) this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Renders the current frame and returns a transparent PNG data URL of the canvas. */
+  snapshot(): string | null {
+    if (this.disposed) return null;
+    try {
+      this.renderer.render(this.scene, this.camera);
+      return this.canvas.toDataURL('image/png');
+    } catch {
+      return null;
+    }
+  }
+
+  private applyPlacement(): void {
+    const p = this.placement;
+    if (!p || !this.model) return;
+    const worldW = (Math.max(2, p.width) / 100) * 2 * this.viewHalfW;
+    const scale = Math.max(0.02, worldW / MODEL_WIDTH);
+    this.model.group.scale.set(scale, scale, scale);
+    this.model.group.position.set(0, 0, 0);
+    this.root.position.set(
+      (p.x / 100 - 0.5) * 2 * this.viewHalfW,
+      (0.5 - p.y / 100) * 2 * this.viewHalfH,
+      0
+    );
+    const yaw = (p.yaw || 0) + (p.flip ? Math.PI : 0);
+    this.root.rotation.set(0, yaw, ((p.roll || 0) * Math.PI) / 180);
   }
 
   setLens(kind: LensKind): void {
     this.lens = kind;
     if (this.model) applyLensKind(this.model, kind);
+    this.renderOnce();
   }
 
   setInteractive(v: boolean): void {
@@ -331,9 +391,12 @@ export class GlassesScene {
     const targetHalfH = 1.85;
     const minDist = hero ? 6.9 : 5.9;
     const dist = Math.max(minDist, targetHalfW / (tanHalf * aspect), targetHalfH / tanHalf);
-    this.camera.position.set(0, 0.12, dist);
+    this.viewHalfH = dist * tanHalf;
+    this.viewHalfW = this.viewHalfH * aspect;
+    this.camera.position.set(0, this.overlay ? 0 : 0.12, dist);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateProjectionMatrix();
+    this.applyPlacement();
 
     if (!this.running) this.renderer.render(this.scene, this.camera);
   };
@@ -345,6 +408,12 @@ export class GlassesScene {
 
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.elapsed += dt;
+
+    if (this.overlay) {
+      this.applyPlacement();
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
 
     if (this.appear < 1) this.appear = Math.min(1, this.appear + dt * 3.4);
     const eased = 1 - Math.pow(1 - this.appear, 3);

@@ -27,6 +27,25 @@
   opacity: 1;
 }
 
+/* overlay mode: transparent frame rendered on top of a user photo */
+.g3d--overlay {
+  min-height: 0;
+  background: transparent;
+}
+.g3d--overlay .g3d-canvas {
+  pointer-events: none;
+  touch-action: auto;
+  transition: opacity 0.35s ease;
+}
+.g3d--overlay .g3d-loader {
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+.g3d--overlay .g3d-loader-ring {
+  border-color: rgba(255, 255, 255, 0.3);
+  border-top-color: #fff;
+}
+
 .g3d-loader {
   position: absolute;
   inset: 0;
