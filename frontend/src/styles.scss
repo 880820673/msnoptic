@@ -2095,7 +2095,13 @@ ngx-spinner .square-jelly-box > div {
 .site-shell app-admin-taxonomy,
 .site-shell app-admin-orders,
 .site-shell app-admin-order-detail,
-.site-shell app-admin-users {
+.site-shell app-admin-users,
+.site-shell app-admin-reviews,
+.site-shell app-admin-discounts,
+.site-shell app-admin-shipping,
+.site-shell app-admin-partnerships,
+.site-shell app-admin-settings,
+.site-shell app-admin-reports {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -3480,5 +3486,322 @@ a.adm-stat:hover {
   .adm-content > router-outlet + * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* ---------- Reviews / Discounts / Shipping / Partnerships / Settings / Reports ---------- */
+.adm-cell-sub {
+  display: block;
+  font-size: 11px;
+  color: #8a7459;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.adm-cell-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #6b4a2a;
+  text-decoration: none;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+.adm-cell-link:hover {
+  color: #33291c;
+  text-decoration: underline;
+}
+.adm-cell-link i {
+  color: #a38f73;
+  font-size: 11px;
+  flex: none;
+}
+.adm-muted {
+  color: #a09280;
+}
+.adm-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #ddcfba;
+  font-size: 11.5px;
+  line-height: 1;
+  direction: ltr;
+}
+.adm-stars i.on {
+  color: #c9922e;
+}
+.adm-review-text {
+  min-width: 200px;
+  max-width: 340px;
+}
+.adm-review-text strong {
+  display: block;
+  font-size: 12px;
+  color: #33291c;
+  margin-bottom: 3px;
+}
+.adm-review-text p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.9;
+  color: #4a3b2a;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.adm-review-reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 7px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #fbf6ec;
+  border-right: 2px solid #c9b697;
+  font-size: 11.5px;
+  line-height: 1.85;
+  color: #5c4c3a;
+  overflow-wrap: anywhere;
+}
+.adm-review-reply i {
+  color: #a38f73;
+  font-size: 10.5px;
+  margin-top: 4px;
+  flex: none;
+}
+.adm-review-quote {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fbf6ec;
+  border: 1px solid rgba(122, 102, 76, 0.16);
+  font-size: 12.5px;
+}
+.adm-review-quote strong {
+  display: block;
+  margin-top: 6px;
+  color: #33291c;
+}
+.adm-review-quote p {
+  margin: 5px 0 0;
+  line-height: 1.9;
+  color: #4a3b2a;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.adm-code-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #f1e7d7;
+  border: 1px dashed rgba(122, 102, 76, 0.42);
+  color: #4a3b2a;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  direction: ltr;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.adm-modal-card.adm-modal-md {
+  max-width: 580px;
+}
+.adm-reviews-table {
+  min-width: 960px;
+}
+.adm-discounts-table {
+  min-width: 880px;
+}
+.adm-shipping-table {
+  min-width: 760px;
+}
+.adm-partnerships-table {
+  min-width: 920px;
+}
+.adm-pre-line {
+  white-space: pre-line;
+}
+.adm-partnership-kv {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fbf6ec;
+  border: 1px solid rgba(122, 102, 76, 0.16);
+  max-height: 230px;
+  overflow-y: auto;
+}
+.adm-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #33291c;
+}
+.adm-section-title i {
+  color: #9b8364;
+  font-size: 12.5px;
+}
+.adm-section-hint {
+  margin: -6px 0 14px;
+  font-size: 11.5px;
+  line-height: 1.8;
+  color: #86735b;
+}
+.adm-settings-list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.adm-settings-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fbf6ec;
+  font-size: 11.5px;
+  line-height: 1.8;
+  color: #5c4c3a;
+}
+.adm-settings-list i {
+  width: 14px;
+  text-align: center;
+  color: #a38f73;
+  font-size: 11px;
+  margin-top: 4px;
+  flex: none;
+}
+.adm-report-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: #86735b;
+}
+.adm-report-meta i {
+  color: #a38f73;
+  margin-left: 4px;
+}
+.adm-stat.highlight {
+  border-color: rgba(163, 143, 115, 0.65);
+  background: linear-gradient(135deg, #fffdf9, #f8f0e2);
+}
+.adm-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.adm-bar-row {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr) 132px;
+  gap: 12px;
+  align-items: center;
+}
+.adm-bar-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4a3b2a;
+  white-space: nowrap;
+}
+.adm-bar-track {
+  position: relative;
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: #efe5d4;
+  overflow: hidden;
+  min-width: 0;
+}
+.adm-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #c9b697, #a38f73);
+  transition: width 0.35s ease;
+}
+.adm-bar-value {
+  display: flex;
+  flex-direction: column;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #3d3529;
+  line-height: 1.7;
+  text-align: left;
+}
+.adm-bar-value small {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #86735b;
+  white-space: nowrap;
+}
+.adm-report-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.adm-report-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: #4a3b2a;
+}
+.adm-report-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.adm-report-row-top > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.adm-report-table {
+  min-width: 340px;
+}
+.adm-report-orders-table {
+  min-width: 880px;
+}
+.adm-empty.compact {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 12px;
+  font-size: 12px;
+}
+.adm-empty.compact i {
+  font-size: 18px;
+  margin: 0;
+}
+.adm-reviews-table .adm-actions,
+.adm-partnerships-table .adm-actions {
+  min-width: 150px;
+}
+
+@media (max-width: 640px) {
+  .adm-bar-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .adm-bar-value {
+    text-align: right;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-bar-fill {
+    transition: none !important;
   }
 }

@@ -2,9 +2,9 @@
   <div class="container-lux">
     <div class="footer-cta">
       <div class="cta-copy">
-        <span class="micro">Newsletter — MSN OPTIC</span>
-        <h3>اولین نفری باشید که کالکشن‌های تازه را می‌بیند</h3>
-        <p>هر هفته یک ایمیل کوتاه درباره فریم‌های تازه، تخفیف‌های ویژه و راهنمای انتخاب فریم مناسب فرم صورتتان.</p>
+        <span class="micro">Newsletter — {{ settings.siteName || 'MSN OPTIC' }}</span>
+        <h3>{{ settings.newsletterTitle || 'اولین نفری باشید که کالکشن‌های تازه را می‌بیند' }}</h3>
+        <p>{{ settings.newsletterText || 'هر هفته یک ایمیل کوتاه درباره فریم‌های تازه، تخفیف‌های ویژه و راهنمای انتخاب فریم مناسب فرم صورتتان.' }}</p>
       </div>
       <form class="cta-form" (submit)="onNewsletterSubmit($event)" novalidate>
         <input type="email" placeholder="ایمیل خود را وارد کنید" aria-label="ایمیل" required />
@@ -25,16 +25,16 @@
             </svg>
           </span>
           <span class="brand-text">
-            <strong>MSN OPTIC</strong>
-            <small>عینک مهندس</small>
+            <strong>{{ settings.siteName || 'MSN OPTIC' }}</strong>
+            <small>{{ settings.brandNameFa || 'عینک مهندس' }}</small>
           </span>
         </a>
-        <p>فروشگاه تخصصی عینک؛ جایی که وضوح دید با طراحی اصیل و استایل شخصی گره می‌خورد. فریم‌های اورجینال برندهای معتبر، همراه با تست فریم مجازی روی چهره شما، ضمانت اصالت و ارسال سریع به سراسر کشور.</p>
-        <div class="socials">
-          <a href="#" aria-label="اینستاگرام"><span class="fab fa-instagram"></span></a>
-          <a href="#" aria-label="تلگرام"><span class="fab fa-telegram-plane"></span></a>
-          <a href="#" aria-label="واتساپ"><span class="fab fa-whatsapp"></span></a>
-          <a href="#" aria-label="یوتیوب"><span class="fab fa-youtube"></span></a>
+        <p>{{ settings.footerAbout || 'فروشگاه تخصصی عینک؛ جایی که وضوح دید با طراحی اصیل و استایل شخصی گره می‌خورد. فریم‌های اورجینال برندهای معتبر، همراه با تست فریم مجازی روی چهره شما، ضمانت اصالت و ارسال سریع به سراسر کشور.' }}</p>
+        <div class="socials" *ngIf="settings.instagramUrl || settings.telegramUrl || settings.whatsappUrl || settings.youtubeUrl">
+          <a *ngIf="settings.instagramUrl" [href]="settings.instagramUrl" target="_blank" rel="noopener" aria-label="اینستاگرام"><span class="fab fa-instagram"></span></a>
+          <a *ngIf="settings.telegramUrl" [href]="settings.telegramUrl" target="_blank" rel="noopener" aria-label="تلگرام"><span class="fab fa-telegram-plane"></span></a>
+          <a *ngIf="settings.whatsappUrl" [href]="settings.whatsappUrl" target="_blank" rel="noopener" aria-label="واتساپ"><span class="fab fa-whatsapp"></span></a>
+          <a *ngIf="settings.youtubeUrl" [href]="settings.youtubeUrl" target="_blank" rel="noopener" aria-label="یوتیوب"><span class="fab fa-youtube"></span></a>
         </div>
       </div>
 
@@ -45,6 +45,7 @@
         <a routerLink="/try-on">تست فریم مجازی</a>
         <a routerLink="/basket">سبد خرید</a>
         <a routerLink="/profile">حساب کاربری</a>
+        <button type="button" class="footer-link-btn" (click)="openPartnership()">همکاری با برندها</button>
       </div>
 
       <div class="footer-col">
@@ -65,15 +66,15 @@
 
       <div class="footer-col contact-col">
         <h3>تماس با ما</h3>
-        <a href="tel:09153034355" class="phone-link"><span class="fas fa-phone"></span> ۰۹۱۵ ۳۰۳ ۴۳۵۵</a>
-        <span><span class="far fa-envelope"></span> info@msnoptic.com</span>
-        <span><span class="fas fa-location-dot"></span> تهران، فروشگاه عینک مهندس</span>
-        <span><span class="far fa-clock"></span> هر روز، ۱۰ صبح تا ۹ شب</span>
+        <a *ngIf="settings.phone" [href]="'tel:' + settings.phone" class="phone-link" dir="ltr"><span class="fas fa-phone"></span> <span class="num">{{ settings.phone }}</span></a>
+        <a *ngIf="settings.email" [href]="'mailto:' + settings.email" class="email-link" dir="ltr"><span class="far fa-envelope"></span> <span class="num">{{ settings.email }}</span></a>
+        <span *ngIf="settings.address"><span class="fas fa-location-dot"></span> {{ settings.address }}</span>
+        <span *ngIf="settings.workingHours"><span class="far fa-clock"></span> {{ settings.workingHours }}</span>
       </div>
     </div>
 
     <div class="footer-bottom">
-      <span>© ۲۰۲۶ عینک مهندس — MSN Optic. تمامی حقوق محفوظ است.</span>
+      <span>© ۲۰۲۶ {{ settings.brandNameFa || 'عینک مهندس' }} — {{ settings.siteName || 'MSN Optic' }}. تمامی حقوق محفوظ است.</span>
       <div class="footer-end">
         <div class="footer-links">
           <a href="#">قوانین و مقررات</a>
@@ -87,3 +88,68 @@
     </div>
   </div>
 </footer>
+
+<div class="footer-modal" *ngIf="partnershipOpen" (click)="$event.target === $event.currentTarget ? closePartnership() : null">
+  <div class="footer-modal-card" role="dialog" aria-modal="true" aria-labelledby="partnership-title">
+    <div class="footer-modal-head">
+      <div>
+        <span class="micro">Brand partnership</span>
+        <h3 id="partnership-title">همکاری با برندها</h3>
+      </div>
+      <button type="button" class="footer-modal-close" (click)="closePartnership()" aria-label="بستن">
+        <span class="fas fa-xmark"></span>
+      </button>
+    </div>
+    <p class="footer-modal-lead">برند یا فروشگاه شما عینک، فریم یا محصولات مرتبط عرضه می‌کند؟ اطلاعات را ثبت کنید تا کارشناسان ما برای بررسی همکاری با شما تماس بگیرند.</p>
+    <form class="footer-modal-form" [formGroup]="partnershipForm" (ngSubmit)="submitPartnership()" novalidate>
+      <div class="fm-grid">
+        <div class="fm-field">
+          <label for="pt-brand">نام برند *</label>
+          <input id="pt-brand" type="text" formControlName="brandName" maxlength="100" placeholder="مثلاً برند فریم‌سازی شما" autocomplete="organization" />
+          <small class="fm-error" *ngIf="fieldInvalid('brandName')">نام برند را بین ۲ تا ۱۰۰ کاراکتر وارد کنید.</small>
+        </div>
+        <div class="fm-field">
+          <label for="pt-contact">نام و نام خانوادگی رابط *</label>
+          <input id="pt-contact" type="text" formControlName="contactName" maxlength="100" placeholder="نام شخص رابط" autocomplete="name" />
+          <small class="fm-error" *ngIf="fieldInvalid('contactName')">نام رابط را بین ۲ تا ۱۰۰ کاراکتر وارد کنید.</small>
+        </div>
+        <div class="fm-field">
+          <label for="pt-phone">شماره تماس *</label>
+          <input id="pt-phone" type="tel" class="num" formControlName="phoneNumber" maxlength="20" dir="ltr" inputmode="tel" placeholder="09123456789" autocomplete="tel" (blur)="normalizePhoneControl()" />
+          <small class="fm-error" *ngIf="fieldInvalid('phoneNumber')">شماره تماس باید با ۰ شروع شود و ۱۰ یا ۱۱ رقم باشد.</small>
+        </div>
+        <div class="fm-field">
+          <label for="pt-email">ایمیل</label>
+          <input id="pt-email" type="email" class="num" formControlName="email" maxlength="120" dir="ltr" inputmode="email" placeholder="brand@example.com" autocomplete="email" />
+          <small class="fm-error" *ngIf="fieldInvalid('email')">ایمیل معتبر وارد کنید (حداکثر ۱۲۰ کاراکتر).</small>
+        </div>
+        <div class="fm-field">
+          <label for="pt-website">وب‌سایت</label>
+          <input id="pt-website" type="url" class="num" formControlName="website" maxlength="300" dir="ltr" inputmode="url" placeholder="https://example.com" />
+          <small class="fm-error" *ngIf="fieldInvalid('website')">لینک باید با http:// یا https:// شروع شود.</small>
+        </div>
+        <div class="fm-field">
+          <label for="pt-instagram">اینستاگرام</label>
+          <input id="pt-instagram" type="url" class="num" formControlName="instagram" maxlength="300" dir="ltr" inputmode="url" placeholder="https://instagram.com/yourbrand" />
+          <small class="fm-error" *ngIf="fieldInvalid('instagram')">لینک باید با http:// یا https:// شروع شود.</small>
+        </div>
+        <div class="fm-field fm-span-2">
+          <label for="pt-category">دسته‌بندی محصولات</label>
+          <input id="pt-category" type="text" formControlName="category" maxlength="100" placeholder="مثلاً عینک طبی، عینک آفتابی، لنز و..." />
+        </div>
+        <div class="fm-field fm-span-2">
+          <label for="pt-message">توضیحات درخواست</label>
+          <textarea id="pt-message" formControlName="message" rows="3" maxlength="1000" placeholder="دربارهٔ برند، محصولات و نوع همکاری موردنظر بنویسید"></textarea>
+          <small class="fm-error" *ngIf="fieldInvalid('message')">توضیحات حداکثر ۱۰۰۰ کاراکتر است.</small>
+        </div>
+      </div>
+      <div class="fm-actions">
+        <button type="button" class="fm-cancel" (click)="closePartnership()" [disabled]="sending">انصراف</button>
+        <button type="submit" class="cta-submit fm-submit" [disabled]="sending">
+          <span class="fas" [ngClass]="sending ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></span>
+          {{ sending ? 'در حال ارسال...' : 'ثبت درخواست همکاری' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

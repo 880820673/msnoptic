@@ -11,6 +11,12 @@ import { TaxonomyComponent } from './taxonomy/taxonomy.component';
 import { OrdersComponent } from './orders/orders.component';
 import { OrderDetailComponent } from './orders/order-detail.component';
 import { UsersComponent } from './users/users.component';
+import { ReviewsComponent } from './reviews/reviews.component';
+import { DiscountsComponent } from './discounts/discounts.component';
+import { ShippingComponent } from './shipping/shipping.component';
+import { PartnershipsComponent } from './partnerships/partnerships.component';
+import { SettingsComponent } from './settings/settings.component';
+import { ReportsComponent } from './reports/reports.component';
 import { ShamsiPipe } from '../shared/pipes/shamsi.pipe';
 
 @NgModule({
@@ -22,7 +28,13 @@ import { ShamsiPipe } from '../shared/pipes/shamsi.pipe';
     TaxonomyComponent,
     OrdersComponent,
     OrderDetailComponent,
-    UsersComponent
+    UsersComponent,
+    ReviewsComponent,
+    DiscountsComponent,
+    ShippingComponent,
+    PartnershipsComponent,
+    SettingsComponent,
+    ReportsComponent
   ],
   imports: [
     CommonModule,

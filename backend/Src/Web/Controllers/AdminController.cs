@@ -2,8 +2,11 @@ using System.Linq.Expressions;
 using System.Security.Claims;
 using Application.Helpers;
 using Domain.Entities.Identity;
+using Domain.Entities.Marketing;
 using Domain.Entities.Order;
+using Domain.Entities.Partnership;
 using Domain.Entities.ProductEntity;
+using Domain.Entities.Review;
 using Domain.Enums;
 using Domain.Exceptions;
 using Infrastructure.Persistence.Context;
@@ -216,7 +219,13 @@ public class AdminController : ControllerBase
         var users = await _db.User.CountAsync(ct);
 
         var paidOrders = orders.Where(x => x.IsFinally).ToList();
-        var revenue = paidOrders.Sum(x => x.SubTotal + (x.DeliveryMethod?.Price ?? 0));
+        var revenue = paidOrders.Sum(x => x.GetOriginalTotal());
+        var pendingReviews = await _db.ProductReview.CountAsync(x => !x.IsApproved, ct);
+        var reviews = await _db.ProductReview.CountAsync(ct);
+        var newPartnerships = await _db.BrandPartnership.CountAsync(x => x.Status == PartnershipStatus.New, ct);
+        var partnerships = await _db.BrandPartnership.CountAsync(ct);
+        var activeDiscounts = await _db.DiscountCode.CountAsync(x => x.IsActive, ct);
+        var activeDeliveryMethods = await _db.DeliveryMethod.CountAsync(x => x.IsActive, ct);
 
         var latestOrders = orders
             .OrderByDescending(x => x.Created)
@@ -247,6 +256,12 @@ public class AdminController : ControllerBase
             pendingOrders,
             revenue,
             users,
+            pendingReviews,
+            reviews,
+            newPartnerships,
+            partnerships,
+            activeDiscounts,
+            activeDeliveryMethods,
             latestOrders,
             inactiveProductList
         });
@@ -777,7 +792,9 @@ public class AdminController : ControllerBase
             order.Authority,
             status = (int)order.OrderStatus,
             statusName = order.OrderStatus.ToString(),
-            total = order.SubTotal + (order.DeliveryMethod?.Price ?? 0),
+            total = order.GetOriginalTotal(),
+            discountCode = order.DiscountCode,
+            discountAmount = order.DiscountAmount,
             deliveryMethod = order.DeliveryMethod == null
                 ? null
                 : new

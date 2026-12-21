@@ -1,4 +1,5 @@
 ﻿using Application.Contracts;
+using Domain.Entities.Marketing;
 using Domain.Entities.Order;
 using Domain.Enums;
 using Domain.Exceptions;
@@ -65,9 +66,23 @@ public class VerifyCommandHandler : IRequestHandler<VerifyCommand, string>
         if (result.Status == 100)
         {
             //success
+            var wasPaid = order.IsFinally;
             //update order
             order.IsFinally = true;
             order.OrderStatus = OrderStatus.Pending;
+            if (!wasPaid && !string.IsNullOrWhiteSpace(order.DiscountCode))
+            {
+                var code = order.DiscountCode.Trim().ToUpperInvariant();
+                var discount = await _uow.Context.Set<DiscountCode>()
+                    .IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(x => x.Code == code, cancellationToken);
+                if (discount != null)
+                {
+                    discount.UsedCount += 1;
+                    discount.LastModified = DateTime.Now;
+                    await _uow.Repository<DiscountCode>().UpdateAsync(discount);
+                }
+            }
             await _uow.Repository<Order>().UpdateAsync(order);
             //update portal
             portal.ReferenceId = result.RefId.ToString();

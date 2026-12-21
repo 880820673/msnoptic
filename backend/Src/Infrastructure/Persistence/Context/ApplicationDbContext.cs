@@ -1,10 +1,14 @@
 ﻿using Domain.Entities.Identity;
+using Domain.Entities.Marketing;
+using Domain.Entities.Order;
+using Domain.Entities.Partnership;
 using Domain.Entities.ProductEntity;
+using Domain.Entities.Review;
+using Domain.Entities.Settings;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System.Reflection;
-using Domain.Entities.Order;
 
 namespace Infrastructure.Persistence.Context;
 
@@ -32,6 +36,12 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, string, Identi
     public DbSet<OrderItem> OrderItem => Set<OrderItem>();
     public DbSet<DeliveryMethod> DeliveryMethod => Set<DeliveryMethod>();
 
+    //reviews, marketing, partnerships, settings
+    public DbSet<ProductReview> ProductReview => Set<ProductReview>();
+    public DbSet<DiscountCode> DiscountCode => Set<DiscountCode>();
+    public DbSet<BrandPartnership> BrandPartnership => Set<BrandPartnership>();
+    public DbSet<SiteSetting> SiteSetting => Set<SiteSetting>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -44,5 +54,9 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, string, Identi
         modelBuilder.Entity<Order>().HasQueryFilter(x => x.IsDelete == false);
         modelBuilder.Entity<DeliveryMethod>().HasQueryFilter(x => x.IsDelete == false);
         modelBuilder.Entity<OrderItem>().HasQueryFilter(x => x.IsDelete == false);
+        modelBuilder.Entity<ProductReview>().HasQueryFilter(x => x.IsDelete == false);
+        modelBuilder.Entity<DiscountCode>().HasQueryFilter(x => x.IsDelete == false);
+        modelBuilder.Entity<BrandPartnership>().HasQueryFilter(x => x.IsDelete == false);
+        modelBuilder.Entity<SiteSetting>().HasQueryFilter(x => x.IsDelete == false);
     }
 }

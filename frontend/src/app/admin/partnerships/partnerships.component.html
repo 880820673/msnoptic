@@ -1,0 +1,168 @@
+<div class="adm-head">
+  <div>
+    <h1>همکاری با برندها</h1>
+    <p>درخواست‌های همکاری برندها برای حضور در فروشگاه؛ بررسی، تغییر وضعیت، ثبت یادداشت و حذف درخواست‌ها</p>
+  </div>
+</div>
+
+<ul class="adm-tabs" role="tablist" aria-label="فیلتر وضعیت درخواست‌های همکاری">
+  <li *ngFor="let tab of tabs" role="presentation">
+    <button
+      type="button"
+      role="tab"
+      class="adm-tab"
+      [class.active]="statusFilter === tab.value"
+      [attr.aria-selected]="statusFilter === tab.value"
+      (click)="changeStatus(tab.value)"
+    >
+      {{ tab.label }}
+      <span class="adm-tab-count">{{ countFor(tab.value) }}</span>
+    </button>
+  </li>
+</ul>
+
+<div class="adm-panel">
+  <form class="adm-list-top" (ngSubmit)="applySearch()">
+    <label class="adm-search">
+      <i class="fas fa-magnifying-glass"></i>
+      <input
+        type="search"
+        name="search"
+        [(ngModel)]="search"
+        placeholder="جستجو در نام برند، رابط، شماره تماس، ایمیل یا متن درخواست..."
+        aria-label="جستجو در درخواست‌های همکاری"
+      />
+    </label>
+    <button type="submit" class="adm-btn ghost"><i class="fas fa-search"></i> جستجو</button>
+    <button type="button" class="adm-btn ghost" *ngIf="search || statusFilter !== 'all'" (click)="clearFilters()">
+      پاک کردن
+    </button>
+  </form>
+
+  <div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری درخواست‌های همکاری...</div>
+
+  <div class="adm-empty" *ngIf="!loading && !items.length">
+    <i class="fas fa-handshake"></i>
+    درخواست همکاری‌ای با این مشخصات پیدا نشد.
+  </div>
+
+  <div class="adm-table-wrap" *ngIf="!loading && items.length">
+    <table class="adm-table adm-partnerships-table">
+      <thead>
+        <tr>
+          <th>برند / رابط</th>
+          <th>راه‌های ارتباطی</th>
+          <th>دسته و توضیحات</th>
+          <th>وضعیت</th>
+          <th>تاریخ ثبت</th>
+          <th>عملیات</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let item of items; trackBy: trackById" [class.is-editing]="editTarget?.id === item.id">
+          <td>
+            <strong class="adm-tax-title">{{ item.brandName }}</strong>
+            <small class="adm-cell-sub">{{ item.contactName }}</small>
+            <small class="adm-cell-sub num">{{ item.phoneNumber }}</small>
+            <small class="adm-cell-sub num">#{{ item.id }}</small>
+          </td>
+          <td>
+            <a class="adm-cell-link num" *ngIf="item.email" [href]="'mailto:' + item.email">
+              <i class="far fa-envelope"></i> {{ item.email }}
+            </a>
+            <a class="adm-cell-link num" *ngIf="item.website" [href]="item.website" target="_blank" rel="noopener">
+              <i class="fas fa-globe"></i> وب‌سایت
+            </a>
+            <a class="adm-cell-link num" *ngIf="item.instagram" [href]="item.instagram" target="_blank" rel="noopener">
+              <i class="fab fa-instagram"></i> اینستاگرام
+            </a>
+            <small class="adm-cell-sub" *ngIf="!item.email && !item.website && !item.instagram">—</small>
+          </td>
+          <td class="adm-review-text">
+            <span class="adm-badge" *ngIf="item.category">{{ item.category }}</span>
+            <p *ngIf="item.message">{{ item.message }}</p>
+            <div class="adm-review-reply" *ngIf="item.adminNote">
+              <i class="fas fa-note-sticky"></i>
+              <span><b>یادداشت مدیر:</b> {{ item.adminNote }}</span>
+            </div>
+          </td>
+          <td>
+            <span class="adm-badge" [ngClass]="statusClass(item.status)">{{ statusLabel(item.status) }}</span>
+          </td>
+          <td class="adm-date">{{ item.created | shamsi: 'date' }}</td>
+          <td>
+            <div class="adm-actions" *ngIf="confirmId !== item.id; else confirmRow">
+              <button type="button" class="adm-btn ghost sm" (click)="openEdit(item)">
+                <i class="fas fa-pen-to-square"></i> بررسی
+              </button>
+              <button type="button" class="adm-btn danger sm" (click)="confirmDelete(item)" aria-label="حذف درخواست">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+            <ng-template #confirmRow>
+              <div class="adm-actions">
+                <button type="button" class="adm-btn danger-solid sm" (click)="deleteItem(item)">تأیید حذف</button>
+                <button type="button" class="adm-btn ghost sm" (click)="cancelDelete()">انصراف</button>
+              </div>
+            </ng-template>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="adm-modal" *ngIf="editTarget" (click)="$event.target === $event.currentTarget ? closeEdit() : null">
+  <div class="adm-modal-card adm-modal-md" role="dialog" aria-modal="true" aria-labelledby="pt-modal-title">
+    <div class="adm-modal-head">
+      <h2 id="pt-modal-title"><i class="fas fa-handshake"></i> بررسی درخواست همکاری «{{ editTarget.brandName }}»</h2>
+      <button type="button" class="adm-close" (click)="closeEdit()" aria-label="بستن">
+        <i class="fas fa-xmark"></i>
+      </button>
+    </div>
+
+    <dl class="adm-kv adm-partnership-kv">
+      <dt>برند</dt>
+      <dd>{{ editTarget.brandName }}</dd>
+      <dt>شخص رابط</dt>
+      <dd>{{ editTarget.contactName }}</dd>
+      <dt>شماره تماس</dt>
+      <dd class="num">{{ editTarget.phoneNumber }}</dd>
+      <dt>ایمیل</dt>
+      <dd class="num">{{ editTarget.email || '—' }}</dd>
+      <dt>دسته‌بندی</dt>
+      <dd>{{ editTarget.category || '—' }}</dd>
+      <dt>توضیحات</dt>
+      <dd class="adm-pre-line">{{ editTarget.message || '—' }}</dd>
+    </dl>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="adm-taxonomy-form">
+      <div class="adm-field">
+        <label for="pt-status">وضعیت درخواست *</label>
+        <select id="pt-status" class="adm-select" formControlName="status">
+          <option *ngFor="let s of statuses" [ngValue]="s.value">{{ s.label }}</option>
+        </select>
+      </div>
+      <div class="adm-field">
+        <label for="pt-note">یادداشت مدیر</label>
+        <textarea
+          id="pt-note"
+          class="adm-textarea"
+          [class.invalid]="fieldInvalid('adminNote')"
+          formControlName="adminNote"
+          rows="3"
+          maxlength="1000"
+          placeholder="اختیاری — نتیجهٔ پیگیری یا توضیح داخلی"
+        ></textarea>
+        <small class="adm-error" *ngIf="fieldInvalid('adminNote')">یادداشت مدیر حداکثر ۱۰۰۰ کاراکتر است.</small>
+      </div>
+      <div class="adm-form-actions">
+        <button type="button" class="adm-btn ghost" (click)="closeEdit()">انصراف</button>
+        <button type="submit" class="adm-btn primary" [disabled]="saving">
+          <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
+          {{ saving ? 'در حال ذخیره...' : 'ذخیره تغییرات' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

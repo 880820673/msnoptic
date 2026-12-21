@@ -1,0 +1,176 @@
+<div class="adm-head">
+  <div>
+    <h1>نظرات کاربران</h1>
+    <p>دیدگاه‌های ثبت‌شده برای محصولات؛ تأیید یا لغو تأیید، پاسخ مدیریت و حذف دیدگاه‌های نامناسب</p>
+  </div>
+</div>
+
+<ul class="adm-tabs" role="tablist" aria-label="فیلتر وضعیت نظرات">
+  <li *ngFor="let tab of tabs" role="presentation">
+    <button
+      type="button"
+      role="tab"
+      class="adm-tab"
+      [class.active]="statusFilter === tab.value"
+      [attr.aria-selected]="statusFilter === tab.value"
+      (click)="changeStatus(tab.value)"
+    >
+      {{ tab.label }}
+      <span class="adm-tab-count">{{ countFor(tab.value) }}</span>
+    </button>
+  </li>
+</ul>
+
+<div class="adm-panel">
+  <form class="adm-list-top" (ngSubmit)="applySearch()">
+    <label class="adm-search">
+      <i class="fas fa-magnifying-glass"></i>
+      <input
+        type="search"
+        name="search"
+        [(ngModel)]="search"
+        placeholder="جستجو در نام، شماره تماس، متن دیدگاه یا نام محصول..."
+        aria-label="جستجو در نظرات کاربران"
+      />
+    </label>
+    <button type="submit" class="adm-btn ghost"><i class="fas fa-search"></i> جستجو</button>
+    <button type="button" class="adm-btn ghost" *ngIf="search || statusFilter !== 'all'" (click)="clearFilters()">
+      پاک کردن
+    </button>
+  </form>
+
+  <div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری نظرات...</div>
+
+  <div class="adm-empty" *ngIf="!loading && !items.length">
+    <i class="fas fa-star"></i>
+    دیدگاهی با این مشخصات پیدا نشد.
+  </div>
+
+  <div class="adm-table-wrap" *ngIf="!loading && items.length">
+    <table class="adm-table adm-reviews-table">
+      <thead>
+        <tr>
+          <th>نویسنده</th>
+          <th>محصول</th>
+          <th>امتیاز</th>
+          <th>متن دیدگاه</th>
+          <th>وضعیت</th>
+          <th>تاریخ ثبت</th>
+          <th>عملیات</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let item of items; trackBy: trackById" [class.is-editing]="replyTarget?.id === item.id">
+          <td>
+            <strong class="adm-tax-title">{{ item.authorName }}</strong>
+            <small class="adm-cell-sub num">{{ item.phoneNumber }}</small>
+          </td>
+          <td>
+            <a class="adm-link" [routerLink]="['/admin/products', item.productId, 'edit']">
+              {{ item.productTitle || 'محصول #' + item.productId }}
+            </a>
+          </td>
+          <td>
+            <span class="adm-stars" [attr.aria-label]="item.rating + ' از ۵ ستاره'">
+              <i class="fas fa-star" *ngFor="let s of stars" [class.on]="s <= item.rating"></i>
+            </span>
+            <small class="adm-cell-sub num">{{ item.rating }}/5</small>
+          </td>
+          <td class="adm-review-text">
+            <strong *ngIf="item.title">{{ item.title }}</strong>
+            <p>{{ item.comment }}</p>
+            <div class="adm-review-reply" *ngIf="item.adminReply">
+              <i class="fas fa-reply"></i>
+              <span><b>پاسخ مدیریت:</b> {{ item.adminReply }}</span>
+            </div>
+          </td>
+          <td>
+            <span class="adm-badge" [ngClass]="item.isApproved ? 'ok' : 'warn'">
+              {{ item.isApproved ? 'تأیید شده' : 'در انتظار تأیید' }}
+            </span>
+          </td>
+          <td class="adm-date">{{ item.created | shamsi: 'date' }}</td>
+          <td>
+            <div class="adm-actions" *ngIf="confirmId !== item.id; else confirmRow">
+              <button
+                type="button"
+                class="adm-btn sm"
+                [ngClass]="item.isApproved ? 'ghost' : 'primary'"
+                [disabled]="busyId === item.id"
+                (click)="toggleApprove(item)"
+              >
+                <i
+                  class="fas"
+                  [ngClass]="busyId === item.id ? 'fa-spinner fa-spin' : item.isApproved ? 'fa-eye-slash' : 'fa-check'"
+                ></i>
+                {{ item.isApproved ? 'لغو تأیید' : 'تأیید' }}
+              </button>
+              <button type="button" class="adm-btn ghost sm" (click)="openReply(item)">
+                <i class="fas fa-reply"></i> پاسخ
+              </button>
+              <button type="button" class="adm-btn danger sm" (click)="confirmDelete(item)" aria-label="حذف دیدگاه">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+            <ng-template #confirmRow>
+              <div class="adm-actions">
+                <button type="button" class="adm-btn danger-solid sm" (click)="deleteItem(item)">تأیید حذف</button>
+                <button type="button" class="adm-btn ghost sm" (click)="cancelDelete()">انصراف</button>
+              </div>
+            </ng-template>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="adm-modal" *ngIf="replyTarget" (click)="$event.target === $event.currentTarget ? closeReply() : null">
+  <div class="adm-modal-card adm-modal-md" role="dialog" aria-modal="true" aria-labelledby="rv-modal-title">
+    <div class="adm-modal-head">
+      <h2 id="rv-modal-title"><i class="fas fa-reply"></i> پاسخ به دیدگاه {{ replyTarget.authorName }}</h2>
+      <button type="button" class="adm-close" (click)="closeReply()" aria-label="بستن">
+        <i class="fas fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="adm-review-quote">
+      <span class="adm-stars">
+        <i class="fas fa-star" *ngFor="let s of stars" [class.on]="s <= replyTarget.rating"></i>
+      </span>
+      <strong *ngIf="replyTarget.title">{{ replyTarget.title }}</strong>
+      <p>{{ replyTarget.comment }}</p>
+    </div>
+
+    <form [formGroup]="replyForm" (ngSubmit)="submitReply()" class="adm-taxonomy-form">
+      <div class="adm-field">
+        <label for="rv-reply">پاسخ مدیریت</label>
+        <textarea
+          id="rv-reply"
+          class="adm-textarea"
+          [class.invalid]="fieldInvalid('adminReply')"
+          formControlName="adminReply"
+          rows="4"
+          maxlength="1000"
+          placeholder="پاسخ شما زیر دیدگاه کاربر در صفحهٔ محصول نمایش داده می‌شود."
+        ></textarea>
+        <small class="adm-hint">خالی گذاشتن این فیلد یعنی بدون پاسخ.</small>
+        <small class="adm-error" *ngIf="fieldInvalid('adminReply')">پاسخ مدیریت حداکثر ۱۰۰۰ کاراکتر است.</small>
+      </div>
+
+      <label class="adm-switch">
+        <input type="checkbox" formControlName="isApproved" />
+        <span class="adm-switch-track" aria-hidden="true"></span>
+        <span class="adm-switch-label">نمایش دیدگاه در صفحهٔ محصول (تأیید شده)</span>
+      </label>
+
+      <div class="adm-form-actions">
+        <button type="button" class="adm-btn ghost" (click)="closeReply()">انصراف</button>
+        <button type="submit" class="adm-btn primary" [disabled]="saving">
+          <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
+          {{ saving ? 'در حال ذخیره...' : 'ذخیره پاسخ' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

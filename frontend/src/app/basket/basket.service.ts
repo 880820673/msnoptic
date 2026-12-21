@@ -1,6 +1,7 @@
 import { IProduct } from './../shared/models/product';
 import { HttpClient } from '@angular/common/http';
 import { Basket, IBasket, IBasketItems, IBasketTotal } from './../shared/models/basket';
+import { IAppliedDiscount } from './../shared/models/discount';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, map, of, tap } from 'rxjs';
 import { environment } from 'src/environments/environment';
@@ -17,6 +18,9 @@ export class BasketService {
 
   private totalBasket = new BehaviorSubject<IBasketTotal>(null); //next
   totalBasket$ = this.totalBasket.asObservable(); //subscribe
+
+  private discount = new BehaviorSubject<IAppliedDiscount>(null);
+  discount$ = this.discount.asObservable();
 
   constructor(private http: HttpClient) {}
 
@@ -36,6 +40,7 @@ export class BasketService {
     return this.http.post<IBasket>(`${this.backendUrl}/basket`, basket).pipe(
       map((basket) => {
         this.basketItems.next(basket);
+        this.discount.next(null);
         this.calculateTotal();
         return basket;
       })
@@ -52,10 +57,12 @@ export class BasketService {
           if (response.items.length === 0) {
             //remove all items from basket
             this.basketItems.next(null);
+            this.discount.next(null);
             this.totalBasket.next(null);
             localStorage.removeItem(environment.keyLocalStorageBasket);
           } else {
             this.basketItems.next(response);
+            this.discount.next(null);
             //update total
             this.calculateTotal();
           }
@@ -102,6 +109,7 @@ export class BasketService {
   }
   clearLocalBasket() {
     this.basketItems.next(null);
+    this.discount.next(null);
     this.totalBasket.next(null);
     localStorage.removeItem(environment.keyLocalStorageBasket);
   }
@@ -135,6 +143,23 @@ export class BasketService {
     }
     return items;
   }
+  getCurrentDiscount(): IAppliedDiscount | null {
+    return this.discount.value;
+  }
+  setDiscount(code: string, amount: number) {
+    const normalized = String(code || '').trim().toUpperCase();
+    const value = Math.max(0, Number(amount) || 0);
+    this.discount.next(value > 0 && normalized ? { code: normalized, amount: value } : null);
+    this.calculateTotal();
+  }
+  clearDiscount() {
+    if (this.discount.value === null) {
+      this.calculateTotal();
+      return;
+    }
+    this.discount.next(null);
+    this.calculateTotal();
+  }
   setShippingPrice(shippingPrice: number) {
     this.shippingPrice = shippingPrice;
     this.calculateTotal();
@@ -142,13 +167,27 @@ export class BasketService {
   private calculateTotal() {
     const basket = this.getCurrentBasketSource();
     if (!basket || !basket.items) {
-      this.totalBasket.next({ shipping: this.shippingPrice, subTotal: 0, total: this.shippingPrice });
+      this.totalBasket.next({
+        shipping: this.shippingPrice,
+        subTotal: 0,
+        discount: 0,
+        discountCode: null,
+        total: this.shippingPrice
+      });
       return;
     }
     let subTotal = basket.items.reduce((init, item) => {
       return item.price * item.quantity + init;
     }, 0);
-    let total = subTotal + this.shippingPrice;
-    this.totalBasket.next({ shipping: this.shippingPrice, subTotal: subTotal, total: total });
+    const applied = this.discount.value;
+    const discount = applied ? Math.min(Math.max(0, applied.amount), subTotal) : 0;
+    const total = Math.max(0, subTotal - discount + this.shippingPrice);
+    this.totalBasket.next({
+      shipping: this.shippingPrice,
+      subTotal: subTotal,
+      discount: discount,
+      discountCode: applied?.code || null,
+      total: total
+    });
   }
 }

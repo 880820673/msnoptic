@@ -6,6 +6,7 @@ import { Observable } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { IPagination } from '../shared/models/pagination';
 import { IProduct } from '../shared/models/product';
+import { IProductReviewRequest, IProductReviewsResponse } from '../shared/models/review';
 import { map } from 'rxjs/operators';
 import { ShopParams } from '../shared/models/shopParams';
 
@@ -34,6 +35,12 @@ export class ShopService {
   }
   getPriceRange(): Observable<{ minPrice: number; maxPrice: number }> {
     return this.http.get<{ minPrice: number; maxPrice: number }>(`${this.backendUrl}/products/price-range`);
+  }
+  getReviews(productId: number): Observable<IProductReviewsResponse> {
+    return this.http.get<IProductReviewsResponse>(`${this.backendUrl}/products/${productId}/reviews`);
+  }
+  createReview(productId: number, body: IProductReviewRequest) {
+    return this.http.post<{ id: number; message: string }>(`${this.backendUrl}/products/${productId}/reviews`, body);
   }
   private generateShopParams() {
     let params = new HttpParams();

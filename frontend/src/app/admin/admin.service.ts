@@ -104,6 +104,8 @@ export interface IAdminOrder {
   status: number;
   statusName: string;
   total: number;
+  discountCode?: string | null;
+  discountAmount?: number;
   deliveryMethod?: { id: number; shortName: string; deliveryTime: string; description?: string; price: number };
   shipToAddress?: {
     number?: string;
@@ -164,8 +166,222 @@ export interface IAdminDashboard {
   pendingOrders: number;
   revenue: number;
   users: number;
+  pendingReviews: number;
+  reviews: number;
+  newPartnerships: number;
+  partnerships: number;
+  activeDiscounts: number;
+  activeDeliveryMethods: number;
   latestOrders: IAdminOrder[];
   inactiveProductList: { id: number; title: string }[];
+}
+
+/* ---------- Reviews ---------- */
+export interface IAdminReview {
+  id: number;
+  productId: number;
+  productTitle?: string;
+  authorName: string;
+  phoneNumber: string;
+  rating: number;
+  title?: string;
+  comment: string;
+  isApproved: boolean;
+  adminReply?: string | null;
+  created: string;
+  lastModified?: string | null;
+}
+
+export type AdminReviewStatus = 'all' | 'pending' | 'approved';
+
+export interface IAdminReviewCounts {
+  all: number;
+  pending: number;
+  approved: number;
+}
+
+export interface IAdminReviewsResponse {
+  counts: IAdminReviewCounts;
+  items: IAdminReview[];
+}
+
+/* ---------- Discount codes ---------- */
+export interface IAdminDiscount {
+  id: number;
+  code: string;
+  description?: string | null;
+  type: number;
+  typeName: string;
+  amount: number;
+  minOrderAmount: number;
+  maxUses?: number | null;
+  usedCount: number;
+  remainingUses?: number | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  isActive: boolean;
+  state: 'active' | 'inactive' | 'expired';
+  created: string;
+  lastModified?: string | null;
+}
+
+export interface IAdminDiscountRequest {
+  code: string;
+  description?: string;
+  type: number;
+  amount: number;
+  minOrderAmount: number;
+  maxUses: number | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  isActive: boolean;
+}
+
+export type AdminDiscountStatus = 'all' | 'active' | 'inactive' | 'expired';
+
+export interface IAdminDiscountCounts {
+  all: number;
+  active: number;
+  inactive: number;
+  expired: number;
+}
+
+export interface IAdminDiscountsResponse {
+  counts: IAdminDiscountCounts;
+  items: IAdminDiscount[];
+}
+
+/* ---------- Delivery methods ---------- */
+export interface IAdminDeliveryMethod {
+  id: number;
+  shortName: string;
+  deliveryTime: string;
+  description?: string | null;
+  price: number;
+  isActive: boolean;
+  ordersCount: number;
+}
+
+export interface IAdminDeliveryMethodRequest {
+  shortName: string;
+  deliveryTime: string;
+  description: string;
+  price: number;
+  isActive: boolean;
+}
+
+/* ---------- Partnerships ---------- */
+export interface IAdminPartnership {
+  id: number;
+  brandName: string;
+  contactName: string;
+  phoneNumber: string;
+  email?: string | null;
+  website?: string | null;
+  instagram?: string | null;
+  category?: string | null;
+  message?: string | null;
+  status: number;
+  statusName: string;
+  adminNote?: string | null;
+  created: string;
+  lastModified?: string | null;
+}
+
+export type AdminPartnershipStatus = 'all' | 'new' | 'inprogress' | 'approved' | 'rejected';
+
+export interface IAdminPartnershipCounts {
+  all: number;
+  new: number;
+  inprogress: number;
+  approved: number;
+  rejected: number;
+}
+
+export interface IAdminPartnershipsResponse {
+  counts: IAdminPartnershipCounts;
+  items: IAdminPartnership[];
+}
+
+export const PARTNERSHIP_STATUSES: { value: number; key: AdminPartnershipStatus; label: string }[] = [
+  { value: 1, key: 'new', label: 'جدید' },
+  { value: 2, key: 'inprogress', label: 'در حال بررسی' },
+  { value: 3, key: 'approved', label: 'تأیید شده' },
+  { value: 4, key: 'rejected', label: 'رد شده' }
+];
+
+export function partnershipStatusLabel(status: number): string {
+  return PARTNERSHIP_STATUSES.find((s) => s.value === status)?.label || 'نامشخص';
+}
+
+export function partnershipStatusClass(status: number): 'warn' | 'ok' | 'off' | 'muted' {
+  if (status === 1) return 'warn';
+  if (status === 2) return 'muted';
+  if (status === 3) return 'ok';
+  return 'off';
+}
+
+export function partnershipStatusKey(status: number): AdminPartnershipStatus {
+  return PARTNERSHIP_STATUSES.find((s) => s.value === status)?.key || 'new';
+}
+
+/* ---------- Site settings ---------- */
+export interface IAdminSettings {
+  siteName: string;
+  brandNameFa: string;
+  phone: string;
+  email: string;
+  address: string;
+  workingHours: string;
+  instagramUrl: string;
+  telegramUrl: string;
+  whatsappUrl: string;
+  youtubeUrl: string;
+  footerAbout: string;
+  announcementText: string;
+  newsletterTitle: string;
+  newsletterText: string;
+  shippingNote: string;
+}
+
+/* ---------- Financial reports ---------- */
+export type AdminReportRange = 'all' | 'today' | '7d' | '30d' | 'month' | 'year';
+
+export interface IAdminReportSummary {
+  grossSales: number;
+  discountTotal: number;
+  shippingTotal: number;
+  netRevenue: number;
+  averageOrderValue: number;
+  paidOrders: number;
+  totalOrders: number;
+  pendingOrders: number;
+  itemsSold: number;
+  ordersWithDiscount: number;
+}
+
+export interface IAdminFinancialReport {
+  range: string;
+  from?: string | null;
+  generatedAt: string;
+  summary: IAdminReportSummary;
+  byStatus: { status: number; statusName: string; count: number; revenue: number }[];
+  byDelivery: { id?: number | null; shortName: string; count: number; paidOrders: number; revenue: number }[];
+  monthly: { key: string; label: string; orders: number; paidOrders: number; revenue: number }[];
+  topProducts: { productId?: number | null; title: string; brandName?: string | null; quantity: number; revenue: number }[];
+  discountUsage: { code: string; orders: number; discountTotal: number; revenue: number }[];
+  recentPaidOrders: {
+    id: number;
+    buyerPhoneNumber: string;
+    created: string;
+    subTotal: number;
+    discountCode?: string | null;
+    discountAmount: number;
+    shipping: number;
+    total: number;
+    status: number;
+    statusName: string;
+  }[];
 }
 
 export const ORDER_STATUSES: { value: number; label: string }[] = [
@@ -302,5 +518,97 @@ export class AdminService {
 
   updateUserRole(id: string, role: string) {
     return this.http.put<{ id: string; roles: string[] }>(`${this.baseUrl}/users/${id}/role`, { role });
+  }
+
+  /* ---------- Reviews ---------- */
+  getReviews(status: AdminReviewStatus = 'all', search = ''): Observable<IAdminReviewsResponse> {
+    let params = new HttpParams();
+    if (status && status !== 'all') params = params.set('status', status);
+    if (search) params = params.set('search', search);
+    return this.http.get<IAdminReviewsResponse>(`${this.baseUrl}/reviews`, { params });
+  }
+
+  updateReview(id: number, body: { adminReply?: string; isApproved?: boolean }): Observable<IAdminReview> {
+    return this.http.put<IAdminReview>(`${this.baseUrl}/reviews/${id}`, body);
+  }
+
+  approveReview(id: number): Observable<IAdminReview> {
+    return this.http.put<IAdminReview>(`${this.baseUrl}/reviews/${id}/approve`, {});
+  }
+
+  unapproveReview(id: number): Observable<IAdminReview> {
+    return this.http.put<IAdminReview>(`${this.baseUrl}/reviews/${id}/unapprove`, {});
+  }
+
+  deleteReview(id: number) {
+    return this.http.delete<{ id: number }>(`${this.baseUrl}/reviews/${id}`);
+  }
+
+  /* ---------- Discount codes ---------- */
+  getDiscounts(status: AdminDiscountStatus = 'all', search = ''): Observable<IAdminDiscountsResponse> {
+    let params = new HttpParams();
+    if (status && status !== 'all') params = params.set('status', status);
+    if (search) params = params.set('search', search);
+    return this.http.get<IAdminDiscountsResponse>(`${this.baseUrl}/discounts`, { params });
+  }
+
+  createDiscount(body: IAdminDiscountRequest) {
+    return this.http.post<{ id: number }>(`${this.baseUrl}/discounts`, body);
+  }
+
+  updateDiscount(id: number, body: IAdminDiscountRequest) {
+    return this.http.put<{ id: number }>(`${this.baseUrl}/discounts/${id}`, body);
+  }
+
+  deleteDiscount(id: number) {
+    return this.http.delete<{ id: number }>(`${this.baseUrl}/discounts/${id}`);
+  }
+
+  /* ---------- Delivery methods ---------- */
+  getDeliveryMethodsAdmin(): Observable<{ items: IAdminDeliveryMethod[] }> {
+    return this.http.get<{ items: IAdminDeliveryMethod[] }>(`${this.baseUrl}/delivery-methods`);
+  }
+
+  createDeliveryMethod(body: IAdminDeliveryMethodRequest) {
+    return this.http.post<{ id: number }>(`${this.baseUrl}/delivery-methods`, body);
+  }
+
+  updateDeliveryMethod(id: number, body: IAdminDeliveryMethodRequest) {
+    return this.http.put<{ id: number }>(`${this.baseUrl}/delivery-methods/${id}`, body);
+  }
+
+  deleteDeliveryMethod(id: number) {
+    return this.http.delete<{ id: number }>(`${this.baseUrl}/delivery-methods/${id}`);
+  }
+
+  /* ---------- Partnerships ---------- */
+  getPartnerships(status: AdminPartnershipStatus = 'all', search = ''): Observable<IAdminPartnershipsResponse> {
+    let params = new HttpParams();
+    if (status && status !== 'all') params = params.set('status', status);
+    if (search) params = params.set('search', search);
+    return this.http.get<IAdminPartnershipsResponse>(`${this.baseUrl}/partnerships`, { params });
+  }
+
+  updatePartnership(id: number, body: { status?: number; adminNote?: string }): Observable<IAdminPartnership> {
+    return this.http.put<IAdminPartnership>(`${this.baseUrl}/partnerships/${id}`, body);
+  }
+
+  deletePartnership(id: number) {
+    return this.http.delete<{ id: number }>(`${this.baseUrl}/partnerships/${id}`);
+  }
+
+  /* ---------- Site settings ---------- */
+  getSettings(): Observable<IAdminSettings> {
+    return this.http.get<IAdminSettings>(`${this.baseUrl}/settings`);
+  }
+
+  updateSettings(body: IAdminSettings): Observable<IAdminSettings> {
+    return this.http.put<IAdminSettings>(`${this.baseUrl}/settings`, body);
+  }
+
+  /* ---------- Financial reports ---------- */
+  getFinancialReport(range: AdminReportRange = 'all'): Observable<IAdminFinancialReport> {
+    const params = new HttpParams().set('range', range);
+    return this.http.get<IAdminFinancialReport>(`${this.baseUrl}/reports/financial`, { params });
   }
 }

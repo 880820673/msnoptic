@@ -6,6 +6,7 @@ import { Observable, Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { IBasket } from 'src/app/shared/models/basket';
 import { IUser } from 'src/app/shared/models/user';
+import { ISiteSettings, SiteSettingsService } from '../../site-settings.service';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Default,
@@ -17,17 +18,25 @@ import { IUser } from 'src/app/shared/models/user';
 export class NavbarComponent implements OnInit, OnDestroy {
   basket$: Observable<IBasket>;
   currentUser$: Observable<IUser>;
+  settings$: Observable<ISiteSettings>;
   scrolled = false;
   menuOpen = false;
   isHome = false;
 
   private routerSub: Subscription;
 
-  constructor(private basketService: BasketService, private accountService: AccountService, private router: Router) {}
+  constructor(
+    private basketService: BasketService,
+    private accountService: AccountService,
+    private siteSettings: SiteSettingsService,
+    private router: Router
+  ) {}
 
   ngOnInit(): void {
     this.basket$ = this.basketService.basketItems$;
     this.currentUser$ = this.accountService.currentUser$;
+    this.settings$ = this.siteSettings.settings$;
+    this.siteSettings.load();
     this.scrolled = window.scrollY > 40;
     this.syncRoute(this.router.url);
     this.routerSub = this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e) => {

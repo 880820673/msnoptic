@@ -134,6 +134,12 @@
           <dd class="num">{{ (order.deliveryMethod?.price || 0) | number }} تومان</dd>
           <dt>جمع اقلام</dt>
           <dd class="num">{{ order.subTotal | number }} تومان</dd>
+          <dt *ngIf="order.discountAmount > 0 || order.discountCode">کد تخفیف</dt>
+          <dd *ngIf="order.discountAmount > 0 || order.discountCode">
+            <span class="adm-code-chip num" *ngIf="order.discountCode">{{ order.discountCode }}</span>
+          </dd>
+          <dt *ngIf="order.discountAmount > 0">مبلغ تخفیف</dt>
+          <dd class="num" *ngIf="order.discountAmount > 0">− {{ order.discountAmount | number }} تومان</dd>
           <dt>مبلغ کل</dt>
           <dd class="num"><strong>{{ order.total | number }} تومان</strong></dd>
           <dt>کد رهگیری</dt>

@@ -1,0 +1,244 @@
+<div class="adm-head">
+  <div>
+    <h1>کدهای تخفیف</h1>
+    <p>ساخت و مدیریت کدهای تخفیف درصدی و مبلغ ثابت برای سبد خرید مشتریان</p>
+  </div>
+</div>
+
+<ul class="adm-tabs" role="tablist" aria-label="فیلتر وضعیت کدهای تخفیف">
+  <li *ngFor="let tab of tabs" role="presentation">
+    <button
+      type="button"
+      role="tab"
+      class="adm-tab"
+      [class.active]="statusFilter === tab.value"
+      [attr.aria-selected]="statusFilter === tab.value"
+      (click)="changeStatus(tab.value)"
+    >
+      {{ tab.label }}
+      <span class="adm-tab-count">{{ countFor(tab.value) }}</span>
+    </button>
+  </li>
+</ul>
+
+<div class="adm-taxonomy-grid">
+  <div class="adm-panel adm-taxonomy-main">
+    <form class="adm-list-top" (ngSubmit)="applySearch()">
+      <label class="adm-search">
+        <i class="fas fa-magnifying-glass"></i>
+        <input
+          type="search"
+          name="search"
+          [(ngModel)]="search"
+          placeholder="جستجو بر اساس کد یا توضیحات..."
+          aria-label="جستجو در کدهای تخفیف"
+        />
+      </label>
+      <button type="submit" class="adm-btn ghost"><i class="fas fa-search"></i> جستجو</button>
+      <button type="button" class="adm-btn ghost" *ngIf="search || statusFilter !== 'all'" (click)="clearFilters()">
+        پاک کردن
+      </button>
+    </form>
+
+    <div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری کدهای تخفیف...</div>
+
+    <div class="adm-empty" *ngIf="!loading && !items.length">
+      <i class="fas fa-ticket"></i>
+      کد تخفیفی با این مشخصات پیدا نشد. از فرم کنار صفحه یک کد تخفیف جدید بسازید.
+    </div>
+
+    <div class="adm-table-wrap" *ngIf="!loading && items.length">
+      <table class="adm-table adm-discounts-table">
+        <thead>
+          <tr>
+            <th>کد تخفیف</th>
+            <th>نوع و مقدار</th>
+            <th>حداقل سفارش</th>
+            <th>میزان استفاده</th>
+            <th>بازهٔ اعتبار</th>
+            <th>وضعیت</th>
+            <th>عملیات</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of items; trackBy: trackById" [class.is-editing]="editingId === item.id">
+            <td>
+              <span class="adm-code-chip num">{{ item.code }}</span>
+              <small class="adm-cell-sub">{{ item.description || 'بدون توضیح' }}</small>
+            </td>
+            <td>
+              <strong class="num" *ngIf="item.type === 1">{{ item.amount | number }}٪</strong>
+              <strong class="num" *ngIf="item.type !== 1">{{ item.amount | number }} تومان</strong>
+              <small class="adm-cell-sub">{{ item.typeName }}</small>
+            </td>
+            <td class="num">
+              <ng-container *ngIf="item.minOrderAmount > 0; else noMin">{{ item.minOrderAmount | number }} تومان</ng-container>
+              <ng-template #noMin><span class="adm-muted">بدون حداقل</span></ng-template>
+            </td>
+            <td>
+              <span class="num">{{ item.usedCount }}</span>
+              <ng-container *ngIf="item.maxUses">
+                <span class="num"> از {{ item.maxUses }}</span>
+                <small class="adm-cell-sub">باقی‌مانده: {{ item.remainingUses | number }}</small>
+              </ng-container>
+              <small class="adm-cell-sub" *ngIf="!item.maxUses">استفاده نامحدود</small>
+            </td>
+            <td>
+              <ng-container *ngIf="item.startsAt || item.endsAt; else alwaysValid">
+                <small class="adm-cell-sub adm-date" *ngIf="item.startsAt">از {{ item.startsAt | shamsi: 'date' }}</small>
+                <small class="adm-cell-sub adm-date" *ngIf="item.endsAt">تا {{ item.endsAt | shamsi: 'date' }}</small>
+              </ng-container>
+              <ng-template #alwaysValid><span class="adm-muted">بدون محدودیت زمانی</span></ng-template>
+            </td>
+            <td>
+              <span class="adm-badge" [ngClass]="stateClass(item.state)">{{ stateLabel(item.state) }}</span>
+              <small class="adm-cell-sub" *ngIf="item.state !== 'inactive' && !item.isActive">غیرفعال‌شده توسط مدیر</small>
+            </td>
+            <td>
+              <div class="adm-actions" *ngIf="confirmId !== item.id; else confirmRow">
+                <button type="button" class="adm-btn ghost sm" (click)="openEdit(item)">
+                  <i class="fas fa-pen"></i> ویرایش
+                </button>
+                <button type="button" class="adm-btn danger sm" (click)="confirmDelete(item)">
+                  <i class="fas fa-trash"></i> حذف
+                </button>
+              </div>
+              <ng-template #confirmRow>
+                <div class="adm-actions">
+                  <button type="button" class="adm-btn danger-solid sm" (click)="deleteItem(item)">تأیید حذف</button>
+                  <button type="button" class="adm-btn ghost sm" (click)="cancelDelete()">انصراف</button>
+                </div>
+              </ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <aside class="adm-panel adm-taxonomy-side">
+    <div class="adm-publish-head">
+      <h2>
+        <i class="fas" [ngClass]="editingId ? 'fa-pen' : 'fa-plus'"></i>
+        {{ editingId ? 'ویرایش کد تخفیف' : 'ساخت کد تخفیف جدید' }}
+      </h2>
+      <button type="button" class="adm-btn ghost sm" *ngIf="editingId" (click)="cancelEdit()">انصراف</button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="adm-taxonomy-form">
+      <div class="adm-field">
+        <label for="dc-code">کد تخفیف *</label>
+        <input
+          id="dc-code"
+          class="adm-input num"
+          [class.invalid]="fieldInvalid('code')"
+          formControlName="code"
+          maxlength="30"
+          dir="ltr"
+          placeholder="مثلاً MSN20"
+          autocomplete="off"
+        />
+        <small class="adm-hint">۳ تا ۳۰ کاراکتر؛ فقط حروف انگلیسی، اعداد، خط تیره و زیرخط. خودکار به حروف بزرگ تبدیل می‌شود.</small>
+        <small class="adm-error" *ngIf="fieldInvalid('code')">کد تخفیف معتبر وارد کنید (حداقل ۳ کاراکتر انگلیسی).</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="dc-desc">توضیحات</label>
+        <input
+          id="dc-desc"
+          class="adm-input"
+          [class.invalid]="fieldInvalid('description')"
+          formControlName="description"
+          maxlength="300"
+          placeholder="اختیاری — برای استفادهٔ داخلی"
+        />
+        <small class="adm-error" *ngIf="fieldInvalid('description')">توضیحات حداکثر ۳۰۰ کاراکتر است.</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="dc-type">نوع تخفیف *</label>
+        <select id="dc-type" class="adm-select" formControlName="type">
+          <option [ngValue]="1">درصدی (٪ از جمع سبد)</option>
+          <option [ngValue]="2">مبلغ ثابت (تومان)</option>
+        </select>
+      </div>
+
+      <div class="adm-field">
+        <label for="dc-amount">{{ isPercentage ? 'درصد تخفیف *' : 'مبلغ تخفیف *' }}</label>
+        <div class="adm-price-wrap">
+          <input
+            id="dc-amount"
+            type="number"
+            class="adm-input num"
+            [class.invalid]="fieldInvalid('amount')"
+            formControlName="amount"
+            min="1"
+            [attr.max]="isPercentage ? 100 : 1000000000"
+            placeholder="0"
+            dir="ltr"
+          />
+          <span class="adm-price-suffix">{{ isPercentage ? '٪' : 'تومان' }}</span>
+        </div>
+        <small class="adm-error" *ngIf="fieldInvalid('amount')">مقدار تخفیف باید بیشتر از صفر باشد.</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="dc-min">حداقل مبلغ سفارش (تومان)</label>
+        <input
+          id="dc-min"
+          type="number"
+          class="adm-input num"
+          [class.invalid]="fieldInvalid('minOrderAmount')"
+          formControlName="minOrderAmount"
+          min="0"
+          placeholder="0"
+          dir="ltr"
+        />
+        <small class="adm-hint">۰ یعنی بدون حداقل مبلغ سفارش.</small>
+        <small class="adm-error" *ngIf="fieldInvalid('minOrderAmount')">حداقل مبلغ سفارش معتبر وارد کنید.</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="dc-max">سقف تعداد استفاده</label>
+        <input
+          id="dc-max"
+          type="number"
+          class="adm-input num"
+          [class.invalid]="fieldInvalid('maxUses')"
+          formControlName="maxUses"
+          min="1"
+          max="1000000"
+          placeholder="نامحدود"
+          dir="ltr"
+        />
+        <small class="adm-hint">خالی بگذارید تا کد محدودیت تعداد استفاده نداشته باشد.</small>
+        <small class="adm-error" *ngIf="fieldInvalid('maxUses')">سقف استفاده باید بین ۱ تا ۱٬۰۰۰٬۰۰۰ باشد.</small>
+      </div>
+
+      <div class="adm-editor-two">
+        <div class="adm-field">
+          <label for="dc-start">تاریخ شروع</label>
+          <input id="dc-start" type="datetime-local" class="adm-input" formControlName="startsAt" />
+        </div>
+        <div class="adm-field">
+          <label for="dc-end">تاریخ پایان</label>
+          <input id="dc-end" type="datetime-local" class="adm-input" formControlName="endsAt" />
+        </div>
+      </div>
+      <small class="adm-hint" style="margin-top: -8px">خالی بودن هر تاریخ یعنی بدون محدودیت از آن سمت.</small>
+
+      <label class="adm-switch">
+        <input type="checkbox" formControlName="isActive" />
+        <span class="adm-switch-track" aria-hidden="true"></span>
+        <span class="adm-switch-label">فعال در فروشگاه</span>
+      </label>
+
+      <div class="adm-publish-actions">
+        <button type="submit" class="adm-btn primary" [disabled]="saving">
+          <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : editingId ? 'fa-floppy-disk' : 'fa-plus'"></i>
+          {{ saving ? 'در حال ذخیره...' : editingId ? 'ذخیره تغییرات' : 'ساخت کد تخفیف' }}
+        </button>
+      </div>
+    </form>
+  </aside>
+</div>

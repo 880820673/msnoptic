@@ -25,12 +25,19 @@
       </tr>
     </tbody>
   </table>
+  <p class="delivery-note" *ngIf="settings?.shippingNote"><span class="fas fa-truck-fast"></span> {{ settings.shippingNote }}</p>
 </div>
 <ng-template #noItems>
-  <div class="checkout-empty">
+  <div class="checkout-empty" *ngIf="!loading; else loadingTpl">
     <span class="empty-ic"><span class="fas fa-truck-fast"></span></span>
     <h3>روشی برای ارسال ثبت نشده است</h3>
     <p>در حال حاضر امکان ارسال به این بخش وجود ندارد. لطفاً بعداً دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.</p>
     <a class="btn-lux btn-lux-primary" [routerLink]="['/']" role="button">صفحه اصلی</a>
   </div>
+  <ng-template #loadingTpl>
+    <div class="checkout-empty">
+      <span class="empty-ic"><span class="fas fa-spinner fa-spin"></span></span>
+      <h3>در حال دریافت روش‌های ارسال...</h3>
+    </div>
+  </ng-template>
 </ng-template>

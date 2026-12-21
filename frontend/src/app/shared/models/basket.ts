@@ -23,5 +23,7 @@ export class Basket implements IBasket {
 export interface IBasketTotal {
   shipping: number;
   subTotal: number;
+  discount: number;
+  discountCode?: string | null;
   total: number;
 }

@@ -1,0 +1,158 @@
+<div class="adm-head">
+  <div>
+    <h1>روش‌های ارسال</h1>
+    <p>مدیریت روش‌های ارسال، زمان تحویل و هزینهٔ ارسال سفارش‌ها در فروشگاه</p>
+  </div>
+</div>
+
+<div class="adm-taxonomy-grid">
+  <div class="adm-panel adm-taxonomy-main">
+    <div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری روش‌های ارسال...</div>
+
+    <div class="adm-empty" *ngIf="!loading && !items.length">
+      <i class="fas fa-truck-fast"></i>
+      هنوز روش ارسالی ثبت نشده است. از فرم کنار صفحه اولین روش ارسال را اضافه کنید.
+    </div>
+
+    <div class="adm-table-wrap" *ngIf="!loading && items.length">
+      <table class="adm-table adm-shipping-table">
+        <thead>
+          <tr>
+            <th>روش ارسال</th>
+            <th>زمان تحویل</th>
+            <th>هزینهٔ ارسال (تومان)</th>
+            <th>استفاده در سفارش‌ها</th>
+            <th>وضعیت</th>
+            <th>عملیات</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of items; trackBy: trackById" [class.is-editing]="editingId === item.id">
+            <td>
+              <strong class="adm-tax-title">{{ item.shortName }}</strong>
+              <small class="adm-cell-sub num">#{{ item.id }}</small>
+              <small class="adm-cell-sub" *ngIf="item.description">{{ item.description }}</small>
+            </td>
+            <td>{{ item.deliveryTime }}</td>
+            <td class="num">
+              <strong *ngIf="item.price > 0">{{ item.price | number }} تومان</strong>
+              <span class="adm-badge ok" *ngIf="item.price === 0">رایگان</span>
+            </td>
+            <td>
+              <span class="adm-badge" [ngClass]="item.ordersCount > 0 ? '' : 'muted'">{{ item.ordersCount | number }} سفارش</span>
+            </td>
+            <td>
+              <span class="adm-badge" [ngClass]="item.isActive ? 'ok' : 'off'">{{ item.isActive ? 'فعال' : 'غیرفعال' }}</span>
+            </td>
+            <td>
+              <div class="adm-actions" *ngIf="confirmId !== item.id; else confirmRow">
+                <button type="button" class="adm-btn ghost sm" (click)="openEdit(item)">
+                  <i class="fas fa-pen"></i> ویرایش
+                </button>
+                <button type="button" class="adm-btn danger sm" (click)="confirmDelete(item)">
+                  <i class="fas fa-trash"></i> حذف
+                </button>
+              </div>
+              <ng-template #confirmRow>
+                <div class="adm-actions">
+                  <button type="button" class="adm-btn danger-solid sm" (click)="deleteItem(item)">تأیید حذف</button>
+                  <button type="button" class="adm-btn ghost sm" (click)="cancelDelete()">انصراف</button>
+                </div>
+              </ng-template>
+              <small class="adm-cell-sub" *ngIf="confirmId === item.id && item.ordersCount > 0">
+                این روش در {{ item.ordersCount | number }} سفارش استفاده شده؛ برای حذف‌نشدن می‌توانید آن را غیرفعال کنید.
+              </small>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <small class="adm-hint" style="display: block; margin-top: 12px">
+      روش‌های غیرفعال در مرحلهٔ انتخاب روش ارسال به مشتری نمایش داده نمی‌شوند و امکان ثبت سفارش با آن‌ها وجود ندارد.
+    </small>
+  </div>
+
+  <aside class="adm-panel adm-taxonomy-side">
+    <div class="adm-publish-head">
+      <h2>
+        <i class="fas" [ngClass]="editingId ? 'fa-pen' : 'fa-plus'"></i>
+        {{ editingId ? 'ویرایش روش ارسال' : 'افزودن روش ارسال جدید' }}
+      </h2>
+      <button type="button" class="adm-btn ghost sm" *ngIf="editingId" (click)="cancelEdit()">انصراف</button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="adm-taxonomy-form">
+      <div class="adm-field">
+        <label for="sh-name">نام روش ارسال *</label>
+        <input
+          id="sh-name"
+          class="adm-input"
+          [class.invalid]="fieldInvalid('shortName')"
+          formControlName="shortName"
+          maxlength="80"
+          placeholder="مثلاً پست پیشتاز"
+        />
+        <small class="adm-error" *ngIf="fieldInvalid('shortName')">نام روش ارسال الزامی است (حداکثر ۸۰ کاراکتر).</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="sh-time">زمان تحویل *</label>
+        <input
+          id="sh-time"
+          class="adm-input"
+          [class.invalid]="fieldInvalid('deliveryTime')"
+          formControlName="deliveryTime"
+          maxlength="80"
+          placeholder="مثلاً ۲ تا ۴ روز کاری"
+        />
+        <small class="adm-error" *ngIf="fieldInvalid('deliveryTime')">زمان تحویل الزامی است (حداکثر ۸۰ کاراکتر).</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="sh-price">هزینهٔ ارسال (تومان) *</label>
+        <div class="adm-price-wrap">
+          <input
+            id="sh-price"
+            type="number"
+            class="adm-input num"
+            [class.invalid]="fieldInvalid('price')"
+            formControlName="price"
+            min="0"
+            max="100000000"
+            dir="ltr"
+          />
+          <span class="adm-price-suffix">تومان</span>
+        </div>
+        <small class="adm-hint">عدد ۰ یعنی ارسال رایگان.</small>
+        <small class="adm-error" *ngIf="fieldInvalid('price')">هزینهٔ ارسال باید بین ۰ تا ۱۰۰٬۰۰۰٬۰۰۰ تومان باشد.</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="sh-desc">توضیحات</label>
+        <textarea
+          id="sh-desc"
+          class="adm-textarea"
+          [class.invalid]="fieldInvalid('description')"
+          formControlName="description"
+          rows="3"
+          maxlength="500"
+          placeholder="اختیاری — در صفحهٔ انتخاب روش ارسال نمایش داده می‌شود"
+        ></textarea>
+        <small class="adm-error" *ngIf="fieldInvalid('description')">توضیحات حداکثر ۵۰۰ کاراکتر است.</small>
+      </div>
+
+      <label class="adm-switch">
+        <input type="checkbox" formControlName="isActive" />
+        <span class="adm-switch-track" aria-hidden="true"></span>
+        <span class="adm-switch-label">فعال در فروشگاه (قابل انتخاب برای مشتری)</span>
+      </label>
+
+      <div class="adm-publish-actions">
+        <button type="submit" class="adm-btn primary" [disabled]="saving">
+          <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : editingId ? 'fa-floppy-disk' : 'fa-plus'"></i>
+          {{ saving ? 'در حال ذخیره...' : editingId ? 'ذخیره تغییرات' : 'افزودن روش ارسال' }}
+        </button>
+      </div>
+    </form>
+  </aside>
+</div>

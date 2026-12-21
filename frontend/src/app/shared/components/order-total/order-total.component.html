@@ -7,6 +7,13 @@
     <span>جمع کالاها</span>
     <strong>{{ basket?.subTotal | number }} تومان</strong>
   </div>
+  <div class="srow discount" *ngIf="basket?.discount > 0">
+    <span>
+      تخفیف
+      <span class="discount-code num" *ngIf="basket?.discountCode">{{ basket.discountCode }}</span>
+    </span>
+    <strong>− {{ basket.discount | number }} تومان</strong>
+  </div>
   <div class="srow total">
     <span>مبلغ قابل پرداخت</span>
     <strong>{{ basket?.total | number }} تومان</strong>

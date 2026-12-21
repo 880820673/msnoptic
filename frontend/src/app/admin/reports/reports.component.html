@@ -1,0 +1,279 @@
+<div class="adm-head">
+  <div>
+    <h1>گزارش‌های مالی</h1>
+    <p>خلاصهٔ فروش، تخفیف‌ها، هزینهٔ ارسال و عملکرد پرداخت‌ها بر اساس بازهٔ زمانی انتخابی</p>
+  </div>
+  <div class="adm-toolbar">
+    <button type="button" class="adm-btn ghost" (click)="load()" [disabled]="loading">
+      <i class="fas" [ngClass]="loading ? 'fa-spinner fa-spin' : 'fa-rotate'"></i>
+      به‌روزرسانی
+    </button>
+  </div>
+</div>
+
+<ul class="adm-tabs" role="tablist" aria-label="بازهٔ زمانی گزارش مالی">
+  <li *ngFor="let item of ranges" role="presentation">
+    <button
+      type="button"
+      role="tab"
+      class="adm-tab"
+      [class.active]="range === item.value"
+      [attr.aria-selected]="range === item.value"
+      (click)="changeRange(item.value)"
+    >
+      {{ item.label }}
+    </button>
+  </li>
+</ul>
+
+<div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال محاسبهٔ گزارش مالی...</div>
+
+<ng-container *ngIf="!loading && report">
+  <div class="adm-report-meta">
+    <span><i class="fas fa-calendar-day"></i> بازه: {{ rangeLabel() }}</span>
+    <span>·</span>
+    <span>آخرین محاسبه: {{ report.generatedAt | shamsi: 'dateTime' }}</span>
+  </div>
+
+  <div class="adm-stats">
+    <div class="adm-stat highlight">
+      <span class="adm-stat-ic sand"><i class="fas fa-coins"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ report.summary.netRevenue | number: '1.0-0' }}</strong>
+        <span>درآمد خالص (تومان) — پس از کسر تخفیف + هزینهٔ ارسال</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic"><i class="fas fa-sack-dollar"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ report.summary.grossSales | number: '1.0-0' }}</strong>
+        <span>فروش ناخالص (تومان) — جمع اقلام پیش از تخفیف</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic rose"><i class="fas fa-ticket"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ report.summary.discountTotal | number: '1.0-0' }}</strong>
+        <span>تخفیف اعطاشده (تومان) · {{ report.summary.ordersWithDiscount | number }} سفارش</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic"><i class="fas fa-truck-fast"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ report.summary.shippingTotal | number: '1.0-0' }}</strong>
+        <span>هزینهٔ ارسال دریافتی (تومان)</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic green"><i class="fas fa-receipt"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ report.summary.paidOrders | number }}</strong>
+        <span>سفارش‌های پرداخت‌شده از {{ report.summary.totalOrders | number }} سفارش</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic"><i class="fas fa-calculator"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ report.summary.averageOrderValue | number: '1.0-0' }}</strong>
+        <span>میانگین ارزش هر سفارش پرداختی (تومان)</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic green"><i class="fas fa-boxes-stacked"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ report.summary.itemsSold | number }}</strong>
+        <span>کالاهای فروخته‌شده در سفارش‌های پرداختی</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic sand"><i class="fas fa-hourglass-half"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ report.summary.pendingOrders | number }}</strong>
+        <span>سفارش‌های در انتظار بررسی</span>
+      </span>
+    </div>
+  </div>
+
+  <div class="adm-panel">
+    <div class="adm-card-title">
+      <h2><i class="fas fa-chart-column"></i> روند فروش ۶ ماه اخیر</h2>
+      <span>درآمد سفارش‌های پرداخت‌شده (تومان)</span>
+    </div>
+    <p class="adm-section-hint">این نمودار مستقل از بازهٔ انتخابی، شش ماه اخیر را نمایش می‌دهد.</p>
+    <div class="adm-bars">
+      <div class="adm-bar-row" *ngFor="let m of report.monthly; trackBy: trackByKey">
+        <span class="adm-bar-label">{{ m.label }}</span>
+        <span class="adm-bar-track" role="img" [attr.aria-label]="m.label + ': ' + m.revenue + ' تومان'">
+          <span class="adm-bar-fill" [style.width.%]="barWidth(m.revenue, monthlyMax)"></span>
+        </span>
+        <span class="adm-bar-value num">
+          {{ m.revenue | number: '1.0-0' }}
+          <small>{{ m.orders | number }} سفارش · {{ m.paidOrders | number }} پرداختی</small>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="adm-grid-2">
+    <div class="adm-panel">
+      <div class="adm-card-title">
+        <h2><i class="fas fa-list-check"></i> سفارش‌ها بر اساس وضعیت</h2>
+      </div>
+      <div class="adm-empty compact" *ngIf="!report.byStatus.length">
+        <i class="fas fa-box-open"></i>
+        سفارشی در این بازه ثبت نشده است.
+      </div>
+      <div class="adm-report-list" *ngIf="report.byStatus.length">
+        <div class="adm-report-row" *ngFor="let s of report.byStatus; trackBy: trackByKey">
+          <div class="adm-report-row-top">
+            <span>
+              <span class="adm-badge" [ngClass]="statusClass(s.status)">{{ statusLabel(s.status) }}</span>
+              <strong class="num">{{ s.count | number }} سفارش</strong>
+            </span>
+            <span class="num"><strong>{{ s.revenue | number: '1.0-0' }}</strong> تومان</span>
+          </div>
+          <span class="adm-bar-track">
+            <span class="adm-bar-fill" [style.width.%]="barWidth(s.count, statusMax)"></span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="adm-panel">
+      <div class="adm-card-title">
+        <h2><i class="fas fa-truck-fast"></i> سفارش‌ها بر اساس روش ارسال</h2>
+      </div>
+      <div class="adm-empty compact" *ngIf="!report.byDelivery.length">
+        <i class="fas fa-truck"></i>
+        سفارشی با روش ارسال ثبت نشده است.
+      </div>
+      <div class="adm-report-list" *ngIf="report.byDelivery.length">
+        <div class="adm-report-row" *ngFor="let d of report.byDelivery; trackBy: trackByKey">
+          <div class="adm-report-row-top">
+            <span>
+              <strong>{{ d.shortName }}</strong>
+              <span class="adm-badge muted">{{ d.count | number }} سفارش · {{ d.paidOrders | number }} پرداختی</span>
+            </span>
+            <span class="num"><strong>{{ d.revenue | number: '1.0-0' }}</strong> تومان</span>
+          </div>
+          <span class="adm-bar-track">
+            <span class="adm-bar-fill" [style.width.%]="barWidth(d.count, deliveryMax)"></span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="adm-grid-2">
+    <div class="adm-panel">
+      <div class="adm-card-title">
+        <h2><i class="fas fa-ranking-star"></i> پرفروش‌ترین محصولات</h2>
+        <span>بر اساس سفارش‌های پرداخت‌شده</span>
+      </div>
+      <div class="adm-empty compact" *ngIf="!report.topProducts.length">
+        <i class="fas fa-glasses"></i>
+        هنوز محصولی در سفارش‌های پرداخت‌شده ثبت نشده است.
+      </div>
+      <div class="adm-table-wrap" *ngIf="report.topProducts.length">
+        <table class="adm-table adm-report-table">
+          <thead>
+            <tr>
+              <th>محصول</th>
+              <th>تعداد فروش</th>
+              <th>درآمد (تومان)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let p of report.topProducts; trackBy: trackByKey">
+              <td>
+                <a class="adm-link" *ngIf="p.productId" [routerLink]="['/admin/products', p.productId, 'edit']">{{ p.title }}</a>
+                <strong *ngIf="!p.productId">{{ p.title }}</strong>
+                <small class="adm-cell-sub" *ngIf="p.brandName">{{ p.brandName }}</small>
+              </td>
+              <td class="num">{{ p.quantity | number }}</td>
+              <td class="num"><strong>{{ p.revenue | number: '1.0-0' }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="adm-panel">
+      <div class="adm-card-title">
+        <h2><i class="fas fa-ticket"></i> استفاده از کدهای تخفیف</h2>
+        <span>فقط سفارش‌های پرداخت‌شده</span>
+      </div>
+      <div class="adm-empty compact" *ngIf="!report.discountUsage.length">
+        <i class="fas fa-tags"></i>
+        در این بازه از کد تخفیفی استفاده نشده است.
+      </div>
+      <div class="adm-table-wrap" *ngIf="report.discountUsage.length">
+        <table class="adm-table adm-report-table">
+          <thead>
+            <tr>
+              <th>کد تخفیف</th>
+              <th>تعداد سفارش</th>
+              <th>تخفیف (تومان)</th>
+              <th>درآمد خالص (تومان)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of report.discountUsage; trackBy: trackByKey">
+              <td><span class="adm-code-chip num">{{ d.code }}</span></td>
+              <td class="num">{{ d.orders | number }}</td>
+              <td class="num">{{ d.discountTotal | number: '1.0-0' }}</td>
+              <td class="num"><strong>{{ d.revenue | number: '1.0-0' }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="adm-panel">
+    <div class="adm-card-title">
+      <h2><i class="fas fa-clock-rotate-left"></i> آخرین سفارش‌های پرداخت‌شده</h2>
+      <a routerLink="../orders" class="adm-btn ghost sm">همهٔ سفارش‌ها</a>
+    </div>
+    <div class="adm-empty compact" *ngIf="!report.recentPaidOrders.length">
+      <i class="fas fa-receipt"></i>
+      سفارش پرداخت‌شده‌ای در این بازه ثبت نشده است.
+    </div>
+    <div class="adm-table-wrap" *ngIf="report.recentPaidOrders.length">
+      <table class="adm-table adm-report-orders-table">
+        <thead>
+          <tr>
+            <th>سفارش</th>
+            <th>خریدار</th>
+            <th>تاریخ</th>
+            <th>جمع اقلام</th>
+            <th>تخفیف</th>
+            <th>ارسال</th>
+            <th>مبلغ نهایی (تومان)</th>
+            <th>وضعیت</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let o of report.recentPaidOrders; trackBy: trackByKey">
+            <td class="num"><a class="adm-link" [routerLink]="['/admin/orders', o.id]">#{{ o.id }}</a></td>
+            <td class="num">{{ o.buyerPhoneNumber }}</td>
+            <td class="adm-date">{{ o.created | shamsi: 'date' }}</td>
+            <td class="num">{{ o.subTotal | number: '1.0-0' }}</td>
+            <td class="num">
+              <ng-container *ngIf="o.discountAmount > 0; else noDiscount">
+                <span class="adm-code-chip num" *ngIf="o.discountCode">{{ o.discountCode }}</span>
+                <small class="adm-cell-sub">− {{ o.discountAmount | number: '1.0-0' }}</small>
+              </ng-container>
+              <ng-template #noDiscount><span class="adm-muted">—</span></ng-template>
+            </td>
+            <td class="num">{{ o.shipping | number: '1.0-0' }}</td>
+            <td class="num"><strong>{{ o.total | number: '1.0-0' }}</strong></td>
+            <td>
+              <span class="adm-badge" [ngClass]="statusClass(o.status)">{{ statusLabel(o.status) }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</ng-container>

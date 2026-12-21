@@ -41,6 +41,34 @@
         <span>کاربران ثبت‌شده</span>
       </span>
     </a>
+    <a class="adm-stat" routerLink="../reviews">
+      <span class="adm-stat-ic sand"><i class="fas fa-star"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ data.pendingReviews }}</strong>
+        <span>نظرات در انتظار تأیید (از {{ data.reviews }} دیدگاه)</span>
+      </span>
+    </a>
+    <a class="adm-stat" routerLink="../partnerships">
+      <span class="adm-stat-ic rose"><i class="fas fa-handshake"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ data.newPartnerships }}</strong>
+        <span>درخواست همکاری جدید (از {{ data.partnerships }} درخواست)</span>
+      </span>
+    </a>
+    <a class="adm-stat" routerLink="../discounts">
+      <span class="adm-stat-ic green"><i class="fas fa-ticket"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ data.activeDiscounts }}</strong>
+        <span>کدهای تخفیف فعال</span>
+      </span>
+    </a>
+    <a class="adm-stat" routerLink="../shipping">
+      <span class="adm-stat-ic"><i class="fas fa-truck-fast"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ data.activeDeliveryMethods }}</strong>
+        <span>روش‌های ارسال فعال</span>
+      </span>
+    </a>
   </div>
 
   <div class="adm-grid-2">
@@ -115,6 +143,28 @@
         <a routerLink="../orders">
           <span><i class="fas fa-hourglass-half warn"></i> سفارش‌های در انتظار بررسی</span>
           <strong class="num">{{ data.pendingOrders }}</strong>
+        </a>
+        <a routerLink="../reviews">
+          <span><i class="fas fa-star warn"></i> نظرات در انتظار تأیید</span>
+          <strong class="num">{{ data.pendingReviews }}</strong>
+        </a>
+        <a routerLink="../partnerships">
+          <span><i class="fas fa-handshake"></i> درخواست‌های همکاری جدید</span>
+          <strong class="num">{{ data.newPartnerships }}</strong>
+        </a>
+        <a routerLink="../discounts">
+          <span><i class="fas fa-ticket ok"></i> کدهای تخفیف فعال</span>
+          <strong class="num">{{ data.activeDiscounts }}</strong>
+        </a>
+        <a routerLink="../shipping">
+          <span><i class="fas fa-truck-fast"></i> روش‌های ارسال فعال</span>
+          <strong class="num">{{ data.activeDeliveryMethods }}</strong>
+        </a>
+        <a routerLink="../reports">
+          <span><i class="fas fa-chart-line"></i> گزارش‌های مالی</span>
+        </a>
+        <a routerLink="../settings">
+          <span><i class="fas fa-gear"></i> تنظیمات سایت</span>
         </a>
       </div>
 

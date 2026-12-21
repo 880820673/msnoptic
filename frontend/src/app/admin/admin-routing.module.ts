@@ -8,6 +8,12 @@ import { TaxonomyComponent } from './taxonomy/taxonomy.component';
 import { OrdersComponent } from './orders/orders.component';
 import { OrderDetailComponent } from './orders/order-detail.component';
 import { UsersComponent } from './users/users.component';
+import { ReviewsComponent } from './reviews/reviews.component';
+import { DiscountsComponent } from './discounts/discounts.component';
+import { ShippingComponent } from './shipping/shipping.component';
+import { PartnershipsComponent } from './partnerships/partnerships.component';
+import { SettingsComponent } from './settings/settings.component';
+import { ReportsComponent } from './reports/reports.component';
 
 const routes: Routes = [
   {
@@ -23,7 +29,13 @@ const routes: Routes = [
       { path: 'types', component: TaxonomyComponent, data: { kind: 'types' }, title: 'دسته‌بندی‌ها | عینک مهندس' },
       { path: 'orders', component: OrdersComponent, title: 'سفارش‌ها | عینک مهندس' },
       { path: 'orders/:id', component: OrderDetailComponent, title: 'جزئیات سفارش | عینک مهندس' },
-      { path: 'users', component: UsersComponent, title: 'کاربران | عینک مهندس' }
+      { path: 'users', component: UsersComponent, title: 'کاربران | عینک مهندس' },
+      { path: 'reviews', component: ReviewsComponent, title: 'نظرات کاربران | عینک مهندس' },
+      { path: 'discounts', component: DiscountsComponent, title: 'کدهای تخفیف | عینک مهندس' },
+      { path: 'shipping', component: ShippingComponent, title: 'روش‌های ارسال | عینک مهندس' },
+      { path: 'partnerships', component: PartnershipsComponent, title: 'همکاری با برندها | عینک مهندس' },
+      { path: 'settings', component: SettingsComponent, title: 'تنظیمات سایت | عینک مهندس' },
+      { path: 'reports', component: ReportsComponent, title: 'گزارش‌های مالی | عینک مهندس' }
     ]
   }
 ];

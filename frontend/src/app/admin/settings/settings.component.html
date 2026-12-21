@@ -1,0 +1,264 @@
+<div class="adm-head">
+  <div>
+    <h1>تنظیمات سایت</h1>
+    <p>اطلاعات تماس، شبکه‌های اجتماعی و متن‌های نمایش‌داده‌شده در فروشگاه (نوار اعلان، فوتر و خبرنامه)</p>
+  </div>
+</div>
+
+<div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری تنظیمات...</div>
+
+<form *ngIf="!loading" [formGroup]="form" (ngSubmit)="save()" class="adm-editor-grid">
+  <div class="adm-editor-main">
+    <div class="adm-panel">
+      <h2 class="adm-section-title"><i class="fas fa-store"></i> هویت فروشگاه</h2>
+      <div class="adm-form-grid">
+        <div class="adm-field">
+          <label for="st-siteName">نام سایت *</label>
+          <input
+            id="st-siteName"
+            class="adm-input"
+            [class.invalid]="fieldInvalid('siteName')"
+            formControlName="siteName"
+            maxlength="100"
+            placeholder="MSN OPTIC"
+          />
+          <small class="adm-hint">در عنوان صفحه‌ها و بخش‌های مختلف فروشگاه نمایش داده می‌شود.</small>
+          <small class="adm-error" *ngIf="fieldInvalid('siteName')">نام سایت الزامی است (حداکثر ۱۰۰ کاراکتر).</small>
+        </div>
+        <div class="adm-field">
+          <label for="st-brandNameFa">نام فارسی برند *</label>
+          <input
+            id="st-brandNameFa"
+            class="adm-input"
+            [class.invalid]="fieldInvalid('brandNameFa')"
+            formControlName="brandNameFa"
+            maxlength="100"
+            placeholder="عینک مهندس"
+          />
+          <small class="adm-error" *ngIf="fieldInvalid('brandNameFa')">نام فارسی برند الزامی است (حداکثر ۱۰۰ کاراکتر).</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="adm-panel">
+      <h2 class="adm-section-title"><i class="fas fa-address-book"></i> تماس و نشانی</h2>
+      <div class="adm-form-grid">
+        <div class="adm-field">
+          <label for="st-phone">شماره تماس *</label>
+          <input
+            id="st-phone"
+            class="adm-input num"
+            [class.invalid]="fieldInvalid('phone')"
+            formControlName="phone"
+            maxlength="20"
+            dir="ltr"
+            inputmode="tel"
+            placeholder="09153034355"
+            (blur)="normalizePhoneControl()"
+          />
+          <small class="adm-hint">مثال: ۰۹۱۵۳۰۳۴۳۵۵ یا ۰۲۱۱۲۳۴۵۶۷۸ — ارقام فارسی خودکار به انگلیسی تبدیل می‌شوند.</small>
+          <small class="adm-error" *ngIf="fieldInvalid('phone')">شماره تماس باید با ۰ شروع شده و ۱۰ یا ۱۱ رقم باشد.</small>
+        </div>
+        <div class="adm-field">
+          <label for="st-email">ایمیل</label>
+          <input
+            id="st-email"
+            class="adm-input num"
+            [class.invalid]="fieldInvalid('email')"
+            formControlName="email"
+            maxlength="120"
+            dir="ltr"
+            inputmode="email"
+            placeholder="info@msnoptic.com"
+          />
+          <small class="adm-error" *ngIf="fieldInvalid('email')">ایمیل معتبر وارد کنید (حداکثر ۱۲۰ کاراکتر).</small>
+        </div>
+        <div class="adm-field span-2">
+          <label for="st-address">نشانی</label>
+          <input
+            id="st-address"
+            class="adm-input"
+            [class.invalid]="fieldInvalid('address')"
+            formControlName="address"
+            maxlength="300"
+            placeholder="تهران، فروشگاه عینک مهندس"
+          />
+          <small class="adm-error" *ngIf="fieldInvalid('address')">نشانی حداکثر ۳۰۰ کاراکتر است.</small>
+        </div>
+        <div class="adm-field span-2">
+          <label for="st-hours">ساعات کاری</label>
+          <input
+            id="st-hours"
+            class="adm-input"
+            [class.invalid]="fieldInvalid('workingHours')"
+            formControlName="workingHours"
+            maxlength="120"
+            placeholder="هر روز، ۱۰ صبح تا ۹ شب"
+          />
+          <small class="adm-error" *ngIf="fieldInvalid('workingHours')">ساعات کاری حداکثر ۱۲۰ کاراکتر است.</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="adm-panel">
+      <h2 class="adm-section-title"><i class="fas fa-share-nodes"></i> شبکه‌های اجتماعی</h2>
+      <p class="adm-section-hint">لینک‌ها باید با http:// یا https:// شروع شوند؛ خالی گذاشتن هر مورد یعنی نمایش داده نشود.</p>
+      <div class="adm-form-grid">
+        <div class="adm-field">
+          <label for="st-instagram"><i class="fab fa-instagram"></i> اینستاگرام</label>
+          <input
+            id="st-instagram"
+            class="adm-input num"
+            [class.invalid]="fieldInvalid('instagramUrl')"
+            formControlName="instagramUrl"
+            maxlength="300"
+            dir="ltr"
+            inputmode="url"
+            placeholder="https://instagram.com/msnoptic"
+          />
+          <small class="adm-error" *ngIf="fieldInvalid('instagramUrl')">لینک اینستاگرام باید با http:// یا https:// شروع شود (حداکثر ۳۰۰ کاراکتر).</small>
+        </div>
+        <div class="adm-field">
+          <label for="st-telegram"><i class="fab fa-telegram-plane"></i> تلگرام</label>
+          <input
+            id="st-telegram"
+            class="adm-input num"
+            [class.invalid]="fieldInvalid('telegramUrl')"
+            formControlName="telegramUrl"
+            maxlength="300"
+            dir="ltr"
+            inputmode="url"
+            placeholder="https://t.me/msnoptic"
+          />
+          <small class="adm-error" *ngIf="fieldInvalid('telegramUrl')">لینک تلگرام باید با http:// یا https:// شروع شود (حداکثر ۳۰۰ کاراکتر).</small>
+        </div>
+        <div class="adm-field">
+          <label for="st-whatsapp"><i class="fab fa-whatsapp"></i> واتساپ</label>
+          <input
+            id="st-whatsapp"
+            class="adm-input num"
+            [class.invalid]="fieldInvalid('whatsappUrl')"
+            formControlName="whatsappUrl"
+            maxlength="300"
+            dir="ltr"
+            inputmode="url"
+            placeholder="https://wa.me/989153034355"
+          />
+          <small class="adm-error" *ngIf="fieldInvalid('whatsappUrl')">لینک واتساپ باید با http:// یا https:// شروع شود (حداکثر ۳۰۰ کاراکتر).</small>
+        </div>
+        <div class="adm-field">
+          <label for="st-youtube"><i class="fab fa-youtube"></i> یوتیوب</label>
+          <input
+            id="st-youtube"
+            class="adm-input num"
+            [class.invalid]="fieldInvalid('youtubeUrl')"
+            formControlName="youtubeUrl"
+            maxlength="300"
+            dir="ltr"
+            inputmode="url"
+            placeholder="https://youtube.com/@msnoptic"
+          />
+          <small class="adm-error" *ngIf="fieldInvalid('youtubeUrl')">لینک یوتیوب باید با http:// یا https:// شروع شود (حداکثر ۳۰۰ کاراکتر).</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="adm-panel">
+      <h2 class="adm-section-title"><i class="fas fa-font"></i> متن‌های فروشگاه</h2>
+      <div class="adm-form-grid">
+        <div class="adm-field span-2">
+          <label for="st-announce">متن اعلان بالای سایت</label>
+          <input
+            id="st-announce"
+            class="adm-input"
+            [class.invalid]="fieldInvalid('announcementText')"
+            formControlName="announcementText"
+            maxlength="200"
+            placeholder="کد تخفیف MSN20 — ۲۰٪ تخفیف اولین خرید"
+          />
+          <small class="adm-hint">در نوار اعلان بالای همهٔ صفحات فروشگاه نمایش داده می‌شود.</small>
+          <small class="adm-error" *ngIf="fieldInvalid('announcementText')">متن اعلان حداکثر ۲۰۰ کاراکتر است.</small>
+        </div>
+        <div class="adm-field span-2">
+          <label for="st-shippingNote">یادداشت ارسال سفارش‌ها</label>
+          <input
+            id="st-shippingNote"
+            class="adm-input"
+            [class.invalid]="fieldInvalid('shippingNote')"
+            formControlName="shippingNote"
+            maxlength="300"
+            placeholder="ارسال سریع به سراسر کشور؛ تحویل ۱ تا ۴ روز کاری"
+          />
+          <small class="adm-hint">در صفحهٔ سبد خرید و فوتر فروشگاه به مشتری نمایش داده می‌شود.</small>
+          <small class="adm-error" *ngIf="fieldInvalid('shippingNote')">یادداشت ارسال حداکثر ۳۰۰ کاراکتر است.</small>
+        </div>
+        <div class="adm-field span-2">
+          <label for="st-nlTitle">عنوان بخش خبرنامه</label>
+          <input
+            id="st-nlTitle"
+            class="adm-input"
+            [class.invalid]="fieldInvalid('newsletterTitle')"
+            formControlName="newsletterTitle"
+            maxlength="120"
+            placeholder="اولین نفری باشید که کالکشن‌های تازه را می‌بیند"
+          />
+          <small class="adm-error" *ngIf="fieldInvalid('newsletterTitle')">عنوان خبرنامه حداکثر ۱۲۰ کاراکتر است.</small>
+        </div>
+        <div class="adm-field span-2">
+          <label for="st-nlText">متن بخش خبرنامه</label>
+          <textarea
+            id="st-nlText"
+            class="adm-textarea"
+            [class.invalid]="fieldInvalid('newsletterText')"
+            formControlName="newsletterText"
+            rows="2"
+            maxlength="500"
+            placeholder="توضیح کوتاه دربارهٔ خبرنامه"
+          ></textarea>
+          <small class="adm-error" *ngIf="fieldInvalid('newsletterText')">متن خبرنامه حداکثر ۵۰۰ کاراکتر است.</small>
+        </div>
+        <div class="adm-field span-2">
+          <label for="st-footerAbout">معرفی کوتاه فوتر (دربارهٔ فروشگاه)</label>
+          <textarea
+            id="st-footerAbout"
+            class="adm-textarea"
+            [class.invalid]="fieldInvalid('footerAbout')"
+            formControlName="footerAbout"
+            rows="4"
+            maxlength="600"
+            placeholder="معرفی فروشگاه در فوتر"
+          ></textarea>
+          <small class="adm-hint">این متن در ستون معرفی فروشگاه در فوتر نمایش داده می‌شود.</small>
+          <small class="adm-error" *ngIf="fieldInvalid('footerAbout')">معرفی کوتاه فوتر حداکثر ۶۰۰ کاراکتر است.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="adm-editor-side">
+    <div class="adm-panel adm-publish">
+      <div class="adm-publish-head">
+        <h2><i class="fas fa-sliders"></i> ذخیرهٔ تنظیمات</h2>
+      </div>
+      <p class="adm-hint">تغییرات پس از ذخیره بلافاصله در فروشگاه اعمال می‌شود و نیازی به انتشار مجدد نیست.</p>
+      <ul class="adm-settings-list">
+        <li><i class="fas fa-bullhorn"></i> نوار اعلان و کد تخفیف بالای سایت</li>
+        <li><i class="fas fa-phone"></i> شماره تماس و اطلاعات تماس فوتر</li>
+        <li><i class="fas fa-share-nodes"></i> لینک شبکه‌های اجتماعی فوتر</li>
+        <li><i class="fas fa-truck-fast"></i> یادداشت ارسال سفارش‌ها</li>
+        <li><i class="fas fa-envelope-open-text"></i> متن‌های خبرنامه و معرفی فوتر</li>
+      </ul>
+      <div class="adm-publish-actions">
+        <button type="submit" class="adm-btn primary" [disabled]="saving">
+          <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
+          {{ saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات' }}
+        </button>
+        <button type="button" class="adm-btn ghost" [disabled]="saving" (click)="resetToSaved()">
+          <i class="fas fa-rotate-left"></i>
+          بازگردانی
+        </button>
+      </div>
+      <small class="adm-hint">فیلدهای ستاره‌دار الزامی هستند.</small>
+    </div>
+  </aside>
+</form>

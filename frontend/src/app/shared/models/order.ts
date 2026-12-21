@@ -4,6 +4,7 @@ import { PortalTypeEnum } from './checkout';
 export interface IDeliveryMethod {
   id: number;
   isDelete: boolean;
+  isActive?: boolean;
   shortName: string;
   deliveryTime: string;
   description: string;
@@ -16,6 +17,7 @@ export interface IOrderRequest {
   buyerPhoneNumber: string;
   portalType: number; //1
   shipToAddress: IShipToAddress;
+  discountCode?: string | null;
 }
 export interface IOrder {
   id: number;

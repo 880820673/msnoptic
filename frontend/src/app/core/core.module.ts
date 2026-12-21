@@ -10,6 +10,7 @@ import { ServerErrorComponent } from './layers/server-error/server-error.compone
 import { BreadcrumbComponent } from './layers/breadcrumb/breadcrumb.component';
 //interceptors
 import { HTTP_INTERCEPTORS } from '@angular/common/http';
+import { ReactiveFormsModule } from '@angular/forms';
 import { ErrorHandlingInterceptor } from './interceptors/error-handling.interceptor';
 //third party
 import { BreadcrumbComponent as XngBreadcrumbComponent } from 'xng-breadcrumb';
@@ -20,6 +21,7 @@ import { AuthJWTTokenInterceptor } from './interceptors/auth-jwttoken.intercepto
   imports: [
     CommonModule,
     RouterModule,
+    ReactiveFormsModule,
     XngBreadcrumbComponent,
     NgxSpinnerModule.forRoot({
       type: 'square-jelly-box'

@@ -1,5 +1,7 @@
 ﻿using Application.Contracts;
 using Domain.Entities.Identity;
+using Domain.Entities.Marketing;
+using Domain.Entities.Settings;
 using Domain.Enums;
 using Domain.Exceptions;
 using Infrastructure.Persistence.Context;
@@ -61,6 +63,7 @@ public static class ConfigureService
             await context.Database.MigrateAsync();
             await GenerateFakeData.SeedDataAsync(context, loggerFactory);
             await EnsureAdminUserAsync(services);
+            await EnsureSiteDefaultsAsync(context);
         }
         catch (Exception e)
         {
@@ -87,6 +90,30 @@ public static class ConfigureService
 
         await app.RunAsync();
         return app;
+    }
+
+    private static async Task EnsureSiteDefaultsAsync(ApplicationDbContext context)
+    {
+        // Single-row site settings (contact/social/footer texts) with store defaults.
+        if (!await context.SiteSetting.IgnoreQueryFilters().AnyAsync())
+            context.SiteSetting.Add(SiteSetting.CreateDefault());
+
+        // Default advertised discount code so the storefront banner code works out of the box.
+        if (!await context.DiscountCode.IgnoreQueryFilters().AnyAsync())
+        {
+            context.DiscountCode.Add(new DiscountCode
+            {
+                Code = "MSN20",
+                Description = "۲۰٪ تخفیف اولین خرید — کد تبلیغاتی فروشگاه",
+                Type = DiscountType.Percentage,
+                Amount = 20,
+                MinOrderAmount = 0,
+                IsActive = true,
+                Created = DateTime.Now
+            });
+        }
+
+        await context.SaveChangesAsync();
     }
 
     private static async Task EnsureAdminUserAsync(IServiceProvider services)

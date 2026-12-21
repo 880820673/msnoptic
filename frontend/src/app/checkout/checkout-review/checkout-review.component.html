@@ -31,6 +31,50 @@
       </tbody>
     </table>
   </div>
+
+  <div class="coupon-card" *ngIf="basket?.items?.length">
+    <div class="coupon-head">
+      <span class="coupon-ic"><span class="fas fa-ticket"></span></span>
+      <div>
+        <strong>کد تخفیف</strong>
+        <small>اگر کد تخفیف داری، اینجا وارد کن تا از مبلغ سفارش کم شود.</small>
+      </div>
+    </div>
+
+    <div class="coupon-applied" *ngIf="applied; else couponForm">
+      <span class="coupon-chip num"><span class="fas fa-check"></span> {{ applied.code }}</span>
+      <span class="coupon-amount num">− {{ applied.amount | number }} تومان</span>
+      <button type="button" class="coupon-remove" (click)="removeDiscount()">
+        <span class="fas fa-xmark"></span>
+        حذف کد
+      </button>
+    </div>
+    <ng-template #couponForm>
+      <div class="coupon-form">
+        <input
+          type="text"
+          class="coupon-input num"
+          dir="ltr"
+          maxlength="30"
+          placeholder="مثلاً MSN20"
+          aria-label="کد تخفیف"
+          autocomplete="off"
+          [value]="discountInput"
+          (input)="discountInput = $any($event.target).value"
+          (keydown.enter)="$event.preventDefault(); applyDiscount()"
+        />
+        <button type="button" class="btn-lux btn-lux-primary coupon-btn" (click)="applyDiscount()" [disabled]="applying">
+          <span class="fas" [ngClass]="applying ? 'fa-spinner fa-spin' : 'fa-tag'"></span>
+          {{ applying ? 'در حال بررسی...' : 'اعمال کد' }}
+        </button>
+      </div>
+    </ng-template>
+
+    <p class="coupon-msg" *ngIf="discountMessage" [class.error]="discountError" [class.success]="!discountError">
+      <span class="fas" [ngClass]="discountError ? 'fa-circle-exclamation' : 'fa-circle-check'"></span>
+      {{ discountMessage }}
+    </p>
+  </div>
 </div>
 <ng-template #nothingFind>
   <div class="checkout-empty">

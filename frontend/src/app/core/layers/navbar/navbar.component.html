@@ -1,9 +1,9 @@
 <header class="nav-wrap" [class.scrolled]="scrolled" [class.overlay]="isHome" [class.menu-open]="menuOpen">
-  <div class="announce">
+  <div class="announce" *ngIf="settings$ | async as settings">
     <div class="announce-inner">
-      <span class="announce-text"><b>MSN20</b> — ۲۰٪ تخفیف اولین خرید</span>
+      <span class="announce-text">{{ settings.announcementText || 'کد تخفیف MSN20 — ۲۰٪ تخفیف اولین خرید' }}</span>
       <span class="announce-mid">اورجینال • ضمانت اصالت ۲۴ ماهه • ارسال سراسر کشور</span>
-      <a href="tel:09153034355" class="announce-phone">۰۹۱۵ ۳۰۳ ۴۳۵۵</a>
+      <a *ngIf="settings.phone" [href]="'tel:' + settings.phone" class="announce-phone" dir="ltr">{{ settings.phone }}</a>
     </div>
   </div>
 
@@ -20,7 +20,7 @@
       </span>
       <span class="brand-text">
         <strong>MSN OPTIC</strong>
-        <small>عینک مهندس</small>
+        <small>{{ (settings$ | async)?.brandNameFa || 'عینک مهندس' }}</small>
       </span>
     </a>
 

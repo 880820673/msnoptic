@@ -13,6 +13,8 @@ public class OrderDto : BaseAuditableEntityDtoResponse, IMapFrom<Order>
     public string TrackingCode { get; set; }
     public bool IsFinally { get; set; }
     public decimal Total { get; set; }
+    public string DiscountCode { get; set; }
+    public decimal DiscountAmount { get; set; }
 
     //portal
     public PortalDto Portal { get; set; }

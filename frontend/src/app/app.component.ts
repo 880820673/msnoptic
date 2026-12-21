@@ -2,6 +2,7 @@ import { AccountService } from './account/account.service';
 import { IUser } from './shared/models/user';
 import { environment } from 'src/environments/environment';
 import { BasketService } from './basket/basket.service';
+import { SiteSettingsService } from './core/site-settings.service';
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -26,6 +27,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   constructor(
     private basketService: BasketService,
     private accountService: AccountService,
+    private siteSettings: SiteSettingsService,
     private router: Router,
     private zone: NgZone
   ) {}
@@ -33,6 +35,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     this.getBasket();
     this.getCurrentUser();
+    this.siteSettings.load();
     this.syncRoute(this.router.url);
     this.routerStartSub = this.router.events
       .pipe(filter((e) => e instanceof NavigationStart))

@@ -18,11 +18,16 @@ public class Order : BaseAuditableEntity
     public Portal Portal { get; set; }
     public PortalType PortalType { get; set; } = PortalType.Zarrinpal;
     public bool IsFinally { get; set; } = false; // default is false after order change to true or false
-    public string Authority { get; set; } 
+    public string Authority { get; set; }
+
+    // discount & delivery
+    public string DiscountCode { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public int? DeliveryMethodId { get; set; }
 
     public decimal GetOriginalTotal()
     {
-        return SubTotal + DeliveryMethod.Price;
+        return SubTotal - DiscountAmount + (DeliveryMethod?.Price ?? 0);
     }
 
     public List<OrderItem> OrderItems { get; set; } = new();

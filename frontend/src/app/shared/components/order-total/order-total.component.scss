@@ -31,3 +31,25 @@
   font-size: 17px;
   font-weight: bold;
 }
+
+.srow.discount {
+  color: #2f6b4f;
+}
+.srow.discount strong {
+  color: #2f6b4f;
+}
+.discount-code {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 6px;
+  padding: 1px 7px;
+  border-radius: 7px;
+  background: #e9f1ea;
+  border: 1px dashed rgba(47, 107, 79, 0.4);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #2f6b4f;
+  direction: ltr;
+  unicode-bidi: isolate;
+}

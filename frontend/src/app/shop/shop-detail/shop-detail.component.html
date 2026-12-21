@@ -36,11 +36,11 @@
       <span class="detail-kicker" appReveal="up">{{ product.productBrand }} — {{ product.productType }}</span>
       <h1 appReveal="up" [appRevealDelay]="70">{{ product.title }}</h1>
       <div class="rating-row" appReveal="up" [appRevealDelay]="130">
-        <span class="stars">
-          <span class="fas fa-star"></span><span class="fas fa-star"></span><span class="fas fa-star"></span>
-          <span class="fas fa-star"></span><span class="fas fa-star"></span>
+        <span class="stars" aria-hidden="true">
+          <span class="fas fa-star" *ngFor="let s of stars" [class.dim]="s > reviewAverage"></span>
         </span>
-        <span>۴.۹ از ۵ — ۱۲۴ دیدگاه</span>
+        <span *ngIf="reviewCount > 0">{{ reviewAverage | number: '1.1-1' }} از ۵ — {{ reviewCount }} دیدگاه</span>
+        <span *ngIf="reviewCount === 0">هنوز دیدگاهی ثبت نشده — اولین نفر باشید</span>
       </div>
       <p class="detail-summary" appReveal="up" [appRevealDelay]="190">{{ product.summary }}</p>
 
@@ -129,6 +129,115 @@
       </div>
     </div>
   </div>
+
+  <section class="reviews-section" id="reviews">
+    <div class="reviews-head">
+      <div appReveal="up">
+        <span class="micro">Customer reviews</span>
+        <h2>نظرات کاربران</h2>
+      </div>
+      <div class="reviews-summary" *ngIf="reviewCount > 0; else noRating">
+        <span class="summary-score">{{ reviewAverage | number: '1.1-1' }}</span>
+        <div>
+          <span class="summary-stars" [attr.aria-label]="reviewAverage + ' از ۵'">
+            <span class="fas fa-star" *ngFor="let s of stars" [class.on]="s <= reviewAverage"></span>
+          </span>
+          <small>{{ reviewCount }} دیدگاه ثبت‌شده</small>
+        </div>
+      </div>
+      <ng-template #noRating>
+        <span class="reviews-none">هنوز دیدگاهی ثبت نشده — اولین نفر باشید!</span>
+      </ng-template>
+    </div>
+
+    <div class="reviews-grid">
+      <div class="reviews-list">
+        <div class="reviews-loading" *ngIf="reviewsLoading">
+          <span class="fas fa-spinner fa-spin"></span>
+          در حال بارگذاری دیدگاه‌ها...
+        </div>
+        <div class="reviews-empty" *ngIf="!reviewsLoading && !reviews.length">
+          <span class="fas fa-comment-dots"></span>
+          <p>هنوز دیدگاهی برای این فریم ثبت نشده است. تجربه‌ات را با دیگران به اشتراک بگذار.</p>
+        </div>
+        <article class="review-card" *ngFor="let review of reviews">
+          <div class="review-card-top">
+            <span class="review-avatar"><span class="fas fa-user"></span></span>
+            <div class="review-meta">
+              <strong>{{ review.authorName }}</strong>
+              <small>{{ review.created | shamsi: 'date' }}</small>
+            </div>
+            <span class="review-stars" [attr.aria-label]="review.rating + ' از ۵ ستاره'">
+              <span class="fas fa-star" *ngFor="let s of stars" [class.on]="s <= review.rating"></span>
+            </span>
+          </div>
+          <h4 *ngIf="review.title">{{ review.title }}</h4>
+          <p>{{ review.comment }}</p>
+          <div class="review-reply" *ngIf="review.adminReply">
+            <span class="far fa-comment-dots"></span>
+            <div>
+              <strong>پاسخ عینک مهندس</strong>
+              <p>{{ review.adminReply }}</p>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="review-form-card">
+        <h3><span class="fas fa-pen-to-square"></span> ثبت دیدگاه</h3>
+        <p class="review-form-hint">دیدگاه شما پس از تأیید مدیر در همین صفحه نمایش داده می‌شود.</p>
+        <form [formGroup]="reviewForm" (ngSubmit)="submitReview()" novalidate>
+          <div class="rv-row">
+            <div class="rv-field">
+              <label for="rv-name">نام و نام خانوادگی *</label>
+              <input id="rv-name" type="text" formControlName="authorName" maxlength="100" placeholder="مثلاً سارا احمدی" autocomplete="name" />
+              <small class="rv-error" *ngIf="fieldInvalid('authorName')">نام را بین ۲ تا ۱۰۰ کاراکتر وارد کنید.</small>
+            </div>
+            <div class="rv-field">
+              <label for="rv-phone">شماره موبایل *</label>
+              <input id="rv-phone" type="tel" class="num" formControlName="phoneNumber" maxlength="20" dir="ltr" inputmode="tel" placeholder="09123456789" autocomplete="tel" (blur)="normalizePhoneControl()" />
+              <small class="rv-error" *ngIf="fieldInvalid('phoneNumber')">شماره موبایل ۱۱ رقمی و با ۰۹ شروع شود.</small>
+            </div>
+          </div>
+          <div class="rv-field">
+            <label id="rv-rating-label">امتیاز شما *</label>
+            <div class="rv-stars" role="group" aria-labelledby="rv-rating-label">
+              <button
+                type="button"
+                *ngFor="let s of stars"
+                class="rv-star"
+                [class.on]="s <= (reviewForm.get('rating')?.value || 0)"
+                [attr.aria-label]="s + ' ستاره'"
+                [attr.aria-pressed]="s === reviewForm.get('rating')?.value"
+                (click)="setRating(s)"
+              >
+                <span class="fas fa-star"></span>
+              </button>
+              <span class="rv-stars-label">{{ ratingLabel(reviewForm.get('rating')?.value) }}</span>
+            </div>
+          </div>
+          <div class="rv-field">
+            <label for="rv-title">عنوان دیدگاه</label>
+            <input id="rv-title" type="text" formControlName="title" maxlength="120" placeholder="اختیاری — مثلاً سبک و خوش‌ساخت" />
+            <small class="rv-error" *ngIf="fieldInvalid('title')">عنوان حداکثر ۱۲۰ کاراکتر است.</small>
+          </div>
+          <div class="rv-field">
+            <label for="rv-comment">متن دیدگاه *</label>
+            <textarea id="rv-comment" formControlName="comment" rows="4" maxlength="1000" placeholder="از کیفیت فریم، جنس بدنه، ارسال و تجربه‌ات از خرید بنویس..."></textarea>
+            <small class="rv-error" *ngIf="fieldInvalid('comment')">متن دیدگاه را بین ۵ تا ۱۰۰۰ کاراکتر بنویسید.</small>
+          </div>
+          <div class="rv-success" *ngIf="reviewSubmitted">
+            <span class="fas fa-circle-check"></span>
+            دیدگاه شما ثبت شد و پس از تأیید مدیر در همین صفحه نمایش داده می‌شود.
+          </div>
+          <button type="submit" class="btn-lux btn-lux-primary rv-submit" [disabled]="submittingReview">
+            <span class="fas" [ngClass]="submittingReview ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></span>
+            {{ submittingReview ? 'در حال ارسال...' : 'ثبت دیدگاه' }}
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
 
   <section class="related" *ngIf="related?.length">
     <div class="section-head">
