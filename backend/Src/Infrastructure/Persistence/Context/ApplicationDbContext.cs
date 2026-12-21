@@ -1,5 +1,6 @@
 ﻿using Domain.Entities.Identity;
 using Domain.Entities.Marketing;
+using Domain.Entities.Cms;
 using Domain.Entities.Order;
 using Domain.Entities.Partnership;
 using Domain.Entities.ProductEntity;
@@ -41,6 +42,7 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, string, Identi
     public DbSet<DiscountCode> DiscountCode => Set<DiscountCode>();
     public DbSet<BrandPartnership> BrandPartnership => Set<BrandPartnership>();
     public DbSet<SiteSetting> SiteSetting => Set<SiteSetting>();
+    public DbSet<HeroSlide> HeroSlide => Set<HeroSlide>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -58,5 +60,6 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, string, Identi
         modelBuilder.Entity<DiscountCode>().HasQueryFilter(x => x.IsDelete == false);
         modelBuilder.Entity<BrandPartnership>().HasQueryFilter(x => x.IsDelete == false);
         modelBuilder.Entity<SiteSetting>().HasQueryFilter(x => x.IsDelete == false);
+        modelBuilder.Entity<HeroSlide>().HasQueryFilter(x => x.IsDelete == false);
     }
 }

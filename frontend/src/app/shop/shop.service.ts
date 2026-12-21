@@ -7,6 +7,7 @@ import { environment } from 'src/environments/environment';
 import { IPagination } from '../shared/models/pagination';
 import { IProduct } from '../shared/models/product';
 import { IProductReviewRequest, IProductReviewsResponse } from '../shared/models/review';
+import { IHeroSlide } from '../shared/models/hero-slide';
 import { map } from 'rxjs/operators';
 import { ShopParams } from '../shared/models/shopParams';
 
@@ -41,6 +42,9 @@ export class ShopService {
   }
   createReview(productId: number, body: IProductReviewRequest) {
     return this.http.post<{ id: number; message: string }>(`${this.backendUrl}/products/${productId}/reviews`, body);
+  }
+  getHeroSlides() {
+    return this.http.get<{ count: number; items: IHeroSlide[] }>(`${this.backendUrl}/hero-slides`);
   }
   private generateShopParams() {
     let params = new HttpParams();

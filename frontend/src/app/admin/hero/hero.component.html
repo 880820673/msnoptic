@@ -1,0 +1,248 @@
+<div class="adm-head">
+  <div>
+    <h1>مدیریت اسلایدشو (هیرو)</h1>
+    <p>تصاویر، متن‌ها، ترتیب و وضعیت اسلایدهای بخش هیرو صفحهٔ اصلی فروشگاه</p>
+  </div>
+</div>
+
+<div class="adm-taxonomy-grid">
+  <div class="adm-panel adm-taxonomy-main">
+    <div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری اسلایدها...</div>
+
+    <div class="adm-empty" *ngIf="!loading && !items.length">
+      <i class="fas fa-images"></i>
+      هنوز اسلایدی ثبت نشده است. از فرم کنار صفحه اولین اسلاید هیرو را اضافه کنید.
+    </div>
+
+    <div class="adm-table-wrap" *ngIf="!loading && items.length">
+      <table class="adm-table adm-hero-table">
+        <thead>
+          <tr>
+            <th>تصویر</th>
+            <th>عنوان و متن</th>
+            <th>ترتیب</th>
+            <th>وضعیت</th>
+            <th>عملیات</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of items; let i = index; trackBy: trackById" [class.is-editing]="editingId === item.id">
+            <td>
+              <span class="adm-hero-thumb">
+                <img [src]="siteImg + item.image" [alt]="item.alt" loading="lazy" />
+              </span>
+              <small class="adm-cell-sub">{{ item.alt }}</small>
+            </td>
+            <td>
+              <strong class="adm-tax-title">{{ item.titleLight }} <span class="adm-hero-accent">{{ item.titleAccent }}</span></strong>
+              <small class="adm-cell-sub" *ngIf="item.tagline" dir="ltr">{{ item.tagline }}</small>
+              <small class="adm-cell-sub" *ngIf="item.subtitle">{{ item.subtitle }}</small>
+              <small class="adm-cell-sub adm-hero-pos" *ngIf="item.position">موقعیت تصویر: <span dir="ltr">{{ item.position }}</span></small>
+            </td>
+            <td>
+              <div class="adm-hero-order">
+                <span class="num">{{ item.sortOrder }}</span>
+                <button
+                  type="button"
+                  class="adm-btn ghost sm"
+                  (click)="move(item, -1)"
+                  [disabled]="i === 0 || movingId !== null"
+                  aria-label="انتقال اسلاید به بالا"
+                  title="انتقال به بالا"
+                >
+                  <i class="fas fa-arrow-up"></i>
+                </button>
+                <button
+                  type="button"
+                  class="adm-btn ghost sm"
+                  (click)="move(item, 1)"
+                  [disabled]="i === items.length - 1 || movingId !== null"
+                  aria-label="انتقال اسلاید به پایین"
+                  title="انتقال به پایین"
+                >
+                  <i class="fas fa-arrow-down"></i>
+                </button>
+              </div>
+            </td>
+            <td>
+              <span class="adm-badge" [ngClass]="item.isActive ? 'ok' : 'off'">{{ item.isActive ? 'فعال' : 'غیرفعال' }}</span>
+            </td>
+            <td>
+              <div class="adm-actions" *ngIf="confirmId !== item.id; else confirmRow">
+                <button type="button" class="adm-btn ghost sm" (click)="openEdit(item)">
+                  <i class="fas fa-pen"></i> ویرایش
+                </button>
+                <button type="button" class="adm-btn danger sm" (click)="confirmDelete(item)">
+                  <i class="fas fa-trash"></i> حذف
+                </button>
+              </div>
+              <ng-template #confirmRow>
+                <div class="adm-actions">
+                  <button type="button" class="adm-btn danger-solid sm" (click)="deleteItem(item)">تأیید حذف</button>
+                  <button type="button" class="adm-btn ghost sm" (click)="cancelDelete()">انصراف</button>
+                </div>
+              </ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <small class="adm-hint" style="display: block; margin-top: 12px">
+      فقط اسلایدهای فعال در هیرو صفحهٔ اصلی نمایش داده می‌شوند. اولین اسلاید فعال با باز شدن سایت دیده می‌شود و ترتیب نمایش از عدد کوچک‌تر به بزرگ‌تر است.
+    </small>
+  </div>
+
+  <aside class="adm-panel adm-taxonomy-side">
+    <div class="adm-publish-head">
+      <h2>
+        <i class="fas" [ngClass]="editingId ? 'fa-pen' : 'fa-plus'"></i>
+        {{ editingId ? 'ویرایش اسلاید' : 'افزودن اسلاید جدید' }}
+      </h2>
+      <button type="button" class="adm-btn ghost sm" *ngIf="editingId" (click)="cancelEdit()">انصراف</button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="adm-taxonomy-form">
+      <div class="adm-field">
+        <label for="hs-image">تصویر اسلاید *</label>
+        <div class="adm-hero-upload">
+          <div class="adm-hero-preview">
+            <img *ngIf="previewUrl" [src]="previewUrl" alt="پیش‌نمایش تصویر اسلاید" />
+            <span *ngIf="!previewUrl"><i class="fas fa-image"></i></span>
+          </div>
+          <div class="adm-hero-upload-actions">
+            <label class="adm-btn ghost sm" for="hs-image-file">
+              <i class="fas" [ngClass]="uploading ? 'fa-spinner fa-spin' : 'fa-upload'"></i>
+              {{ uploading ? 'در حال بارگذاری...' : 'بارگذاری تصویر جدید' }}
+            </label>
+            <input id="hs-image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" (change)="onFileSelected($event)" [disabled]="uploading" />
+            <small class="adm-hint">JPG، PNG، WebP یا GIF — حداکثر ۵ مگابایت — پیشنهاد: تصویر افقی بزرگ (مثلاً ۱۹۲۰×۱۰۸۰)</small>
+          </div>
+        </div>
+        <input
+          id="hs-image"
+          class="adm-input"
+          [class.invalid]="fieldInvalid('image')"
+          formControlName="image"
+          maxlength="200"
+          dir="ltr"
+          placeholder="نام فایل تصویر؛ مثلاً hero-man.jpg"
+          style="margin-top: 10px"
+        />
+        <small class="adm-hint">می‌توانید تصویر جدید بارگذاری کنید یا نام یکی از تصاویر موجود در پوشهٔ سایت را وارد کنید.</small>
+        <small class="adm-error" *ngIf="fieldInvalid('image')">نام فایل تصویر الزامی است و فقط حروف انگلیسی، عدد، نقطه، خط تیره و زیرخط مجاز است.</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="hs-alt">متن جایگزین تصویر (ALT) *</label>
+        <input
+          id="hs-alt"
+          class="adm-input"
+          [class.invalid]="fieldInvalid('alt')"
+          formControlName="alt"
+          maxlength="200"
+          placeholder="مثلاً مدل با عینک آفتابی از کالکشن عینک مهندس"
+        />
+        <small class="adm-hint">برای دسترس‌پذیری و موتورهای جست‌وجو استفاده می‌شود.</small>
+        <small class="adm-error" *ngIf="fieldInvalid('alt')">متن جایگزین تصویر الزامی است (حداکثر ۲۰۰ کاراکتر).</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="hs-title-light">عنوان خط اول *</label>
+        <input
+          id="hs-title-light"
+          class="adm-input"
+          [class.invalid]="fieldInvalid('titleLight')"
+          formControlName="titleLight"
+          maxlength="80"
+          placeholder="مثلاً نگاهت را"
+        />
+        <small class="adm-error" *ngIf="fieldInvalid('titleLight')">عنوان خط اول الزامی است (حداکثر ۸۰ کاراکتر).</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="hs-title-accent">عنوان خط دوم (متن تأکیدی) *</label>
+        <input
+          id="hs-title-accent"
+          class="adm-input"
+          [class.invalid]="fieldInvalid('titleAccent')"
+          formControlName="titleAccent"
+          maxlength="80"
+          placeholder="مثلاً قاب بگیر"
+        />
+        <small class="adm-error" *ngIf="fieldInvalid('titleAccent')">عنوان خط دوم الزامی است (حداکثر ۸۰ کاراکتر).</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="hs-tagline">تگ‌لاین انگلیسی</label>
+        <input
+          id="hs-tagline"
+          class="adm-input"
+          [class.invalid]="fieldInvalid('tagline')"
+          formControlName="tagline"
+          maxlength="100"
+          dir="ltr"
+          placeholder="مثلاً The Statement Edit"
+        />
+        <small class="adm-error" *ngIf="fieldInvalid('tagline')">تگ‌لاین حداکثر ۱۰۰ کاراکتر است.</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="hs-subtitle">زیرنویس</label>
+        <textarea
+          id="hs-subtitle"
+          class="adm-textarea"
+          [class.invalid]="fieldInvalid('subtitle')"
+          formControlName="subtitle"
+          rows="3"
+          maxlength="400"
+          placeholder="توضیح کوتاه زیر عنوان اسلاید"
+        ></textarea>
+        <small class="adm-error" *ngIf="fieldInvalid('subtitle')">زیرنویس حداکثر ۴۰۰ کاراکتر است.</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="hs-pos">موقعیت کادر تصویر (object-position)</label>
+        <input
+          id="hs-pos"
+          class="adm-input"
+          [class.invalid]="fieldInvalid('position')"
+          formControlName="position"
+          maxlength="40"
+          dir="ltr"
+          placeholder="60% 32%"
+        />
+        <small class="adm-hint">مشخص می‌کند کدام بخش تصویر در کادر هیرو دیده شود؛ نمونه: 60% 32% یا center.</small>
+        <small class="adm-error" *ngIf="fieldInvalid('position')">موقعیت تصویر نامعتبر است؛ نمونهٔ درست: 60% 32% یا center.</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="hs-order">ترتیب نمایش *</label>
+        <input
+          id="hs-order"
+          type="number"
+          class="adm-input num"
+          [class.invalid]="fieldInvalid('sortOrder')"
+          formControlName="sortOrder"
+          min="0"
+          max="9999"
+          dir="ltr"
+        />
+        <small class="adm-hint">عدد کوچک‌تر زودتر نمایش داده می‌شود. از دکمه‌های بالا/پایین در جدول هم می‌توانید ترتیب را تغییر دهید.</small>
+        <small class="adm-error" *ngIf="fieldInvalid('sortOrder')">ترتیب نمایش باید بین ۰ تا ۹۹۹۹ باشد.</small>
+      </div>
+
+      <label class="adm-switch">
+        <input type="checkbox" formControlName="isActive" />
+        <span class="adm-switch-track" aria-hidden="true"></span>
+        <span class="adm-switch-label">فعال در فروشگاه (نمایش در هیرو صفحهٔ اصلی)</span>
+      </label>
+
+      <div class="adm-publish-actions">
+        <button type="submit" class="adm-btn primary" [disabled]="saving || uploading">
+          <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : editingId ? 'fa-floppy-disk' : 'fa-plus'"></i>
+          {{ saving ? 'در حال ذخیره...' : editingId ? 'ذخیره تغییرات' : 'افزودن اسلاید' }}
+        </button>
+      </div>
+    </form>
+  </aside>
+</div>

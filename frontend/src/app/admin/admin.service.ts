@@ -344,6 +344,40 @@ export interface IAdminSettings {
   shippingNote: string;
 }
 
+/* ---------- Hero slides ---------- */
+export interface IAdminHeroSlide {
+  id: number;
+  image: string;
+  imageUrl: string;
+  alt: string;
+  position: string;
+  titleLight: string;
+  titleAccent: string;
+  tagline: string;
+  subtitle: string;
+  sortOrder: number;
+  isActive: boolean;
+  created: string;
+  lastModified?: string | null;
+}
+
+export interface IAdminHeroSlideRequest {
+  image: string;
+  alt: string;
+  position: string;
+  titleLight: string;
+  titleAccent: string;
+  tagline: string;
+  subtitle: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface IAdminHeroSlidesResponse {
+  counts: { all: number; active: number; inactive: number };
+  items: IAdminHeroSlide[];
+}
+
 /* ---------- Financial reports ---------- */
 export type AdminReportRange = 'all' | 'today' | '7d' | '30d' | 'month' | 'year';
 
@@ -604,6 +638,33 @@ export class AdminService {
 
   updateSettings(body: IAdminSettings): Observable<IAdminSettings> {
     return this.http.put<IAdminSettings>(`${this.baseUrl}/settings`, body);
+  }
+
+  /* ---------- Hero slides ---------- */
+  getHeroSlides(): Observable<IAdminHeroSlidesResponse> {
+    return this.http.get<IAdminHeroSlidesResponse>(`${this.baseUrl}/hero-slides`);
+  }
+
+  createHeroSlide(body: IAdminHeroSlideRequest) {
+    return this.http.post<{ id: number }>(`${this.baseUrl}/hero-slides`, body);
+  }
+
+  updateHeroSlide(id: number, body: IAdminHeroSlideRequest) {
+    return this.http.put<{ id: number }>(`${this.baseUrl}/hero-slides/${id}`, body);
+  }
+
+  deleteHeroSlide(id: number) {
+    return this.http.delete<{ id: number }>(`${this.baseUrl}/hero-slides/${id}`);
+  }
+
+  reorderHeroSlides(ids: number[]) {
+    return this.http.post<{ count: number }>(`${this.baseUrl}/hero-slides/reorder`, { ids });
+  }
+
+  uploadHeroImage(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ image: string; imageUrl: string }>(`${this.baseUrl}/hero-slides/upload-image`, formData);
   }
 
   /* ---------- Financial reports ---------- */

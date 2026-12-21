@@ -7,6 +7,7 @@ import { BasketService } from '../basket/basket.service';
 import { IProduct } from '../shared/models/product';
 import { IBrand } from '../shared/models/brand';
 import { IType } from '../shared/models/type';
+import { DEFAULT_HERO_SLIDES, DEFAULT_HERO_SUBTITLE, IHeroSlide } from '../shared/models/hero-slide';
 import { environment } from 'src/environments/environment';
 
 @Component({
@@ -60,6 +61,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     9: 'mango.svg'
   };
   readonly heroMs = 6000;
+  readonly defaultSubtitle = DEFAULT_HERO_SUBTITLE;
   readonly siteImg = environment.backendUrl.replace(/\/api\/?$/, '') + '/images/site/';
   featured: IProduct[] = [];
   heroIndex = 0;
@@ -79,12 +81,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   brandProgress = 0;
   loading = true;
 
-  heroSlides: { image: string; en: string; alt: string; pos: string }[] = [
-    { image: 'cat-special.png', en: 'The Statement Edit', alt: 'مدل با عینک آفتابی بزرگ از کالکشن عینک مهندس', pos: '60% 32%' },
-    { image: 'hero-amber.jpg', en: 'Golden Hour', alt: 'مدل با عینک آفتابی کهربایی در نور طلایی غروب', pos: '57% 30%' },
-    { image: 'cat-nature.png', en: 'The Aviator Edit', alt: 'مدل با فریم خلبانی از کالکشن عینک مهندس', pos: '60% 22%' },
-    { image: 'hero-man.jpg', en: 'The Tailor Edit', alt: 'آقای با عینک طبی طلایی از کالکشن عینک مهندس', pos: '56% 20%' }
-  ];
+  heroSlides: IHeroSlide[] = DEFAULT_HERO_SLIDES;
 
   lenses = [
     { icon: 'fa-glasses', title: 'عدسی طبی نسخه‌دار', desc: 'نصب دقیق عدسی مطابق نسخهٔ چشم‌پزشک، از ساده تا چندکانونی.' },
@@ -145,6 +142,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.loadProducts();
     this.loadTypes();
     this.loadBrands();
+    this.loadHeroSlides();
     this.restartHeroTimer();
   }
 
@@ -316,16 +314,16 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   selectHero(index: number) {
-    const list = this.featured.slice(0, 4);
-    if (!list[index]) return;
+    if (!this.heroSlides[index]) return;
     this.heroIndex = index;
-    this.heroProduct = list[index];
+    this.syncHeroProduct();
     this.heroAdded = false;
     this.restartHeroTimer();
   }
 
   private restartHeroTimer(): void {
     this.stopHeroTimer();
+    if (this.heroSlides.length < 2) return;
     if (typeof window === 'undefined' || !window.matchMedia) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     this.heroTimer = setInterval(() => this.advanceHero(), this.heroMs);
@@ -339,12 +337,18 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private advanceHero(): void {
-    const count = Math.min(4, this.featured.length);
+    const count = this.heroSlides.length;
     if (count < 2 || document.hidden) return;
     const next = (this.heroIndex + 1) % count;
     this.heroIndex = next;
-    this.heroProduct = this.featured[next];
+    this.syncHeroProduct();
     this.heroAdded = false;
+  }
+
+  /** Hero product card follows the active slide, cycling through featured products when slide count differs. */
+  private syncHeroProduct(): void {
+    const list = this.featured.slice(0, 4);
+    this.heroProduct = list.length ? list[this.heroIndex % list.length] : null;
   }
 
   selectStudio(index: number) {
@@ -368,8 +372,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     const sub$ = this.shopService.getProducts().subscribe({
       next: (res) => {
         this.featured = (res?.result || []).slice(0, 8);
-        this.heroProduct = this.featured[0] || null;
-        this.heroIndex = 0;
+        this.syncHeroProduct();
         this.studioProduct = this.featured[0] || null;
         this.studioIndex = 0;
         this.loading = false;
@@ -401,6 +404,22 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
             if (el) el.scrollLeft = 0;
             this.onBrandScroll();
           });
+        }
+      },
+      error: () => {}
+    });
+    this.subs.add(sub$);
+  }
+
+  private loadHeroSlides() {
+    const sub$ = this.shopService.getHeroSlides().subscribe({
+      next: (res) => {
+        const items = (res?.items || []).filter((s) => s && s.image);
+        if (items.length) {
+          this.heroSlides = items;
+          if (this.heroIndex >= items.length) this.heroIndex = 0;
+          this.syncHeroProduct();
+          this.restartHeroTimer();
         }
       },
       error: () => {}

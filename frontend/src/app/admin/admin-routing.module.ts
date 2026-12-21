@@ -14,6 +14,7 @@ import { ShippingComponent } from './shipping/shipping.component';
 import { PartnershipsComponent } from './partnerships/partnerships.component';
 import { SettingsComponent } from './settings/settings.component';
 import { ReportsComponent } from './reports/reports.component';
+import { HeroComponent } from './hero/hero.component';
 
 const routes: Routes = [
   {
@@ -36,6 +37,8 @@ const routes: Routes = [
       { path: 'partnerships', component: PartnershipsComponent, title: 'همکاری با برندها | عینک مهندس' },
       { path: 'settings', component: SettingsComponent, title: 'تنظیمات سایت | عینک مهندس' },
       { path: 'reports', component: ReportsComponent, title: 'گزارش‌های مالی | عینک مهندس' }
+      ,
+      { path: 'hero', component: HeroComponent, title: 'مدیریت اسلایدشو | عینک مهندس' }
     ]
   }
 ];

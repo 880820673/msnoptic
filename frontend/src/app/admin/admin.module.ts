@@ -17,6 +17,7 @@ import { ShippingComponent } from './shipping/shipping.component';
 import { PartnershipsComponent } from './partnerships/partnerships.component';
 import { SettingsComponent } from './settings/settings.component';
 import { ReportsComponent } from './reports/reports.component';
+import { HeroComponent } from './hero/hero.component';
 import { ShamsiPipe } from '../shared/pipes/shamsi.pipe';
 
 @NgModule({
@@ -34,7 +35,8 @@ import { ShamsiPipe } from '../shared/pipes/shamsi.pipe';
     ShippingComponent,
     PartnershipsComponent,
     SettingsComponent,
-    ReportsComponent
+    ReportsComponent,
+    HeroComponent
   ],
   imports: [
     CommonModule,

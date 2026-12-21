@@ -3805,3 +3805,109 @@ a.adm-stat:hover {
     transition: none !important;
   }
 }
+
+/* ---------- Hero slideshow manager ---------- */
+.adm-hero-table {
+  min-width: 860px;
+}
+.adm-hero-table .adm-actions {
+  min-width: 140px;
+}
+.adm-hero-thumb {
+  display: block;
+  width: 104px;
+  height: 64px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #f4ede2;
+  margin-bottom: 6px;
+}
+.adm-hero-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.adm-hero-accent {
+  color: var(--brand-3);
+  font-weight: 700;
+}
+.adm-hero-order {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.adm-hero-order > .num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: #f4ede2;
+  border: 1px solid var(--line);
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.adm-hero-order .adm-btn.sm {
+  padding: 0 9px;
+  min-width: 32px;
+}
+.adm-hero-upload {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.adm-hero-preview {
+  flex: 0 0 auto;
+  width: 116px;
+  height: 74px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px dashed var(--line-strong, var(--line));
+  background: #f8f2e8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand-3);
+  font-size: 22px;
+}
+.adm-hero-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.adm-hero-upload-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.adm-hero-upload-actions label.adm-btn {
+  cursor: pointer;
+}
+.adm-hero-upload-actions input[type='file'] {
+  width: 100%;
+  max-width: 100%;
+  font-size: 12px;
+  color: var(--muted);
+}
+.adm-hero-upload-actions .adm-hint {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .adm-hero-upload {
+    flex-direction: column;
+  }
+  .adm-hero-preview {
+    width: 100%;
+    height: 140px;
+  }
+}

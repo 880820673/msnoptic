@@ -1,4 +1,5 @@
 ﻿using Application.Contracts;
+using Domain.Entities.Cms;
 using Domain.Entities.Identity;
 using Domain.Entities.Marketing;
 using Domain.Entities.Settings;
@@ -112,6 +113,10 @@ public static class ConfigureService
                 Created = DateTime.Now
             });
         }
+
+        // Default hero slideshow matching the storefront's editorial hero design.
+        if (!await context.HeroSlide.IgnoreQueryFilters().AnyAsync())
+            context.HeroSlide.AddRange(HeroSlide.CreateDefaults());
 
         await context.SaveChangesAsync();
     }
