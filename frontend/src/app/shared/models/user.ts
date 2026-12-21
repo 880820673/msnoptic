@@ -6,6 +6,7 @@ export interface IUser {
   token: string;
   nationalCode?: string;
   displayName: string;
+  roles?: string[];
 }
 export type Login = {
   phoneNumber: string;

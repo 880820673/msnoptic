@@ -1,0 +1,134 @@
+<div class="adm-head">
+  <div>
+    <h1>مدیریت سفارش‌ها</h1>
+    <p>پیگیری سفارش‌ها، تغییر وضعیت و ثبت کد رهگیری</p>
+  </div>
+</div>
+
+<div class="adm-card">
+  <form class="adm-toolbar" (ngSubmit)="applyFilter()" style="margin-bottom: 16px">
+    <select class="adm-select" style="width: auto; min-width: 170px" name="status" [(ngModel)]="statusFilter" aria-label="فیلتر وضعیت سفارش">
+      <option [ngValue]="null">همه وضعیت‌ها</option>
+      <option *ngFor="let s of statuses" [ngValue]="s.value">{{ s.label }}</option>
+    </select>
+    <label class="adm-search">
+      <i class="fas fa-magnifying-glass"></i>
+      <input type="search" name="search" [(ngModel)]="search" placeholder="جستجو با شماره خریدار یا کد رهگیری..." aria-label="جستجو در سفارش‌ها" />
+    </label>
+    <button type="submit" class="adm-btn ghost"><i class="fas fa-filter"></i> اعمال فیلتر</button>
+    <button type="button" class="adm-btn ghost" *ngIf="search || statusFilter" (click)="clearFilter()">پاک کردن</button>
+  </form>
+
+  <div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری سفارش‌ها...</div>
+
+  <div class="adm-empty" *ngIf="!loading && !orders.length">
+    <i class="fas fa-box-open"></i>
+    سفارشی با این مشخصات پیدا نشد.
+  </div>
+
+  <div class="adm-table-wrap" *ngIf="!loading && orders.length">
+    <table class="adm-table">
+      <thead>
+        <tr>
+          <th>کد</th>
+          <th>خریدار</th>
+          <th>تاریخ ثبت</th>
+          <th>مبلغ کل (تومان)</th>
+          <th>پرداخت</th>
+          <th>وضعیت</th>
+          <th>عملیات</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let order of orders">
+          <td class="num">#{{ order.id }}</td>
+          <td class="num">{{ order.buyerPhoneNumber }}</td>
+          <td>{{ order.created | shamsi: 'dateTime' }}</td>
+          <td class="num">{{ order.total | number }}</td>
+          <td>
+            <span class="adm-badge" [ngClass]="order.isFinally ? 'ok' : 'off'">{{ order.isFinally ? 'پرداخت‌شده' : 'پرداخت‌نشده' }}</span>
+          </td>
+          <td>
+            <span class="adm-badge" [ngClass]="statusClass(order.status)">{{ statusLabel(order.status) }}</span>
+          </td>
+          <td>
+            <button type="button" class="adm-btn ghost sm" (click)="openOrder(order)"><i class="fas fa-eye"></i> جزئیات</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="adm-modal" *ngIf="selected" (click)="$event.target === $event.currentTarget ? closeOrder() : null">
+  <div class="adm-modal-card" role="dialog" aria-modal="true" aria-label="جزئیات سفارش">
+    <div class="adm-modal-head">
+      <h2>جزئیات سفارش <span class="num">#{{ selected.id }}</span></h2>
+      <button type="button" class="adm-close" (click)="closeOrder()" aria-label="بستن"><i class="fas fa-xmark"></i></button>
+    </div>
+
+    <div class="adm-grid-2">
+      <div>
+        <div class="adm-card-title"><h2>اقلام سفارش</h2></div>
+        <ul class="adm-order-items">
+          <li *ngFor="let item of selected.orderItems">
+            <span>
+              <strong>{{ item.productName || 'محصول' }}</strong>
+              <small style="display: block; color: #8a7459">{{ item.productBrandName }} · {{ item.productTypeName }}</small>
+            </span>
+            <span class="num">{{ item.quantity }} × {{ item.price | number }}</span>
+          </li>
+          <li *ngIf="!selected.orderItems?.length">قلمی برای این سفارش ثبت نشده است.</li>
+        </ul>
+      </div>
+
+      <div>
+        <div class="adm-card-title"><h2>اطلاعات سفارش</h2></div>
+        <dl class="adm-kv">
+          <dt>خریدار</dt>
+          <dd class="num">{{ selected.buyerPhoneNumber }}</dd>
+          <dt>تاریخ ثبت</dt>
+          <dd>{{ selected.created | shamsi: 'dateTime' }}</dd>
+          <dt>جمع اقلام</dt>
+          <dd class="num">{{ selected.subTotal | number }} تومان</dd>
+          <dt>روش ارسال</dt>
+          <dd>{{ selected.deliveryMethod?.shortName || '—' }}</dd>
+          <dt>هزینه ارسال</dt>
+          <dd class="num">{{ (selected.deliveryMethod?.price || 0) | number }} تومان</dd>
+          <dt>مبلغ کل</dt>
+          <dd class="num"><strong>{{ selected.total | number }} تومان</strong></dd>
+          <ng-container *ngIf="selected.shipToAddress as addr">
+            <dt>گیرنده</dt>
+            <dd>{{ addr.firstName }} {{ addr.lastName }}</dd>
+            <dt>نشانی</dt>
+            <dd>{{ addr.state }}، {{ addr.city }}، {{ addr.fullAddress }}</dd>
+            <dt>کد پستی</dt>
+            <dd class="num">{{ addr.postalCode || '—' }}</dd>
+          </ng-container>
+        </dl>
+      </div>
+    </div>
+
+    <div class="adm-card-title" style="margin-top: 20px"><h2>به‌روزرسانی وضعیت</h2></div>
+    <div class="adm-form-grid">
+      <div class="adm-field">
+        <label for="o-status">وضعیت سفارش</label>
+        <select id="o-status" class="adm-select" name="editStatus" [(ngModel)]="editStatus">
+          <option *ngFor="let s of statuses" [ngValue]="s.value">{{ s.label }}</option>
+        </select>
+      </div>
+      <div class="adm-field">
+        <label for="o-tracking">کد رهگیری پستی</label>
+        <input id="o-tracking" class="adm-input" name="editTracking" [(ngModel)]="editTracking" maxlength="100" placeholder="اختیاری" />
+      </div>
+    </div>
+
+    <div class="adm-form-actions">
+      <button type="button" class="adm-btn ghost" (click)="closeOrder()">بستن</button>
+      <button type="button" class="adm-btn primary" [disabled]="saving" (click)="saveStatus()">
+        <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
+        {{ saving ? 'در حال ذخیره...' : 'ذخیره وضعیت' }}
+      </button>
+    </div>
+  </div>
+</div>

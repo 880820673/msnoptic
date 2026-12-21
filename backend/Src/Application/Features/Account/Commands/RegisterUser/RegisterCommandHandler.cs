@@ -51,6 +51,7 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, UserDto>
         if (!roleResult.Succeeded) throw new BadRequestEntityException(roleResult.Errors.FirstOrDefault()!.Description);
 
         var mapUser = _mapper.Map<UserDto>(user);
+        mapUser.Roles = new List<string> { RoleType.User.ToString() };
         mapUser.Token = await _tokenService.CreateToken(user);
         return mapUser;
     }

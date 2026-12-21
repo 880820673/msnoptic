@@ -3,6 +3,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { NotFoundComponent } from './core/layers/not-found/not-found.component';
 import { AuthGuard } from './core/guard/auth.guard';
+import { AdminGuard } from './core/guard/admin.guard';
 import { TryOnComponent } from './try-on/try-on.component';
 
 const routes: Routes = [
@@ -42,6 +43,14 @@ const routes: Routes = [
     title: 'تست فریم مجازی | عینک مهندس',
     component: TryOnComponent,
     data: { breadcrumb: 'تست فریم مجازی' }
+  },
+  {
+    path: 'admin',
+    canLoad: [AdminGuard],
+    canActivate: [AdminGuard],
+    title: 'پنل مدیریت | عینک مهندس',
+    loadChildren: () => import('./admin/admin.module').then((x) => x.AdminModule),
+    data: { breadcrumb: { skip: true } }
   },
   {
     path: 'shop',

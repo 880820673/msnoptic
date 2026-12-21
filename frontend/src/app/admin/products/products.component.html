@@ -1,0 +1,152 @@
+<div class="adm-head">
+  <div>
+    <h1>مدیریت محصولات</h1>
+    <p>افزودن، ویرایش و حذف فریم‌های عینک فروشگاه</p>
+  </div>
+  <button type="button" class="adm-btn primary" (click)="openCreate()">
+    <i class="fas fa-plus"></i> افزودن محصول
+  </button>
+</div>
+
+<div class="adm-card">
+  <form class="adm-toolbar" (ngSubmit)="applySearch()" style="margin-bottom: 16px">
+    <label class="adm-search">
+      <i class="fas fa-magnifying-glass"></i>
+      <input type="search" name="search" [(ngModel)]="search" placeholder="جستجو در عنوان یا خلاصه محصول..." aria-label="جستجو در محصولات" />
+    </label>
+    <button type="submit" class="adm-btn ghost"><i class="fas fa-search"></i> جستجو</button>
+    <button type="button" class="adm-btn ghost" *ngIf="search" (click)="clearSearch()">پاک کردن</button>
+  </form>
+
+  <div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری محصولات...</div>
+
+  <div class="adm-empty" *ngIf="!loading && !products.length">
+    <i class="fas fa-glasses"></i>
+    محصولی با این مشخصات پیدا نشد.
+  </div>
+
+  <div class="adm-table-wrap" *ngIf="!loading && products.length">
+    <table class="adm-table">
+      <thead>
+        <tr>
+          <th>محصول</th>
+          <th>برند</th>
+          <th>دسته‌بندی</th>
+          <th>قیمت (تومان)</th>
+          <th>وضعیت</th>
+          <th>عملیات</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let product of products">
+          <td>
+            <div class="adm-prod-cell">
+              <img *ngIf="imageFor(product) as img; else noImg" class="adm-thumb" [src]="img" [alt]="product.title" loading="lazy" (error)="product.imageUrl = ''; product.pictureUrl = ''" />
+              <ng-template #noImg><span class="adm-thumb-fallback"><i class="fas fa-glasses"></i></span></ng-template>
+              <span>
+                <strong>{{ product.title }}</strong>
+                <small class="num">#{{ product.id }}</small>
+              </span>
+            </div>
+          </td>
+          <td>{{ product.productBrand }}</td>
+          <td>{{ product.productType }}</td>
+          <td class="num">{{ product.price | number }}</td>
+          <td>
+            <span class="adm-badge" [ngClass]="product.isActive ? 'ok' : 'off'">{{ product.isActive ? 'فعال' : 'غیرفعال' }}</span>
+          </td>
+          <td>
+            <div class="adm-actions" *ngIf="confirmId !== product.id; else confirmRow">
+              <button type="button" class="adm-btn ghost sm" (click)="openEdit(product)"><i class="fas fa-pen"></i> ویرایش</button>
+              <button type="button" class="adm-btn danger sm" (click)="confirmDelete(product)"><i class="fas fa-trash"></i> حذف</button>
+            </div>
+            <ng-template #confirmRow>
+              <div class="adm-actions">
+                <button type="button" class="adm-btn danger sm" (click)="deleteProduct(product)">تأیید حذف</button>
+                <button type="button" class="adm-btn ghost sm" (click)="cancelDelete()">انصراف</button>
+              </div>
+            </ng-template>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="adm-pagination" *ngIf="!loading && total > 0">
+    <span>نمایش {{ products.length }} مورد از {{ total }} محصول</span>
+    <div class="adm-pager">
+      <button type="button" class="adm-btn ghost sm" [disabled]="pageIndex <= 1" (click)="changePage(-1)"><i class="fas fa-chevron-right"></i> قبلی</button>
+      <span>صفحه {{ pageIndex }} از {{ totalPages }}</span>
+      <button type="button" class="adm-btn ghost sm" [disabled]="pageIndex >= totalPages" (click)="changePage(1)">بعدی <i class="fas fa-chevron-left"></i></button>
+    </div>
+  </div>
+</div>
+
+<div class="adm-modal" *ngIf="showForm" (click)="$event.target === $event.currentTarget ? closeForm() : null">
+  <div class="adm-modal-card" role="dialog" aria-modal="true" [attr.aria-label]="editingId ? 'ویرایش محصول' : 'افزودن محصول'">
+    <div class="adm-modal-head">
+      <h2>{{ editingId ? 'ویرایش محصول' : 'افزودن محصول جدید' }}</h2>
+      <button type="button" class="adm-close" (click)="closeForm()" aria-label="بستن"><i class="fas fa-xmark"></i></button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <div class="adm-form-grid">
+        <div class="adm-field span-2">
+          <label for="p-title">عنوان محصول *</label>
+          <input id="p-title" class="adm-input" [class.invalid]="fieldInvalid('title')" formControlName="title" maxlength="100" placeholder="مثلاً فریم عینک ری‌بن مدل کلاب‌مستر" />
+        </div>
+
+        <div class="adm-field">
+          <label for="p-price">قیمت (تومان) *</label>
+          <input id="p-price" type="number" min="1" step="1000" class="adm-input" [class.invalid]="fieldInvalid('price')" formControlName="price" />
+        </div>
+
+        <div class="adm-field">
+          <label for="p-picture">نام فایل تصویر</label>
+          <input id="p-picture" class="adm-input" [class.invalid]="fieldInvalid('pictureUrl')" formControlName="pictureUrl" maxlength="100" placeholder="milano.jpg" />
+        </div>
+
+        <div class="adm-field">
+          <label for="p-brand">برند *</label>
+          <select id="p-brand" class="adm-select" [class.invalid]="fieldInvalid('productBrandId')" formControlName="productBrandId">
+            <option [ngValue]="null" disabled>انتخاب برند</option>
+            <option *ngFor="let b of brands" [ngValue]="b.id">{{ b.title }}</option>
+          </select>
+        </div>
+
+        <div class="adm-field">
+          <label for="p-type">دسته‌بندی *</label>
+          <select id="p-type" class="adm-select" [class.invalid]="fieldInvalid('productTypeId')" formControlName="productTypeId">
+            <option [ngValue]="null" disabled>انتخاب دسته‌بندی</option>
+            <option *ngFor="let t of types" [ngValue]="t.id">{{ t.title }}</option>
+          </select>
+        </div>
+
+        <div class="adm-field span-2">
+          <label for="p-summary">خلاصه محصول</label>
+          <input id="p-summary" class="adm-input" [class.invalid]="fieldInvalid('summary')" formControlName="summary" maxlength="100" />
+        </div>
+
+        <div class="adm-field span-2">
+          <label for="p-desc">توضیحات</label>
+          <textarea id="p-desc" class="adm-textarea" [class.invalid]="fieldInvalid('description')" formControlName="description" maxlength="500"></textarea>
+        </div>
+
+        <div class="adm-field span-2">
+          <label class="adm-check">
+            <input type="checkbox" formControlName="isActive" />
+            نمایش این محصول در فروشگاه (فعال)
+          </label>
+        </div>
+      </div>
+
+      <div class="adm-form-actions">
+        <button type="button" class="adm-btn ghost" (click)="closeForm()">انصراف</button>
+        <button type="submit" class="adm-btn primary" [disabled]="saving">
+          <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
+          {{ saving ? 'در حال ذخیره...' : (editingId ? 'ذخیره تغییرات' : 'افزودن محصول') }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

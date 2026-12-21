@@ -1,0 +1,110 @@
+<div class="adm-head">
+  <div>
+    <h1>داشبورد مدیریت</h1>
+    <p>خلاصه‌ای از وضعیت فروشگاه عینک مهندس</p>
+  </div>
+  <div class="adm-toolbar">
+    <a routerLink="../products" class="adm-btn primary"><i class="fas fa-plus"></i> مدیریت محصولات</a>
+    <a routerLink="../orders" class="adm-btn ghost"><i class="fas fa-receipt"></i> سفارش‌ها</a>
+  </div>
+</div>
+
+<div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال دریافت اطلاعات...</div>
+
+<ng-container *ngIf="!loading && data">
+  <div class="adm-stats">
+    <div class="adm-stat">
+      <span class="adm-stat-ic"><i class="fas fa-glasses"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ data.products }}</strong>
+        <span>محصولات ({{ data.activeProducts }} فعال)</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic green"><i class="fas fa-receipt"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ data.orders }}</strong>
+        <span>سفارش‌ها ({{ data.paidOrders }} پرداخت‌شده)</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic sand"><i class="fas fa-coins"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ data.revenue | number }}</strong>
+        <span>درآمد پرداختی (تومان)</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic rose"><i class="fas fa-users"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ data.users }}</strong>
+        <span>کاربران ثبت‌شده</span>
+      </span>
+    </div>
+  </div>
+
+  <div class="adm-grid-2">
+    <div class="adm-card">
+      <div class="adm-card-title">
+        <h2>آخرین سفارش‌ها</h2>
+        <a routerLink="../orders" class="adm-btn ghost sm">مشاهده همه</a>
+      </div>
+
+      <div class="adm-empty" *ngIf="!data.latestOrders?.length">
+        <i class="fas fa-box-open"></i>
+        هنوز سفارشی ثبت نشده است.
+      </div>
+
+      <div class="adm-table-wrap" *ngIf="data.latestOrders?.length">
+        <table class="adm-table">
+          <thead>
+            <tr>
+              <th>کد</th>
+              <th>خریدار</th>
+              <th>تاریخ</th>
+              <th>مبلغ (تومان)</th>
+              <th>وضعیت</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let order of data.latestOrders">
+              <td class="num">#{{ order.id }}</td>
+              <td class="num">{{ order.buyerPhoneNumber }}</td>
+              <td>{{ order.created | shamsi: 'dateTime' }}</td>
+              <td class="num">{{ order.total | number }}</td>
+              <td><span class="adm-badge" [ngClass]="order.status === 2 || order.status === 4 ? 'ok' : order.status === 3 || order.status === 5 ? 'off' : 'warn'">{{ statusLabel(order.status) }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="adm-card">
+      <div class="adm-card-title">
+        <h2>وضعیت فروشگاه</h2>
+      </div>
+      <dl class="adm-kv">
+        <dt>محصولات فعال</dt>
+        <dd>{{ data.activeProducts }} از {{ data.products }}</dd>
+        <dt>محصولات غیرفعال</dt>
+        <dd>{{ data.inactiveProducts }}</dd>
+        <dt>برندها</dt>
+        <dd>{{ data.brands }}</dd>
+        <dt>دسته‌بندی‌ها</dt>
+        <dd>{{ data.types }}</dd>
+        <dt>سفارش‌های پرداخت‌شده</dt>
+        <dd>{{ data.paidOrders }}</dd>
+      </dl>
+
+      <div class="adm-card-title" style="margin-top: 20px" *ngIf="data.inactiveProductList?.length">
+        <h2>محصولات غیرفعال</h2>
+      </div>
+      <div class="adm-order-items" *ngIf="data.inactiveProductList?.length">
+        <li *ngFor="let p of data.inactiveProductList">
+          <span>{{ p.title }}</span>
+          <a routerLink="../products" class="adm-btn ghost sm">مدیریت</a>
+        </li>
+      </div>
+    </div>
+  </div>
+</ng-container>

@@ -1,0 +1,62 @@
+<div class="admin-page">
+  <aside class="admin-side">
+    <div class="admin-brand">
+      <span class="admin-brand-mark">
+        <svg viewBox="0 0 48 26" width="30" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="14" r="8.5" />
+          <circle cx="36" cy="14" r="8.5" />
+          <path d="M20.5 12.5 Q24 9.5 27.5 12.5" />
+          <path d="M3.5 11 L1 7.5" />
+          <path d="M44.5 11 L47 7.5" />
+        </svg>
+      </span>
+      <span class="admin-brand-text">
+        <strong>MSN OPTIC</strong>
+        <small>مدیریت فروشگاه</small>
+      </span>
+    </div>
+
+    <nav class="admin-nav" aria-label="منوی مدیریت">
+      <a routerLink="dashboard" routerLinkActive="active">
+        <i class="fas fa-chart-pie"></i>
+        <span>داشبورد</span>
+      </a>
+      <a routerLink="products" routerLinkActive="active">
+        <i class="fas fa-glasses"></i>
+        <span>محصولات</span>
+      </a>
+      <a routerLink="brands" routerLinkActive="active">
+        <i class="fas fa-tags"></i>
+        <span>برندها</span>
+      </a>
+      <a routerLink="types" routerLinkActive="active">
+        <i class="fas fa-layer-group"></i>
+        <span>دسته‌بندی‌ها</span>
+      </a>
+      <a routerLink="orders" routerLinkActive="active">
+        <i class="fas fa-receipt"></i>
+        <span>سفارش‌ها</span>
+      </a>
+      <a routerLink="users" routerLinkActive="active">
+        <i class="fas fa-users"></i>
+        <span>کاربران</span>
+      </a>
+    </nav>
+
+    <div class="admin-side-foot">
+      <div class="admin-user" *ngIf="accountService.currentUser$ | async as user">
+        <span class="admin-user-ic"><i class="fas fa-user-shield"></i></span>
+        <span>
+          <strong>{{ user.displayName || 'مدیر سایت' }}</strong>
+          <small>مدیر فروشگاه</small>
+        </span>
+      </div>
+      <a routerLink="/" class="admin-side-link"><i class="fas fa-store"></i> مشاهده فروشگاه</a>
+      <button type="button" class="admin-side-link danger" (click)="logout()"><i class="fas fa-right-from-bracket"></i> خروج از حساب</button>
+    </div>
+  </aside>
+
+  <section class="admin-main">
+    <router-outlet></router-outlet>
+  </section>
+</div>

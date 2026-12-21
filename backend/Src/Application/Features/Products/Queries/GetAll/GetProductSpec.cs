@@ -70,6 +70,8 @@ public class Expression
     public static Expression<Func<Product, bool>> ExpressionSpec(GetAllProductsQuery specParams)
     {
         return x =>
+            x.IsActive
+            &&
             (string.IsNullOrEmpty(specParams.Search) || x.Title.ToLower().Contains(specParams.Search))
             &&
             (!specParams.BrandId.HasValue || x.ProductBrandId == specParams.BrandId.Value)

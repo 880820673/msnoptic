@@ -40,6 +40,7 @@
       </button>
 
       <ng-container *ngIf="currentUser$ | async as user; else guest">
+        <a *ngIf="user.roles?.includes('Admin')" routerLink="/admin" class="nav-link-btn admin-link" title="پنل مدیریت">مدیریت</a>
         <a routerLink="/profile" class="nav-link-btn user-chip" title="پروفایل">
           <span class="user-name">{{ user.displayName || 'حساب من' }}</span>
         </a>

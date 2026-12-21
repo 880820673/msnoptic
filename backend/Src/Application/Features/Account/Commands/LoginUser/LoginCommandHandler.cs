@@ -14,14 +14,16 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, UserDto>
 {
     private readonly IMapper _mapper;
     private readonly SignInManager<User> _signInManager;
+    private readonly UserManager<User> _userManager;
     private readonly IUnitOWork _unitOWork;
     private readonly ITokenService _tokenService;
 
-    public LoginCommandHandler(IMapper mapper, SignInManager<User> signInManager, IUnitOWork unitOWork,
-        ITokenService tokenService)
+    public LoginCommandHandler(IMapper mapper, SignInManager<User> signInManager, UserManager<User> userManager,
+        IUnitOWork unitOWork, ITokenService tokenService)
     {
         _mapper = mapper;
         _signInManager = signInManager;
+        _userManager = userManager;
         _unitOWork = unitOWork;
         _tokenService = tokenService;
     }
@@ -36,6 +38,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, UserDto>
         if (!result.Succeeded) throw new BadRequestEntityException("نام کاربری یا رمز عبور اشتباه است");
 
         var mapUser = _mapper.Map<UserDto>(user);
+        mapUser.Roles = (await _userManager.GetRolesAsync(user)).ToList();
         mapUser.Token = await _tokenService.CreateToken(user);
         return mapUser;
     }

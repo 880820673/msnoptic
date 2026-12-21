@@ -1,0 +1,72 @@
+<div class="adm-head">
+  <div>
+    <h1>مدیریت کاربران</h1>
+    <p>مشاهده کاربران ثبت‌نام‌شده و تعیین سطح دسترسی</p>
+  </div>
+</div>
+
+<div class="adm-card">
+  <form class="adm-toolbar" (ngSubmit)="applySearch()" style="margin-bottom: 16px">
+    <label class="adm-search">
+      <i class="fas fa-magnifying-glass"></i>
+      <input type="search" name="search" [(ngModel)]="search" placeholder="جستجو با نام، شماره همراه یا نام کاربری..." aria-label="جستجو در کاربران" />
+    </label>
+    <button type="submit" class="adm-btn ghost"><i class="fas fa-search"></i> جستجو</button>
+    <button type="button" class="adm-btn ghost" *ngIf="search" (click)="clearSearch()">پاک کردن</button>
+  </form>
+
+  <div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری کاربران...</div>
+
+  <div class="adm-empty" *ngIf="!loading && !users.length">
+    <i class="fas fa-users"></i>
+    کاربری با این مشخصات پیدا نشد.
+  </div>
+
+  <div class="adm-table-wrap" *ngIf="!loading && users.length">
+    <table class="adm-table">
+      <thead>
+        <tr>
+          <th>کاربر</th>
+          <th>شماره همراه</th>
+          <th>نقش</th>
+          <th>تعداد سفارش</th>
+          <th>تغییر دسترسی</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let user of users">
+          <td>
+            <strong>{{ user.displayName || 'بدون نام' }}</strong>
+            <small style="display: block; color: #8a7459" class="num">{{ user.userName }}</small>
+          </td>
+          <td class="num">{{ user.phoneNumber || '—' }}</td>
+          <td>
+            <span class="adm-badge" [ngClass]="isAdmin(user) ? 'admin' : ''">{{ isAdmin(user) ? 'مدیر' : 'کاربر' }}</span>
+          </td>
+          <td class="num">{{ user.ordersCount }}</td>
+          <td>
+            <button
+              *ngIf="!isAdmin(user)"
+              type="button"
+              class="adm-btn ghost sm"
+              [disabled]="savingId === user.id"
+              (click)="changeRole(user, 'Admin')"
+            >
+              <i class="fas fa-user-shield"></i> ارتقا به مدیر
+            </button>
+            <button
+              *ngIf="isAdmin(user) && user.phoneNumber !== currentUserPhone"
+              type="button"
+              class="adm-btn danger sm"
+              [disabled]="savingId === user.id"
+              (click)="changeRole(user, 'User')"
+            >
+              <i class="fas fa-user"></i> تبدیل به کاربر عادی
+            </button>
+            <span *ngIf="isAdmin(user) && user.phoneNumber === currentUserPhone" class="adm-badge">حساب شما</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

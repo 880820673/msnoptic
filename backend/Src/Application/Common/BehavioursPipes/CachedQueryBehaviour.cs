@@ -37,7 +37,8 @@ public class CachedQueryBehaviour<TRequest, TResponse> : IPipelineBehavior<TRequ
 
     private string GenerateKey()
     {
-        return IdGenerator.GenerateCacheKeyFromRequest(_httpContextAccessor.HttpContext.Request);
+        var requestKey = IdGenerator.GenerateCacheKeyFromRequest(_httpContextAccessor.HttpContext.Request);
+        return $"{CacheVersion.Current}|{requestKey}";
     }
 
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)

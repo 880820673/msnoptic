@@ -1,7 +1,10 @@
 ﻿using Application.Contracts;
+using Domain.Entities.Identity;
+using Domain.Enums;
 using Domain.Exceptions;
 using Infrastructure.Persistence.Context;
 using Infrastructure.Persistence.SeedData;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Web.Extensions;
@@ -57,6 +60,7 @@ public static class ConfigureService
         {
             await context.Database.MigrateAsync();
             await GenerateFakeData.SeedDataAsync(context, loggerFactory);
+            await EnsureAdminUserAsync(services);
         }
         catch (Exception e)
         {
@@ -83,6 +87,35 @@ public static class ConfigureService
 
         await app.RunAsync();
         return app;
+    }
+
+    private static async Task EnsureAdminUserAsync(IServiceProvider services)
+    {
+        // Default site manager account so the store admin panel is reachable out of the box.
+        const string adminPhone = "09153034355";
+        const string adminPassword = "Admin@MSN20";
+
+        var userManager = services.GetRequiredService<UserManager<User>>();
+        var roleManager = services.GetRequiredService<RoleManager<Role>>();
+        var adminRole = RoleType.Admin.ToString();
+        if (!await roleManager.RoleExistsAsync(adminRole))
+            await roleManager.CreateAsync(new Role { Id = Guid.NewGuid().ToString(), Name = adminRole, NormalizedName = adminRole.ToUpperInvariant() });
+
+        var admin = await userManager.Users.FirstOrDefaultAsync(x => x.PhoneNumber == adminPhone);
+        if (admin == null)
+        {
+            admin = new User
+            {
+                UserName = adminPhone,
+                PhoneNumber = adminPhone,
+                PhoneNumberConfirmed = true,
+                DisplayName = "مدیر سایت"
+            };
+            var created = await userManager.CreateAsync(admin, adminPassword);
+            if (!created.Succeeded) return;
+        }
+        if (!await userManager.IsInRoleAsync(admin, adminRole))
+            await userManager.AddToRoleAsync(admin, adminRole);
     }
 
     private static void ApiBehaviorOptions(WebApplicationBuilder builder)

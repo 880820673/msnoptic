@@ -29,7 +29,9 @@ export class LoginComponent implements OnInit {
     }
     this.accountService.login(<Login>this.form.value).subscribe((response) => {
       if (response) {
-        this.router.navigateByUrl(this.returnUrl);
+        const isAdmin = response.roles?.includes('Admin');
+        const target = this.returnUrl && this.returnUrl !== '/' ? this.returnUrl : isAdmin ? '/admin' : '/';
+        this.router.navigateByUrl(target);
         this.toast.success('ورود شما با موفقیت انجام شد');
       }
     });

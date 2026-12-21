@@ -11,6 +11,7 @@ public class UserDto : IMapFrom<User>
     public string Token { get; set; }
     public string NationalCode { get; set; }
     public string DisplayName { get; set; }
+    public List<string> Roles { get; set; } = new();
 
     public void Mapping(Profile profile)
     {
