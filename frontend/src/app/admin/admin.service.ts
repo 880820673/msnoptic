@@ -3,6 +3,13 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from 'src/environments/environment';
 
+export interface IAdminProductImage {
+  id: number;
+  image: string;
+  imageUrl: string;
+  sortOrder: number;
+}
+
 export interface IAdminProduct {
   id: number;
   title: string;
@@ -21,6 +28,9 @@ export interface IAdminProduct {
   isActive: boolean;
   isDelete: boolean;
   created?: string;
+  productTypeIds?: number[];
+  productTypeTitles?: string[];
+  gallery?: IAdminProductImage[];
 }
 
 export interface IAdminProductRequest {
@@ -35,6 +45,8 @@ export interface IAdminProductRequest {
   manageStock: boolean;
   stockQuantity: number | null;
   isActive: boolean;
+  productTypeIds: number[];
+  galleryImages: string[];
 }
 
 export type AdminProductStatus = 'all' | 'active' | 'inactive' | 'trash';

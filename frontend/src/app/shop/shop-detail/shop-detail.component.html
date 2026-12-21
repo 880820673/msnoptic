@@ -5,29 +5,47 @@
   </a>
 
   <div class="detail-grid">
-    <div class="detail-media" [class.mode-3d]="view3d" appReveal="mask">
-      <img *ngIf="!view3d" [src]="product.pictureUrl" [alt]="product.title" appParallax="16" />
-      <app-glasses-3d
-        *ngIf="view3d"
-        class="detail-viewer"
-        [productId]="product.id"
-        variant="viewer"
-        [showBadge]="false"
-        [showHint]="false"
-        [showLensToggle]="true"
-      ></app-glasses-3d>
-      <span class="detail-brand">{{ product.productBrand }}</span>
-      <span class="detail-type" *ngIf="!view3d">{{ product.productType }}</span>
-      <span class="detail-original" *ngIf="!view3d"><span class="fas fa-circle-check"></span> اورجینال با ضمانت اصالت</span>
+    <div class="detail-gallery" appReveal="mask">
+      <div class="detail-media" [class.mode-3d]="view3d">
+        <img *ngIf="!view3d" [src]="activeImage" [alt]="product.title" appParallax="16" />
+        <app-glasses-3d
+          *ngIf="view3d"
+          class="detail-viewer"
+          [productId]="product.id"
+          variant="viewer"
+          [showBadge]="false"
+          [showHint]="false"
+          [showLensToggle]="true"
+        ></app-glasses-3d>
+        <span class="detail-brand">{{ product.productBrand }}</span>
+        <span class="detail-type" *ngIf="!view3d">{{ product.productType }}</span>
+        <span class="detail-original" *ngIf="!view3d"><span class="fas fa-circle-check"></span> اورجینال با ضمانت اصالت</span>
 
-      <div class="media-mode" role="tablist" aria-label="نوع نمایش تصویر محصول">
-        <button type="button" role="tab" [class.active]="!view3d" [attr.aria-selected]="!view3d" (click)="view3d = false">
-          <span class="far fa-image"></span>
-          عکس محصول
-        </button>
-        <button type="button" role="tab" [class.active]="view3d" [attr.aria-selected]="view3d" (click)="view3d = true">
-          <span class="fas fa-cube"></span>
-          نمای سه‌بعدی
+        <div class="media-mode" role="tablist" aria-label="نوع نمایش تصویر محصول">
+          <button type="button" role="tab" [class.active]="!view3d" [attr.aria-selected]="!view3d" (click)="view3d = false">
+            <span class="far fa-image"></span>
+            عکس محصول
+          </button>
+          <button type="button" role="tab" [class.active]="view3d" [attr.aria-selected]="view3d" (click)="view3d = true">
+            <span class="fas fa-cube"></span>
+            نمای سه‌بعدی
+          </button>
+        </div>
+      </div>
+
+      <div class="detail-thumbs" *ngIf="galleryImages.length > 1 && !view3d" role="tablist" aria-label="تصاویر محصول">
+        <button
+          type="button"
+          class="detail-thumb"
+          role="tab"
+          *ngFor="let img of galleryImages; let i = index"
+          [class.active]="i === activeImageIndex"
+          [attr.aria-selected]="i === activeImageIndex"
+          [attr.aria-label]="'نمایش تصویر ' + (i + 1) + ' از ' + galleryImages.length"
+          (click)="selectImage(i)"
+        >
+          <img [src]="img" [alt]="product.title + ' — تصویر ' + (i + 1)" loading="lazy" />
+          <span class="detail-thumb-no num">{{ i + 1 }}</span>
         </button>
       </div>
     </div>
@@ -116,7 +134,7 @@
         </div>
         <div class="spec">
           <span>دسته‌بندی</span>
-          <strong>{{ product.productType }}</strong>
+          <strong>{{ categoryTitles }}</strong>
         </div>
         <div class="spec">
           <span>کد محصول</span>

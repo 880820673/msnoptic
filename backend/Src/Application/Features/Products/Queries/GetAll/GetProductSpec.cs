@@ -12,6 +12,9 @@ public class GetProductSpec : BaseSpecification<Product>
         //include
         AddInclude(x => x.ProductBrand);
         AddInclude(x => x.ProductType);
+        AddInclude(x => x.ProductImages);
+        AddInclude(x => x.ProductTypeMappings);
+        AddIncludeString("ProductTypeMappings.ProductType");
         //sort
         if (specParams.TypeSort == TypeSort.Desc)
             switch (specParams.Sort)
@@ -54,6 +57,9 @@ public class GetProductSpec : BaseSpecification<Product>
     {
         AddInclude(x => x.ProductBrand);
         AddInclude(x => x.ProductType);
+        AddInclude(x => x.ProductImages);
+        AddInclude(x => x.ProductTypeMappings);
+        AddIncludeString("ProductTypeMappings.ProductType");
     }
 }
 
@@ -76,7 +82,8 @@ public class Expression
             &&
             (!specParams.BrandId.HasValue || x.ProductBrandId == specParams.BrandId.Value)
             &&
-            (!specParams.TypeId.HasValue || x.ProductTypeId == specParams.TypeId.Value)
+            (!specParams.TypeId.HasValue || x.ProductTypeId == specParams.TypeId.Value ||
+             x.ProductTypeMappings.Any(m => m.ProductTypeId == specParams.TypeId.Value))
             &&
             (!specParams.MinPrice.HasValue || x.Price >= specParams.MinPrice.Value)
             &&

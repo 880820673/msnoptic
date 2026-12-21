@@ -202,6 +202,61 @@
                 </div>
               </div>
             </div>
+
+            <div class="adm-field">
+              <label>گالری تصاویر محصول</label>
+              <div class="adm-gallery-head">
+                <p class="adm-upload-hint">
+                  تا {{ maxGallery }} تصویر اضافه (جدا از تصویر شاخص) می‌توانید بارگذاری کنید. تصویر شاخص در کارت محصول و ابتدای گالری صفحهٔ محصول نمایش داده می‌شود و بقیه تصاویر در زیر آن قرار می‌گیرند.
+                </p>
+                <div class="adm-upload-actions">
+                  <button
+                    type="button"
+                    class="adm-btn ghost"
+                    [disabled]="galleryUploading || gallery.length >= maxGallery"
+                    (click)="galleryInput.click()"
+                  >
+                    <i class="fas" [ngClass]="galleryUploading ? 'fa-spinner fa-spin' : 'fa-images'"></i>
+                    {{ galleryUploading ? 'در حال آپلود...' : 'افزودن تصویر به گالری' }}
+                  </button>
+                  <input
+                    #galleryInput
+                    id="pe-gallery-file"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    multiple
+                    hidden
+                    (change)="onGallerySelected($event)"
+                    [disabled]="galleryUploading"
+                  />
+                </div>
+              </div>
+              <p class="adm-upload-error" *ngIf="galleryError"><i class="fas fa-circle-exclamation"></i> {{ galleryError }}</p>
+              <div class="adm-gallery-empty" *ngIf="!gallery.length && !galleryUploading">
+                <i class="fas fa-images"></i>
+                <span>هنوز تصویری در گالری نیست. می‌توانید چند تصویر را هم‌زمان انتخاب کنید ({{ gallery.length }} از {{ maxGallery }}).</span>
+              </div>
+              <ul class="adm-gallery-grid" *ngIf="gallery.length">
+                <li class="adm-gallery-item" *ngFor="let img of gallery; let i = index">
+                  <span class="adm-gallery-thumb">
+                    <img [src]="img.imageUrl" [alt]="'تصویر گالری ' + (i + 1)" />
+                  </span>
+                  <span class="adm-gallery-no num">{{ i + 1 }}</span>
+                  <div class="adm-gallery-tools">
+                    <button type="button" class="adm-gallery-btn" (click)="moveGalleryImage(i, -1)" [disabled]="i === 0" aria-label="انتقال تصویر به قبل" title="انتقال به قبل">
+                      <i class="fas fa-arrow-right"></i>
+                    </button>
+                    <button type="button" class="adm-gallery-btn" (click)="moveGalleryImage(i, 1)" [disabled]="i === gallery.length - 1" aria-label="انتقال تصویر به بعد" title="انتقال به بعد">
+                      <i class="fas fa-arrow-left"></i>
+                    </button>
+                    <button type="button" class="adm-gallery-btn danger" (click)="removeGalleryImage(i)" aria-label="حذف تصویر از گالری" title="حذف از گالری">
+                      <i class="fas fa-trash"></i>
+                    </button>
+                  </div>
+                </li>
+              </ul>
+              <small class="adm-hint" *ngIf="gallery.length">تعداد تصاویر گالری: {{ gallery.length }} از {{ maxGallery }} — ترتیب نمایش در صفحهٔ محصول با دکمه‌های روی هر تصویر قابل تغییر است.</small>
+            </div>
           </div>
 
           <!-- دسته‌بندی -->
@@ -218,14 +273,29 @@
               </div>
 
               <div class="adm-field">
-                <label for="pe-type">دسته‌بندی *</label>
+                <label for="pe-type">دسته‌بندی اصلی *</label>
                 <select id="pe-type" class="adm-select" [class.invalid]="fieldInvalid('productTypeId')" formControlName="productTypeId">
                   <option [ngValue]="null" disabled>انتخاب دسته‌بندی</option>
                   <option *ngFor="let t of types" [ngValue]="t.id">{{ t.title }}</option>
                 </select>
-                <small class="adm-hint">دسته‌بندی محصول (مثلاً عینک آفتابی زنانه) برای فیلترهای فروشگاه.</small>
+                <small class="adm-hint">دسته‌بندی اصلی محصول (مثلاً عینک آفتابی زنانه) که در کارت محصول و مرتب‌سازی نمایش داده می‌شود.</small>
                 <small class="adm-error" *ngIf="fieldInvalid('productTypeId')">انتخاب دسته‌بندی الزامی است.</small>
               </div>
+            </div>
+
+            <div class="adm-field adm-cat-extra">
+              <label>دسته‌بندی‌های دیگر (چند انتخابی)</label>
+              <p class="adm-hint">می‌توانید محصول را در چند دسته‌بندی قرار دهید؛ محصول در فیلتر همهٔ دسته‌های انتخاب‌شده نمایش داده می‌شود.</p>
+              <div class="adm-cat-checks" role="group" aria-label="دسته‌بندی‌های دیگر محصول">
+                <label class="adm-cat-check" *ngFor="let t of availableExtraTypes" [class.checked]="isExtraTypeSelected(t.id)">
+                  <input type="checkbox" [checked]="isExtraTypeSelected(t.id)" (change)="toggleExtraType(t.id, $any($event.target).checked)" />
+                  <span>{{ t.title }}</span>
+                </label>
+                <small class="adm-hint" *ngIf="!availableExtraTypes.length">ابتدا دسته‌بندی اصلی را انتخاب کنید.</small>
+              </div>
+              <small class="adm-hint" *ngIf="(form.get('extraTypeIds')?.value?.length || 0) > 0">
+                {{ form.get('extraTypeIds')?.value?.length }} دستهٔ دیگر نیز انتخاب شده است.
+              </small>
             </div>
           </div>
         </div>
@@ -258,10 +328,14 @@
           <dd>{{ stockPreview }}</dd>
           <dt>تصویر</dt>
           <dd>{{ previewUrl ? 'انتخاب شده' : 'بدون تصویر' }}</dd>
+          <dt>گالری</dt>
+          <dd>{{ gallery.length ? gallery.length + ' تصویر' : 'بدون گالری' }}</dd>
+          <dt>دسته‌بندی‌ها</dt>
+          <dd>{{ 1 + (form.get('extraTypeIds')?.value?.length || 0) }} دسته</dd>
         </dl>
 
         <div class="adm-publish-actions">
-          <button type="submit" class="adm-btn primary" [disabled]="saving || uploading || product?.isDelete">
+          <button type="submit" class="adm-btn primary" [disabled]="saving || uploading || galleryUploading || product?.isDelete">
             <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
             {{ saving ? 'در حال ذخیره...' : (isEdit ? 'ذخیره تغییرات' : 'انتشار محصول') }}
           </button>

@@ -2,10 +2,12 @@ import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
+import { forkJoin } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { AdminService, IAdminProduct, IAdminProductRequest, IAdminTaxonomy } from '../admin.service';
 
 type EditorTab = 'general' | 'price' | 'stock' | 'images' | 'category';
+type GalleryImage = { image: string; imageUrl: string };
 
 @Component({
   standalone: false,
@@ -23,6 +25,10 @@ export class ProductEditorComponent implements OnInit {
   uploading = false;
   uploadError = '';
   previewUrl = '';
+  gallery: GalleryImage[] = [];
+  galleryUploading = false;
+  galleryError = '';
+  readonly maxGallery = 10;
   activeTab: EditorTab = 'general';
   confirmTrash = false;
   form: FormGroup;
@@ -53,6 +59,7 @@ export class ProductEditorComponent implements OnInit {
       stockQuantity: [{ value: null as number | null, disabled: true }, [Validators.min(0)]],
       productBrandId: [null as number | null, Validators.required],
       productTypeId: [null as number | null, Validators.required],
+      extraTypeIds: [[] as number[]],
       pictureUrl: [''],
       isActive: [true]
     });
@@ -75,6 +82,13 @@ export class ProductEditorComponent implements OnInit {
       this.refresh();
     });
 
+    this.form.get('productTypeId')?.valueChanges.subscribe((primary) => {
+      const extra = this.form.get('extraTypeIds');
+      const current: number[] = extra?.value || [];
+      const next = current.filter((id) => Number(id) !== Number(primary));
+      if (next.length !== current.length) extra?.setValue(next, { emitEvent: false });
+    });
+
     this.loadLookups();
     if (this.editingId) {
       this.loadProduct(this.editingId);
@@ -91,6 +105,27 @@ export class ProductEditorComponent implements OnInit {
     if (!this.form.get('manageStock')?.value) return 'بدون پیگیری موجودی';
     const qty = Number(this.form.get('stockQuantity')?.value ?? 0);
     return qty > 0 ? `${qty} عدد در انبار` : 'موجودی صفر (ناموجود)';
+  }
+
+  get availableExtraTypes(): IAdminTaxonomy[] {
+    const primary = this.form.get('productTypeId')?.value;
+    return this.types.filter((t) => Number(t.id) !== Number(primary));
+  }
+
+  isExtraTypeSelected(id: number): boolean {
+    const list: number[] = this.form.get('extraTypeIds')?.value || [];
+    return list.some((x) => Number(x) === Number(id));
+  }
+
+  toggleExtraType(id: number, checked: boolean): void {
+    const ctrl = this.form.get('extraTypeIds');
+    const current: number[] = [...(ctrl?.value || [])];
+    const next = checked
+      ? Array.from(new Set([...current, Number(id)]))
+      : current.filter((x) => Number(x) !== Number(id));
+    ctrl?.setValue(next);
+    ctrl?.markAsDirty();
+    this.refresh();
   }
 
   private refresh(): void {
@@ -134,10 +169,16 @@ export class ProductEditorComponent implements OnInit {
           stockQuantity: { value: p.manageStock ? (p.stockQuantity ?? 0) : 0, disabled: !p.manageStock },
           productBrandId: p.productBrandId,
           productTypeId: p.productTypeId,
+          extraTypeIds: (p.productTypeIds || []).filter((id) => id !== p.productTypeId),
           pictureUrl: p.pictureUrl || '',
           isActive: p.isActive
         });
         this.previewUrl = p.imageUrl || this.imageForPicture(p.pictureUrl || '');
+        this.gallery = (p.gallery || []).map((g) => ({
+          image: g.image,
+          imageUrl: g.imageUrl || this.imageForPicture(g.image)
+        }));
+        this.galleryError = '';
         this.loading = false;
         this.refresh();
       },
@@ -226,8 +267,76 @@ export class ProductEditorComponent implements OnInit {
     this.uploadError = '';
   }
 
+  onGallerySelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files || []);
+    input.value = '';
+    if (!files.length || this.galleryUploading) return;
+    this.galleryError = '';
+    const room = this.maxGallery - this.gallery.length;
+    if (room <= 0) {
+      this.toast.warning(`حداکثر ${this.maxGallery} تصویر برای گالری محصول مجاز است`);
+      this.refresh();
+      return;
+    }
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+    for (const file of files) {
+      const extOk = /\.(jpe?g|png|webp|gif)$/i.test(file.name);
+      if (!allowedTypes.includes(file.type) && !extOk) {
+        this.galleryError = 'فرمت تصاویر گالری باید JPG، PNG، WebP یا GIF باشد';
+        this.refresh();
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        this.galleryError = 'حجم هر تصویر گالری نباید بیشتر از ۵ مگابایت باشد';
+        this.refresh();
+        return;
+      }
+    }
+    const selected = files.slice(0, room);
+    if (files.length > room) {
+      this.toast.warning(`فقط ${room} تصویر اول اضافه شد؛ ظرفیت گالری ${this.maxGallery} تصویر است`);
+    }
+    this.galleryUploading = true;
+    this.refresh();
+    forkJoin(selected.map((file) => this.admin.uploadProductImage(file))).subscribe({
+      next: (results) => {
+        this.galleryUploading = false;
+        results.forEach((res) => {
+          this.gallery.push({
+            image: res.pictureUrl,
+            imageUrl: res.imageUrl || this.imageForPicture(res.pictureUrl)
+          });
+        });
+        this.refresh();
+      },
+      error: () => {
+        this.galleryUploading = false;
+        this.galleryError = 'آپلود تصویر گالری ناموفق بود؛ دوباره تلاش کنید';
+        this.refresh();
+      }
+    });
+  }
+
+  removeGalleryImage(index: number): void {
+    if (index < 0 || index >= this.gallery.length) return;
+    this.gallery.splice(index, 1);
+    this.galleryError = '';
+    this.refresh();
+  }
+
+  moveGalleryImage(index: number, direction: -1 | 1): void {
+    const target = index + direction;
+    if (index < 0 || index >= this.gallery.length || target < 0 || target >= this.gallery.length) return;
+    const tmp = this.gallery[index];
+    this.gallery[index] = this.gallery[target];
+    this.gallery[target] = tmp;
+    this.galleryError = '';
+    this.refresh();
+  }
+
   submit(): void {
-    if (this.saving || this.uploading) return;
+    if (this.saving || this.uploading || this.galleryUploading) return;
     if (this.product?.isDelete) {
       this.toast.warning('این محصول در سطل زباله است؛ ابتدا آن را بازیابی کنید');
       return;
@@ -241,18 +350,22 @@ export class ProductEditorComponent implements OnInit {
     }
 
     const raw = this.form.getRawValue();
+    const primaryTypeId = Number(raw.productTypeId);
+    const extraTypeIds: number[] = (raw.extraTypeIds || []).map((x: number) => Number(x));
     const body: IAdminProductRequest = {
       title: (raw.title || '').trim(),
       price: Number(raw.price),
       pictureUrl: raw.pictureUrl || '',
-      productTypeId: Number(raw.productTypeId),
+      productTypeId: primaryTypeId,
       productBrandId: Number(raw.productBrandId),
       description: raw.description || '',
       summary: raw.summary || '',
       sku: (raw.sku || '').trim(),
       manageStock: !!raw.manageStock,
       stockQuantity: raw.manageStock ? Math.max(0, Number(raw.stockQuantity ?? 0)) : null,
-      isActive: !!raw.isActive
+      isActive: !!raw.isActive,
+      productTypeIds: [primaryTypeId, ...extraTypeIds.filter((id: number) => id !== primaryTypeId)],
+      galleryImages: this.gallery.map((g) => g.image)
     };
 
     this.saving = true;

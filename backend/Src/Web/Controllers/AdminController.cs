@@ -17,6 +17,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Web.Controllers;
 
+public class AdminProductGalleryDto
+{
+    public int Id { get; set; }
+    public string Image { get; set; }
+    public string ImageUrl { get; set; }
+    public int SortOrder { get; set; }
+}
+
 public class AdminProductDto
 {
     public int Id { get; set; }
@@ -36,6 +44,9 @@ public class AdminProductDto
     public bool IsActive { get; set; }
     public bool IsDelete { get; set; }
     public DateTime Created { get; set; }
+    public List<int> ProductTypeIds { get; set; } = new();
+    public List<string> ProductTypeTitles { get; set; } = new();
+    public List<AdminProductGalleryDto> Gallery { get; set; } = new();
 }
 
 public class AdminProductRequest
@@ -51,6 +62,10 @@ public class AdminProductRequest
     public bool ManageStock { get; set; }
     public int? StockQuantity { get; set; }
     public bool IsActive { get; set; } = true;
+    /// <summary>Optional multi-category selection; falls back to [ProductTypeId] when empty.</summary>
+    public List<int>? ProductTypeIds { get; set; }
+    /// <summary>Optional ordered gallery image file names (cover stays PictureUrl).</summary>
+    public List<string>? GalleryImages { get; set; }
 }
 
 public class AdminProductBulkRequest
@@ -283,7 +298,10 @@ public class AdminController : ControllerBase
             trash = await all.CountAsync(x => x.IsDelete, ct)
         };
 
-        var query = all.Include(x => x.ProductBrand).Include(x => x.ProductType).AsQueryable();
+        var query = all.Include(x => x.ProductBrand).Include(x => x.ProductType)
+            .Include(x => x.ProductTypeMappings).ThenInclude(m => m.ProductType)
+            .Include(x => x.ProductImages)
+            .AsQueryable();
 
         query = (status ?? "all").ToLowerInvariant() switch
         {
@@ -302,7 +320,9 @@ public class AdminController : ControllerBase
         }
 
         if (brandId is > 0) query = query.Where(x => x.ProductBrandId == brandId.Value);
-        if (typeId is > 0) query = query.Where(x => x.ProductTypeId == typeId.Value);
+        if (typeId is > 0)
+            query = query.Where(x => x.ProductTypeId == typeId.Value ||
+                                     x.ProductTypeMappings.Any(m => m.ProductTypeId == typeId.Value));
 
         var desc = string.Equals(direction, "desc", StringComparison.OrdinalIgnoreCase);
         query = (sort ?? "date").ToLowerInvariant() switch
@@ -316,31 +336,12 @@ public class AdminController : ControllerBase
         };
 
         var total = await query.CountAsync(ct);
-        var items = await query
+        var entities = await query
             .Skip((pageIndex - 1) * pageSize)
             .Take(pageSize)
-            .Select(x => new AdminProductDto
-            {
-                Id = x.Id,
-                Title = x.Title,
-                Price = x.Price,
-                PictureUrl = x.PictureUrl,
-                ProductTypeId = x.ProductTypeId,
-                ProductBrandId = x.ProductBrandId,
-                ProductType = x.ProductType.Title,
-                ProductBrand = x.ProductBrand.Title,
-                Description = x.Description,
-                Summary = x.Summary,
-                Sku = x.Sku,
-                ManageStock = x.ManageStock,
-                StockQuantity = x.StockQuantity,
-                IsActive = x.IsActive,
-                IsDelete = x.IsDelete,
-                Created = x.Created
-            })
             .ToListAsync(ct);
 
-        items.ForEach(x => x.ImageUrl = ImageUrl(x.PictureUrl));
+        var items = entities.Select(ToAdminProductDto).ToList();
         return Ok(new { pageIndex, pageSize, total, counts, items });
     }
 
@@ -350,10 +351,40 @@ public class AdminController : ControllerBase
         var product = await _db.Products.IgnoreQueryFilters().AsNoTracking()
             .Include(x => x.ProductBrand)
             .Include(x => x.ProductType)
+            .Include(x => x.ProductTypeMappings).ThenInclude(m => m.ProductType)
+            .Include(x => x.ProductImages)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
         if (product == null) throw new NotFoundEntityException("محصول مورد نظر یافت نشد");
 
-        return Ok(new AdminProductDto
+        return Ok(ToAdminProductDto(product));
+    }
+
+    private AdminProductDto ToAdminProductDto(Product product)
+    {
+        var mappings = product.ProductTypeMappings ?? new List<ProductProductType>();
+        var ordered = mappings
+            .OrderBy(m => m.ProductTypeId == product.ProductTypeId ? 0 : 1)
+            .ThenBy(m => m.ProductTypeId)
+            .ToList();
+        var typeIds = ordered.Count > 0
+            ? ordered.Select(m => m.ProductTypeId).ToList()
+            : new List<int> { product.ProductTypeId };
+        var typeTitles = ordered.Count > 0
+            ? ordered.Select(m => m.ProductType?.Title).Where(t => !string.IsNullOrWhiteSpace(t)).ToList()
+            : new List<string> { product.ProductType?.Title };
+        var gallery = (product.ProductImages ?? new List<ProductImage>())
+            .Where(g => g != null && !string.IsNullOrWhiteSpace(g.Image))
+            .OrderBy(g => g.SortOrder).ThenBy(g => g.Id)
+            .Select(g => new AdminProductGalleryDto
+            {
+                Id = g.Id,
+                Image = g.Image,
+                ImageUrl = ImageUrl(g.Image),
+                SortOrder = g.SortOrder
+            })
+            .ToList();
+
+        return new AdminProductDto
         {
             Id = product.Id,
             Title = product.Title,
@@ -371,22 +402,27 @@ public class AdminController : ControllerBase
             StockQuantity = product.StockQuantity,
             IsActive = product.IsActive,
             IsDelete = product.IsDelete,
-            Created = product.Created
-        });
+            Created = product.Created,
+            ProductTypeIds = typeIds,
+            ProductTypeTitles = typeTitles,
+            Gallery = gallery
+        };
     }
 
     [HttpPost("products")]
     public async Task<IActionResult> CreateProduct([FromBody] AdminProductRequest request, CancellationToken ct)
     {
         ValidateProduct(request);
-        await ValidateProductLookups(request, ct);
+        var typeIds = NormalizeTypeIds(request);
+        var gallery = NormalizeGallery(request);
+        await ValidateProductLookups(request, typeIds, ct);
 
         var product = new Product
         {
             Title = request.Title.Trim(),
             Price = request.Price,
             PictureUrl = (request.PictureUrl ?? string.Empty).Trim(),
-            ProductTypeId = request.ProductTypeId,
+            ProductTypeId = typeIds[0],
             ProductBrandId = request.ProductBrandId,
             Description = request.Description?.Trim(),
             Summary = request.Summary?.Trim(),
@@ -395,7 +431,9 @@ public class AdminController : ControllerBase
             StockQuantity = request.ManageStock ? Math.Max(0, request.StockQuantity ?? 0) : null,
             IsActive = request.IsActive,
             Created = DateTime.Now,
-            CreatedBy = CurrentUserId
+            CreatedBy = CurrentUserId,
+            ProductTypeMappings = typeIds.Select(tid => new ProductProductType { ProductTypeId = tid }).ToList(),
+            ProductImages = gallery.Select((img, idx) => new ProductImage { Image = img, SortOrder = idx + 1 }).ToList()
         };
         _db.Products.Add(product);
         await _db.SaveChangesAsync(ct);
@@ -407,16 +445,21 @@ public class AdminController : ControllerBase
     public async Task<IActionResult> UpdateProduct(int id, [FromBody] AdminProductRequest request, CancellationToken ct)
     {
         ValidateProduct(request);
-        var product = await _db.Products.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var typeIds = NormalizeTypeIds(request);
+        var gallery = NormalizeGallery(request);
+        var product = await _db.Products.IgnoreQueryFilters()
+            .Include(x => x.ProductTypeMappings)
+            .Include(x => x.ProductImages)
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
         if (product == null) throw new NotFoundEntityException("محصول مورد نظر یافت نشد");
         if (product.IsDelete)
             throw new BadRequestEntityException("این محصول در سطل زباله است؛ ابتدا آن را بازیابی کنید");
-        await ValidateProductLookups(request, ct);
+        await ValidateProductLookups(request, typeIds, ct);
 
         product.Title = request.Title.Trim();
         product.Price = request.Price;
         product.PictureUrl = (request.PictureUrl ?? string.Empty).Trim();
-        product.ProductTypeId = request.ProductTypeId;
+        product.ProductTypeId = typeIds[0];
         product.ProductBrandId = request.ProductBrandId;
         product.Description = request.Description?.Trim();
         product.Summary = request.Summary?.Trim();
@@ -424,6 +467,17 @@ public class AdminController : ControllerBase
         product.ManageStock = request.ManageStock;
         product.StockQuantity = request.ManageStock ? Math.Max(0, request.StockQuantity ?? 0) : null;
         product.IsActive = request.IsActive;
+
+        var removedMappings = product.ProductTypeMappings
+            .Where(m => !typeIds.Contains(m.ProductTypeId)).ToList();
+        foreach (var map in removedMappings) product.ProductTypeMappings.Remove(map);
+        foreach (var tid in typeIds.Where(tid => product.ProductTypeMappings.All(m => m.ProductTypeId != tid)))
+            product.ProductTypeMappings.Add(new ProductProductType { ProductId = product.Id, ProductTypeId = tid });
+
+        product.ProductImages.Clear();
+        for (var i = 0; i < gallery.Count; i++)
+            product.ProductImages.Add(new ProductImage { ProductId = product.Id, Image = gallery[i], SortOrder = i + 1 });
+
         product.LastModified = DateTime.Now;
         product.LastModifiedBy = CurrentUserId;
         await _db.SaveChangesAsync(ct);
@@ -462,15 +516,18 @@ public class AdminController : ControllerBase
     [HttpDelete("products/{id:int}/permanent")]
     public async Task<IActionResult> DeleteProductPermanently(int id, CancellationToken ct)
     {
-        var product = await _db.Products.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var product = await _db.Products.IgnoreQueryFilters()
+            .Include(x => x.ProductImages)
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
         if (product == null) throw new NotFoundEntityException("محصول مورد نظر یافت نشد");
         if (!product.IsDelete)
             throw new BadRequestEntityException("برای حذف همیشگی، ابتدا محصول را به سطل زباله منتقل کنید");
 
-        var pictureUrl = product.PictureUrl;
+        var pictures = new List<string> { product.PictureUrl };
+        pictures.AddRange(product.ProductImages.Select(x => x.Image));
         _db.Products.Remove(product);
         await _db.SaveChangesAsync(ct);
-        TryDeleteUploadedImage(pictureUrl);
+        pictures.ForEach(TryDeleteUploadedImage);
         CacheVersion.Bump();
         return Ok(new { id });
     }
@@ -486,7 +543,9 @@ public class AdminController : ControllerBase
         var allowed = new[] { "trash", "restore", "delete", "activate", "deactivate" };
         if (!allowed.Contains(action)) throw new BadRequestEntityException("عملیات گروهی نامعتبر است");
 
-        var products = await _db.Products.IgnoreQueryFilters().Where(x => ids.Contains(x.Id)).ToListAsync(ct);
+        var products = await _db.Products.IgnoreQueryFilters()
+            .Include(x => x.ProductImages)
+            .Where(x => ids.Contains(x.Id)).ToListAsync(ct);
         if (products.Count == 0) throw new NotFoundEntityException("محصولی برای این عملیات یافت نشد");
 
         var affected = 0;
@@ -514,6 +573,7 @@ public class AdminController : ControllerBase
                 case "delete" when product.IsDelete:
                     _db.Products.Remove(product);
                     pictures.Add(product.PictureUrl);
+                    pictures.AddRange(product.ProductImages.Select(x => x.Image));
                     affected++;
                     break;
             }
@@ -531,12 +591,48 @@ public class AdminController : ControllerBase
         return Ok(new { affected, action });
     }
 
-    private async Task ValidateProductLookups(AdminProductRequest request, CancellationToken ct)
+    private async Task ValidateProductLookups(AdminProductRequest request, List<int> typeIds, CancellationToken ct)
     {
-        if (!await _db.ProductType.AnyAsync(x => x.Id == request.ProductTypeId, ct))
+        var matchedTypes = await _db.ProductType.CountAsync(x => typeIds.Contains(x.Id), ct);
+        if (matchedTypes != typeIds.Count)
             throw new BadRequestEntityException("دسته‌بندی انتخاب‌شده معتبر نیست");
         if (!await _db.ProductBrand.AnyAsync(x => x.Id == request.ProductBrandId, ct))
             throw new BadRequestEntityException("برند انتخاب‌شده معتبر نیست");
+    }
+
+    /// <summary>Resolves the ordered category list (primary first) from the optional multi-category request.</summary>
+    private static List<int> NormalizeTypeIds(AdminProductRequest request)
+    {
+        if (request.ProductTypeId <= 0)
+            throw new BadRequestEntityException("دسته‌بندی انتخاب‌شده معتبر نیست");
+        var typeIds = (request.ProductTypeIds ?? new List<int>()).Where(x => x > 0).Distinct().ToList();
+        // The primary category always leads the list, regardless of the order sent by the client.
+        typeIds.Remove(request.ProductTypeId);
+        typeIds.Insert(0, request.ProductTypeId);
+        if (typeIds.Count > 10)
+            throw new BadRequestEntityException("حداکثر ۱۰ دسته‌بندی را می‌توان برای یک محصول انتخاب کرد");
+        return typeIds;
+    }
+
+    /// <summary>Validates and cleans the optional gallery image list (cover image excluded, duplicates removed).</summary>
+    private static List<string> NormalizeGallery(AdminProductRequest request)
+    {
+        var cover = (request.PictureUrl ?? string.Empty).Trim();
+        var result = new List<string>();
+        foreach (var raw in request.GalleryImages ?? new List<string>())
+        {
+            var image = (raw ?? string.Empty).Trim();
+            if (image.Length == 0) continue;
+            if (image.Length > 100)
+                throw new BadRequestEntityException("نام فایل تصویر گالری حداکثر ۱۰۰ کاراکتر است");
+            if (image.Contains("..") || image.Contains("/") || image.Contains("\\"))
+                throw new BadRequestEntityException("نام فایل تصویر گالری نامعتبر است");
+            if (image == cover) continue;
+            if (!result.Contains(image)) result.Add(image);
+        }
+        if (result.Count > 10)
+            throw new BadRequestEntityException("حداکثر ۱۰ تصویر می‌توانید در گالری محصول قرار دهید");
+        return result;
     }
 
     private static string NormalizeSku(string sku)
@@ -648,7 +744,8 @@ public class AdminController : ControllerBase
                 x.Summary,
                 x.Description,
                 x.IsActive,
-                productsCount = _db.Products.Count(p => p.ProductTypeId == x.Id)
+                productsCount = _db.Products.Count(p => p.ProductTypeId == x.Id ||
+                                                        p.ProductTypeMappings.Any(m => m.ProductTypeId == x.Id))
             })
             .ToListAsync(ct);
         return Ok(items);
@@ -695,7 +792,8 @@ public class AdminController : ControllerBase
     {
         var type = await _db.ProductType.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (type == null) throw new NotFoundEntityException("دسته‌بندی مورد نظر یافت نشد");
-        if (await _db.Products.AnyAsync(x => x.ProductTypeId == id, ct))
+        if (await _db.Products.AnyAsync(x => x.ProductTypeId == id ||
+                                             x.ProductTypeMappings.Any(m => m.ProductTypeId == id), ct))
             throw new BadRequestEntityException("ابتدا محصولات این دسته‌بندی را حذف یا به دسته‌بندی دیگری منتقل کنید");
         type.IsDelete = true;
         type.LastModified = DateTime.Now;

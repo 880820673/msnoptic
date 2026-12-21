@@ -21,6 +21,9 @@ public class SpecificationEvaluator<T> where T : BaseEntity
         if (specification.Includes.Any())
             query = specification.Includes.Aggregate(query, (current, value) => current.Include(value));
 
+        if (specification.IncludeStrings.Any())
+            query = specification.IncludeStrings.Aggregate(query, (current, value) => current.Include(value));
+
         if (specification.IsPagingEnabled)
             query = query.Skip(specification.Skip).Take(specification.Take);
 

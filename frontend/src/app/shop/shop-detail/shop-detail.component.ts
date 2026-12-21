@@ -24,6 +24,7 @@ export class ShopDetailComponent implements OnInit {
   loading = true;
   adding = false;
   view3d = false;
+  activeImageIndex = 0;
 
   stars = [1, 2, 3, 4, 5];
   reviews: IProductReview[] = [];
@@ -61,11 +62,55 @@ export class ShopDetailComponent implements OnInit {
     this.loadProduct();
   }
 
+  /** Cover image first, followed by the additional gallery images. */
+  get galleryImages(): string[] {
+    if (!this.product) return [];
+    const list = [this.product.pictureUrl, ...(this.product.images || [])]
+      .map((x) => (x || '').trim())
+      .filter((x) => x.length > 0);
+    return Array.from(new Set(list));
+  }
+
+  get activeImage(): string {
+    const list = this.galleryImages;
+    if (!list.length) return '';
+    const index = Math.min(Math.max(this.activeImageIndex, 0), list.length - 1);
+    return list[index];
+  }
+
+  /** All category titles of the product (primary first), joined for the spec table. */
+  get categoryTitles(): string {
+    if (!this.product) return '';
+    const titles = (this.product.productTypes || [])
+      .map((t) => (t?.title || '').trim())
+      .filter((t) => t.length > 0);
+    if (titles.length) return Array.from(new Set(titles)).join('، ');
+    return this.product.productType || '';
+  }
+
+  get categoryIds(): number[] {
+    if (!this.product) return [];
+    const ids = [this.product.productTypeId, ...(this.product.productTypeIds || [])]
+      .map((x) => Number(x))
+      .filter((x) => Number.isFinite(x) && x > 0);
+    return Array.from(new Set(ids));
+  }
+
+  selectImage(index: number): void {
+    const list = this.galleryImages;
+    if (index < 0 || index >= list.length) return;
+    this.activeImageIndex = index;
+    this.view3d = false;
+    this.cdr.detectChanges();
+  }
+
   private loadProduct() {
     this.loading = true;
     this.shopService.getProduct(this.id).subscribe({
       next: (res) => {
         this.product = res;
+        this.activeImageIndex = 0;
+        this.view3d = false;
         this.loading = false;
         this.title.setTitle(`${res?.title} | عینک مهندس`);
         this.bc.set('@ProductDetail', res?.title || 'جزئیات محصول');
@@ -101,7 +146,14 @@ export class ShopDetailComponent implements OnInit {
     this.shopService.getProducts().subscribe({
       next: (res) => {
         const all = res?.result || [];
-        this.related = all.filter((x) => x.id !== product.id && x.productTypeId === product.productTypeId).slice(0, 4);
+        const ownIds = new Set<number>([product.productTypeId, ...(product.productTypeIds || [])]);
+        const shared = (x: IProduct) => {
+          const ids = [x.productTypeId, ...(x.productTypeIds || [])];
+          return ids.some((id) => ownIds.has(id));
+        };
+        const sharedItems = all.filter((x) => x.id !== product.id && shared(x));
+        sharedItems.sort((a, b) => Number(b.productTypeId === product.productTypeId) - Number(a.productTypeId === product.productTypeId));
+        this.related = sharedItems.slice(0, 4);
         if (!this.related.length) {
           this.related = all.filter((x) => x.id !== product.id).slice(0, 4);
         }

@@ -152,7 +152,10 @@
             </div>
           </td>
           <td>{{ product.productBrand || '—' }}</td>
-          <td>{{ product.productType || '—' }}</td>
+          <td>
+            {{ product.productType || '—' }}
+            <small class="adm-cat-more" *ngIf="(product.productTypeTitles?.length || 0) > 1" [title]="(product.productTypeTitles || []).join('، ')">+ {{ (product.productTypeTitles?.length || 0) - 1 }} دسته</small>
+          </td>
           <td class="num">{{ product.price | number }}</td>
           <td>
             <span class="adm-badge" [ngClass]="stockClass(product)">{{ stockLabel(product) }}</span>

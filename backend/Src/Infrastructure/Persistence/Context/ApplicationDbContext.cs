@@ -24,6 +24,8 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, string, Identi
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductType> ProductType => Set<ProductType>();
     public DbSet<ProductBrand> ProductBrand => Set<ProductBrand>();
+    public DbSet<ProductImage> ProductImage => Set<ProductImage>();
+    public DbSet<ProductProductType> ProductProductType => Set<ProductProductType>();
 
     //for identity
     public DbSet<User> User => Set<User>();

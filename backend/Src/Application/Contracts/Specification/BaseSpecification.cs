@@ -14,6 +14,7 @@ public class BaseSpecification<T> : ISpecification<T> where T : BaseEntity
 
     public Expression<Func<T, bool>> Predicate { get; }
     public List<Expression<Func<T, object>>> Includes { get; } = new();
+    public List<string> IncludeStrings { get; } = new();
 
     public BaseSpecification()
     {
@@ -27,6 +28,11 @@ public class BaseSpecification<T> : ISpecification<T> where T : BaseEntity
     protected void AddInclude(Expression<Func<T, object>> include)
     {
         Includes.Add(include);
+    }
+
+    protected void AddIncludeString(string include)
+    {
+        IncludeStrings.Add(include);
     }
 
     protected void AddOrderBy(Expression<Func<T, object>> orderByExpression)

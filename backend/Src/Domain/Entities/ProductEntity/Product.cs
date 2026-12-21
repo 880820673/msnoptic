@@ -26,4 +26,10 @@ public class Product : BaseAuditableEntity, ICommands
     public ProductType ProductType { get; set; }
     public ProductBrand ProductBrand { get; set; }
     public User User { get; set; }
+
+    /// <summary>Additional gallery images (the cover image remains PictureUrl).</summary>
+    public List<ProductImage> ProductImages { get; set; } = new();
+
+    /// <summary>All categories assigned to this product (includes the primary ProductTypeId).</summary>
+    public List<ProductProductType> ProductTypeMappings { get; set; } = new();
 }

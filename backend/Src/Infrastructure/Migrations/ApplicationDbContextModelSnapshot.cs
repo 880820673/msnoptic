@@ -677,6 +677,50 @@ namespace Infrastructure.Migrations
                     b.ToTable("ProductBrand");
                 });
 
+            modelBuilder.Entity("Domain.Entities.ProductEntity.ProductImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Image")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsDelete")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId", "SortOrder");
+
+                    b.ToTable("ProductImage", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Entities.ProductEntity.ProductProductType", b =>
+                {
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductTypeId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ProductId", "ProductTypeId");
+
+                    b.HasIndex("ProductTypeId");
+
+                    b.ToTable("ProductProductType", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Entities.ProductEntity.ProductType", b =>
                 {
                     b.Property<int>("Id")
@@ -1131,6 +1175,36 @@ namespace Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Domain.Entities.ProductEntity.ProductImage", b =>
+                {
+                    b.HasOne("Domain.Entities.ProductEntity.Product", "Product")
+                        .WithMany("ProductImages")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ProductEntity.ProductProductType", b =>
+                {
+                    b.HasOne("Domain.Entities.ProductEntity.Product", "Product")
+                        .WithMany("ProductTypeMappings")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.ProductEntity.ProductType", "ProductType")
+                        .WithMany()
+                        .HasForeignKey("ProductTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+
+                    b.Navigation("ProductType");
+                });
+
             modelBuilder.Entity("Domain.Entities.ProductEntity.ProductType", b =>
                 {
                     b.HasOne("Domain.Entities.Identity.User", "User")
@@ -1204,6 +1278,13 @@ namespace Infrastructure.Migrations
                     b.Navigation("OrderItems");
 
                     b.Navigation("Portal");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ProductEntity.Product", b =>
+                {
+                    b.Navigation("ProductImages");
+
+                    b.Navigation("ProductTypeMappings");
                 });
 #pragma warning restore 612, 618
         }
