@@ -15,7 +15,6 @@ export class TaxonomyComponent implements OnInit {
   items: IAdminTaxonomy[] = [];
   loading = true;
   saving = false;
-  showForm = false;
   editingId: number | null = null;
   confirmId: number | null = null;
   form: FormGroup;
@@ -47,6 +46,10 @@ export class TaxonomyComponent implements OnInit {
     return this.isBrands ? 'برندها' : 'دسته‌بندی‌ها';
   }
 
+  get editingItem(): IAdminTaxonomy | null {
+    return this.editingId ? this.items.find((x) => x.id === this.editingId) || null : null;
+  }
+
   ngOnInit(): void {
     this.kind = this.route.snapshot.data['kind'] === 'types' ? 'types' : 'brands';
     this.load();
@@ -58,8 +61,9 @@ export class TaxonomyComponent implements OnInit {
 
   load(): void {
     this.loading = true;
-    const req$ = this.isBrands ? this.admin.getBrands() : this.admin.getTypes();
-    req$.subscribe({
+    this.refresh();
+    const request$ = this.isBrands ? this.admin.getBrands() : this.admin.getTypes();
+    request$.subscribe({
       next: (res) => {
         this.items = res;
         this.loading = false;
@@ -72,10 +76,9 @@ export class TaxonomyComponent implements OnInit {
     });
   }
 
-  openCreate(): void {
+  resetForm(): void {
     this.editingId = null;
     this.form.reset({ title: '', summary: '', description: '', isActive: true });
-    this.showForm = true;
   }
 
   openEdit(item: IAdminTaxonomy): void {
@@ -86,15 +89,17 @@ export class TaxonomyComponent implements OnInit {
       description: item.description || '',
       isActive: item.isActive
     });
-    this.showForm = true;
+    this.form.markAsUntouched();
+    this.refresh();
   }
 
-  closeForm(): void {
-    this.showForm = false;
-    this.editingId = null;
+  cancelEdit(): void {
+    this.resetForm();
+    this.refresh();
   }
 
   submit(): void {
+    if (this.saving) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.refresh();
@@ -102,6 +107,7 @@ export class TaxonomyComponent implements OnInit {
     }
     const body = this.form.getRawValue() as IAdminTaxonomyRequest;
     this.saving = true;
+    this.refresh();
     const isEdit = !!this.editingId;
     const request$ = this.isBrands
       ? isEdit
@@ -115,7 +121,7 @@ export class TaxonomyComponent implements OnInit {
       next: () => {
         this.saving = false;
         this.toast.success(isEdit ? `${this.singular} ویرایش شد` : `${this.singular} جدید اضافه شد`);
-        this.closeForm();
+        this.resetForm();
         this.load();
       },
       error: () => {
@@ -127,18 +133,21 @@ export class TaxonomyComponent implements OnInit {
 
   confirmDelete(item: IAdminTaxonomy): void {
     this.confirmId = item.id;
+    this.refresh();
   }
 
   cancelDelete(): void {
     this.confirmId = null;
+    this.refresh();
   }
 
   deleteItem(item: IAdminTaxonomy): void {
-    const req$ = this.isBrands ? this.admin.deleteBrand(item.id) : this.admin.deleteType(item.id);
-    req$.subscribe({
+    const request$ = this.isBrands ? this.admin.deleteBrand(item.id) : this.admin.deleteType(item.id);
+    request$.subscribe({
       next: () => {
         this.confirmId = null;
         this.toast.success(`${this.singular} حذف شد`);
+        if (this.editingId === item.id) this.resetForm();
         this.load();
       },
       error: () => {

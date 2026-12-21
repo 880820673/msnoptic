@@ -1,69 +1,188 @@
 <div class="adm-head">
   <div>
-    <h1>مدیریت محصولات</h1>
-    <p>افزودن، ویرایش و حذف فریم‌های عینک فروشگاه</p>
+    <h1>محصولات</h1>
+    <p>مدیریت فریم‌های عینک، قیمت، موجودی و وضعیت نمایش در فروشگاه</p>
   </div>
-  <button type="button" class="adm-btn primary" (click)="openCreate()">
-    <i class="fas fa-plus"></i> افزودن محصول
-  </button>
+  <a routerLink="../products/new" class="adm-btn primary">
+    <i class="fas fa-plus"></i> افزودن محصول جدید
+  </a>
 </div>
 
-<div class="adm-card">
-  <form class="adm-toolbar" (ngSubmit)="applySearch()" style="margin-bottom: 16px">
+<ul class="adm-tabs" role="tablist" aria-label="فیلتر وضعیت محصولات">
+  <li *ngFor="let tab of tabs" role="presentation">
+    <button
+      type="button"
+      role="tab"
+      class="adm-tab"
+      [class.active]="status === tab.value"
+      [attr.aria-selected]="status === tab.value"
+      (click)="changeStatus(tab.value)"
+    >
+      {{ tab.label }}
+      <span class="adm-tab-count">{{ counts[tab.value] }}</span>
+    </button>
+  </li>
+</ul>
+
+<div class="adm-panel">
+  <form class="adm-list-top" (ngSubmit)="applyFilter()">
     <label class="adm-search">
       <i class="fas fa-magnifying-glass"></i>
-      <input type="search" name="search" [(ngModel)]="search" placeholder="جستجو در عنوان یا خلاصه محصول..." aria-label="جستجو در محصولات" />
+      <input
+        type="search"
+        name="search"
+        [(ngModel)]="search"
+        placeholder="جستجو در نام محصول، خلاصه یا کد کالا..."
+        aria-label="جستجو در محصولات"
+      />
     </label>
-    <button type="submit" class="adm-btn ghost"><i class="fas fa-search"></i> جستجو</button>
-    <button type="button" class="adm-btn ghost" *ngIf="search" (click)="clearSearch()">پاک کردن</button>
+    <select class="adm-select adm-filter-select" name="brandId" [(ngModel)]="brandId" aria-label="فیلتر برند">
+      <option [ngValue]="null">همهٔ برندها</option>
+      <option *ngFor="let b of brands" [ngValue]="b.id">{{ b.title }}</option>
+    </select>
+    <select class="adm-select adm-filter-select" name="typeId" [(ngModel)]="typeId" aria-label="فیلتر دسته‌بندی">
+      <option [ngValue]="null">همهٔ دسته‌بندی‌ها</option>
+      <option *ngFor="let t of types" [ngValue]="t.id">{{ t.title }}</option>
+    </select>
+    <button type="submit" class="adm-btn ghost"><i class="fas fa-filter"></i> اعمال فیلتر</button>
+    <button type="button" class="adm-btn ghost" *ngIf="hasFilters" (click)="clearFilters()">پاک کردن</button>
   </form>
+
+  <div class="adm-bulk-bar">
+    <select
+      class="adm-select adm-bulk-select"
+      [(ngModel)]="bulkAction"
+      [ngModelOptions]="{ standalone: true }"
+      aria-label="عملیات گروهی"
+    >
+      <option *ngFor="let a of bulkActions" [ngValue]="a.value">{{ a.label }}</option>
+    </select>
+    <button type="button" class="adm-btn ghost sm" [disabled]="bulkBusy" (click)="applyBulk()">
+      <i class="fas" [ngClass]="bulkBusy ? 'fa-spinner fa-spin' : 'fa-bolt'"></i> اجرای عملیات
+    </button>
+    <span class="adm-bulk-count" *ngIf="selected.size"> {{ selected.size }} مورد انتخاب شده </span>
+    <span class="adm-bulk-count muted" *ngIf="!selected.size">برای عملیات گروهی، محصولات را با مربع‌های سمت راست انتخاب کنید.</span>
+  </div>
 
   <div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری محصولات...</div>
 
   <div class="adm-empty" *ngIf="!loading && !products.length">
-    <i class="fas fa-glasses"></i>
-    محصولی با این مشخصات پیدا نشد.
+    <i class="fas" [ngClass]="status === 'trash' ? 'fa-trash-can' : 'fa-glasses'"></i>
+    <ng-container *ngIf="status === 'trash'; else noProducts">سطل زباله خالی است.</ng-container>
+    <ng-template #noProducts>محصولی با این مشخصات پیدا نشد.</ng-template>
   </div>
 
   <div class="adm-table-wrap" *ngIf="!loading && products.length">
-    <table class="adm-table">
+    <table class="adm-table adm-products-table">
       <thead>
         <tr>
-          <th>محصول</th>
+          <th class="adm-col-check">
+            <input
+              type="checkbox"
+              [checked]="allSelected"
+              (change)="toggleAll($event)"
+              aria-label="انتخاب همهٔ محصولات این صفحه"
+            />
+          </th>
+          <th>
+            <button type="button" class="adm-sort" [class.on]="sort === 'title'" (click)="toggleSort('title')">
+              نام محصول
+              <i class="fas" [ngClass]="sort === 'title' ? (direction === 'asc' ? 'fa-caret-up' : 'fa-caret-down') : 'fa-sort'"></i>
+            </button>
+          </th>
           <th>برند</th>
           <th>دسته‌بندی</th>
-          <th>قیمت (تومان)</th>
+          <th>
+            <button type="button" class="adm-sort" [class.on]="sort === 'price'" (click)="toggleSort('price')">
+              قیمت (تومان)
+              <i class="fas" [ngClass]="sort === 'price' ? (direction === 'asc' ? 'fa-caret-up' : 'fa-caret-down') : 'fa-sort'"></i>
+            </button>
+          </th>
+          <th>
+            <button type="button" class="adm-sort" [class.on]="sort === 'stock'" (click)="toggleSort('stock')">
+              موجودی
+              <i class="fas" [ngClass]="sort === 'stock' ? (direction === 'asc' ? 'fa-caret-up' : 'fa-caret-down') : 'fa-sort'"></i>
+            </button>
+          </th>
           <th>وضعیت</th>
+          <th>
+            <button type="button" class="adm-sort" [class.on]="sort === 'date'" (click)="toggleSort('date')">
+              تاریخ ثبت
+              <i class="fas" [ngClass]="sort === 'date' ? (direction === 'asc' ? 'fa-caret-up' : 'fa-caret-down') : 'fa-sort'"></i>
+            </button>
+          </th>
           <th>عملیات</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let product of products">
+        <tr
+          *ngFor="let product of products; trackBy: trackById"
+          [class.is-selected]="selected.has(product.id)"
+          [class.is-trashed]="product.isDelete"
+        >
+          <td class="adm-col-check">
+            <input
+              type="checkbox"
+              [checked]="selected.has(product.id)"
+              (change)="toggleSelect(product.id, $event)"
+              [attr.aria-label]="'انتخاب ' + product.title"
+            />
+          </td>
           <td>
             <div class="adm-prod-cell">
-              <img *ngIf="imageFor(product) as img; else noImg" class="adm-thumb" [src]="img" [alt]="product.title" loading="lazy" (error)="product.imageUrl = ''; product.pictureUrl = ''" />
+              <img
+                *ngIf="imageFor(product) as img; else noImg"
+                class="adm-thumb"
+                [src]="img"
+                [alt]="product.title"
+                loading="lazy"
+                (error)="onImageError(product)"
+              />
               <ng-template #noImg><span class="adm-thumb-fallback"><i class="fas fa-glasses"></i></span></ng-template>
-              <span>
-                <strong>{{ product.title }}</strong>
-                <small class="num">#{{ product.id }}</small>
+              <span class="adm-prod-meta">
+                <a *ngIf="!product.isDelete; else trashedTitle" class="adm-prod-title" [routerLink]="['/admin/products', product.id, 'edit']">
+                  {{ product.title }}
+                </a>
+                <ng-template #trashedTitle><strong class="adm-prod-title">{{ product.title }}</strong></ng-template>
+                <small class="num">
+                  شناسه #{{ product.id }}<ng-container *ngIf="product.sku"> · <span dir="ltr">{{ product.sku }}</span></ng-container>
+                </small>
+                <small class="adm-inline-warn" *ngIf="product.isDelete"><i class="fas fa-trash-can"></i> در سطل زباله</small>
               </span>
             </div>
           </td>
-          <td>{{ product.productBrand }}</td>
-          <td>{{ product.productType }}</td>
+          <td>{{ product.productBrand || '—' }}</td>
+          <td>{{ product.productType || '—' }}</td>
           <td class="num">{{ product.price | number }}</td>
           <td>
-            <span class="adm-badge" [ngClass]="product.isActive ? 'ok' : 'off'">{{ product.isActive ? 'فعال' : 'غیرفعال' }}</span>
+            <span class="adm-badge" [ngClass]="stockClass(product)">{{ stockLabel(product) }}</span>
           </td>
           <td>
-            <div class="adm-actions" *ngIf="confirmId !== product.id; else confirmRow">
-              <button type="button" class="adm-btn ghost sm" (click)="openEdit(product)"><i class="fas fa-pen"></i> ویرایش</button>
-              <button type="button" class="adm-btn danger sm" (click)="confirmDelete(product)"><i class="fas fa-trash"></i> حذف</button>
+            <span class="adm-badge" [ngClass]="product.isActive ? 'ok' : 'off'">
+              {{ product.isActive ? 'فعال' : 'غیرفعال' }}
+            </span>
+          </td>
+          <td class="adm-date">{{ product.created | shamsi: 'date' }}</td>
+          <td>
+            <div class="adm-actions" *ngIf="!product.isDelete; else trashActions">
+              <a class="adm-btn ghost sm" [routerLink]="['/admin/products', product.id, 'edit']">
+                <i class="fas fa-pen"></i> ویرایش
+              </a>
+              <button type="button" class="adm-btn ghost sm" [disabled]="bulkBusy" (click)="quickToggleActive(product)">
+                {{ product.isActive ? 'غیرفعال کردن' : 'فعال کردن' }}
+              </button>
+              <button type="button" class="adm-btn danger sm" [disabled]="bulkBusy" (click)="trashProduct(product)">
+                <i class="fas fa-trash"></i> زباله
+              </button>
             </div>
-            <ng-template #confirmRow>
+            <ng-template #trashActions>
               <div class="adm-actions">
-                <button type="button" class="adm-btn danger sm" (click)="deleteProduct(product)">تأیید حذف</button>
-                <button type="button" class="adm-btn ghost sm" (click)="cancelDelete()">انصراف</button>
+                <button type="button" class="adm-btn ghost sm" [disabled]="bulkBusy" (click)="restoreProduct(product)">
+                  <i class="fas fa-rotate-left"></i> بازیابی
+                </button>
+                <button type="button" class="adm-btn danger sm" [disabled]="bulkBusy" (click)="askPermanent(product)">
+                  <i class="fas fa-trash"></i> حذف همیشگی
+                </button>
               </div>
             </ng-template>
           </td>
@@ -73,99 +192,50 @@
   </div>
 
   <div class="adm-pagination" *ngIf="!loading && total > 0">
-    <span>نمایش {{ products.length }} مورد از {{ total }} محصول</span>
+    <span>
+      نمایش {{ (pageIndex - 1) * pageSize + 1 }} تا {{ (pageIndex - 1) * pageSize + products.length }} از {{ total }} محصول
+    </span>
     <div class="adm-pager">
-      <button type="button" class="adm-btn ghost sm" [disabled]="pageIndex <= 1" (click)="changePage(-1)"><i class="fas fa-chevron-right"></i> قبلی</button>
-      <span>صفحه {{ pageIndex }} از {{ totalPages }}</span>
-      <button type="button" class="adm-btn ghost sm" [disabled]="pageIndex >= totalPages" (click)="changePage(1)">بعدی <i class="fas fa-chevron-left"></i></button>
+      <label class="adm-pager-size">
+        <span>در صفحه:</span>
+        <select class="adm-select" [(ngModel)]="pageSize" [ngModelOptions]="{ standalone: true }" (ngModelChange)="changePageSize()" aria-label="تعداد محصول در هر صفحه">
+          <option *ngFor="let size of pageSizes" [ngValue]="size">{{ size }}</option>
+        </select>
+      </label>
+      <button type="button" class="adm-btn ghost sm" [disabled]="pageIndex <= 1" (click)="changePage(-1)">
+        <i class="fas fa-chevron-right"></i> قبلی
+      </button>
+      <span class="adm-page-info">صفحه {{ pageIndex }} از {{ totalPages }}</span>
+      <button type="button" class="adm-btn ghost sm" [disabled]="pageIndex >= totalPages" (click)="changePage(1)">
+        بعدی <i class="fas fa-chevron-left"></i>
+      </button>
     </div>
   </div>
 </div>
 
-<div class="adm-modal" *ngIf="showForm" (click)="$event.target === $event.currentTarget ? closeForm() : null">
-  <div class="adm-modal-card" role="dialog" aria-modal="true" [attr.aria-label]="editingId ? 'ویرایش محصول' : 'افزودن محصول'">
+<div
+  class="adm-modal"
+  *ngIf="permanentTarget || permanentBulk"
+  (click)="$event.target === $event.currentTarget ? cancelPermanent() : null"
+>
+  <div class="adm-modal-card adm-modal-sm" role="alertdialog" aria-modal="true" aria-label="تأیید حذف همیشگی">
     <div class="adm-modal-head">
-      <h2>{{ editingId ? 'ویرایش محصول' : 'افزودن محصول جدید' }}</h2>
-      <button type="button" class="adm-close" (click)="closeForm()" aria-label="بستن"><i class="fas fa-xmark"></i></button>
+      <h2><i class="fas fa-triangle-exclamation"></i> حذف همیشگی</h2>
+      <button type="button" class="adm-close" (click)="cancelPermanent()" aria-label="بستن"><i class="fas fa-xmark"></i></button>
     </div>
-
-    <form [formGroup]="form" (ngSubmit)="submit()">
-      <div class="adm-form-grid">
-        <div class="adm-field span-2">
-          <label for="p-title">عنوان محصول *</label>
-          <input id="p-title" class="adm-input" [class.invalid]="fieldInvalid('title')" formControlName="title" maxlength="100" placeholder="مثلاً فریم عینک ری‌بن مدل کلاب‌مستر" />
-        </div>
-
-        <div class="adm-field">
-          <label for="p-price">قیمت (تومان) *</label>
-          <input id="p-price" type="number" min="1" step="1000" class="adm-input" [class.invalid]="fieldInvalid('price')" formControlName="price" />
-        </div>
-
-        <div class="adm-field">
-          <label for="p-brand">برند *</label>
-          <select id="p-brand" class="adm-select" [class.invalid]="fieldInvalid('productBrandId')" formControlName="productBrandId">
-            <option [ngValue]="null" disabled>انتخاب برند</option>
-            <option *ngFor="let b of brands" [ngValue]="b.id">{{ b.title }}</option>
-          </select>
-        </div>
-
-        <div class="adm-field">
-          <label for="p-type">دسته‌بندی *</label>
-          <select id="p-type" class="adm-select" [class.invalid]="fieldInvalid('productTypeId')" formControlName="productTypeId">
-            <option [ngValue]="null" disabled>انتخاب دسته‌بندی</option>
-            <option *ngFor="let t of types" [ngValue]="t.id">{{ t.title }}</option>
-          </select>
-        </div>
-
-        <div class="adm-field">
-          <label for="p-summary">خلاصه محصول</label>
-          <input id="p-summary" class="adm-input" [class.invalid]="fieldInvalid('summary')" formControlName="summary" maxlength="100" />
-        </div>
-
-        <div class="adm-field span-2">
-          <label>تصویر محصول</label>
-          <div class="adm-upload">
-            <div class="adm-upload-box">
-              <img *ngIf="previewUrl" [src]="previewUrl" alt="پیش‌نمایش تصویر محصول" />
-              <span *ngIf="!previewUrl" class="adm-upload-ph"><i class="fas fa-image"></i><small>بدون تصویر</small></span>
-            </div>
-            <div class="adm-upload-side">
-              <div class="adm-upload-actions">
-                <button type="button" class="adm-btn ghost" [disabled]="uploading" (click)="fileInput.click()">
-                  <i class="fas" [ngClass]="uploading ? 'fa-spinner fa-spin' : 'fa-upload'"></i>
-                  {{ uploading ? 'در حال آپلود...' : (previewUrl ? 'تغییر تصویر' : 'انتخاب تصویر') }}
-                </button>
-                <button type="button" class="adm-btn danger" *ngIf="previewUrl && !uploading" (click)="clearPicture()">
-                  <i class="fas fa-trash"></i> حذف تصویر
-                </button>
-                <input #fileInput id="p-image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden (change)="onFileSelected($event)" [disabled]="uploading" />
-              </div>
-              <p class="adm-upload-hint">فرمت JPG، PNG، WebP یا GIF — حداکثر ۵ مگابایت. تصویر آپلودشده به‌صورت خودکار برای محصول ثبت می‌شود.</p>
-              <p class="adm-upload-error" *ngIf="uploadError"><i class="fas fa-circle-exclamation"></i> {{ uploadError }}</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="adm-field span-2">
-          <label for="p-desc">توضیحات</label>
-          <textarea id="p-desc" class="adm-textarea" [class.invalid]="fieldInvalid('description')" formControlName="description" maxlength="500"></textarea>
-        </div>
-
-        <div class="adm-field span-2">
-          <label class="adm-check">
-            <input type="checkbox" formControlName="isActive" />
-            نمایش این محصول در فروشگاه (فعال)
-          </label>
-        </div>
-      </div>
-
-      <div class="adm-form-actions">
-        <button type="button" class="adm-btn ghost" (click)="closeForm()">انصراف</button>
-        <button type="submit" class="adm-btn primary" [disabled]="saving || uploading">
-          <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
-          {{ saving ? 'در حال ذخیره...' : (editingId ? 'ذخیره تغییرات' : 'افزودن محصول') }}
-        </button>
-      </div>
-    </form>
+    <p class="adm-confirm-text">
+      <ng-container *ngIf="permanentTarget; else bulkText">
+        محصول «{{ permanentTarget.title }}» برای همیشه حذف می‌شود و قابل بازگشت نیست. تصویر آپلودشدهٔ آن نیز پاک می‌شود.
+      </ng-container>
+      <ng-template #bulkText>
+        {{ selected.size }} محصول انتخاب‌شده برای همیشه حذف می‌شوند و قابل بازگشت نیستند.
+      </ng-template>
+    </p>
+    <div class="adm-form-actions">
+      <button type="button" class="adm-btn ghost" (click)="cancelPermanent()">انصراف</button>
+      <button type="button" class="adm-btn danger-solid" [disabled]="bulkBusy" (click)="confirmPermanent()">
+        <i class="fas" [ngClass]="bulkBusy ? 'fa-spinner fa-spin' : 'fa-trash'"></i> حذف همیشگی
+      </button>
+    </div>
   </div>
 </div>

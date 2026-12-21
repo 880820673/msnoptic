@@ -1,0 +1,145 @@
+<div class="adm-head">
+  <div>
+    <a routerLink="/admin/orders" class="adm-back"><i class="fas fa-arrow-right"></i> همهٔ سفارش‌ها</a>
+    <h1>
+      سفارش
+      <span class="num" *ngIf="order">#{{ order.id }}</span>
+    </h1>
+    <p *ngIf="order">
+      ثبت‌شده در {{ order.created | shamsi: 'dateTime' }} · خریدار <span class="num">{{ order.buyerPhoneNumber }}</span>
+    </p>
+  </div>
+  <span class="adm-badge big" *ngIf="order" [ngClass]="statusClass(order.status)">{{ statusLabel(order.status) }}</span>
+</div>
+
+<div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری سفارش...</div>
+
+<div class="adm-empty" *ngIf="!loading && !order">
+  <i class="fas fa-box-open"></i>
+  سفارش مورد نظر پیدا نشد.
+  <div style="margin-top: 12px">
+    <button type="button" class="adm-btn ghost sm" (click)="back()">بازگشت به سفارش‌ها</button>
+  </div>
+</div>
+
+<ng-container *ngIf="!loading && order">
+  <div class="adm-editor-grid">
+    <div class="adm-editor-main adm-order-main">
+      <div class="adm-panel">
+        <div class="adm-card-title">
+          <h2><i class="fas fa-boxes-stacked"></i> اقلام سفارش</h2>
+          <span>{{ order.orderItems?.length || 0 }} قلم</span>
+        </div>
+
+        <div class="adm-table-wrap" *ngIf="order.orderItems?.length; else noItems">
+          <table class="adm-table adm-order-items-table">
+            <thead>
+              <tr>
+                <th>محصول</th>
+                <th>قیمت واحد (تومان)</th>
+                <th>تعداد</th>
+                <th>جمع (تومان)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of order.orderItems">
+                <td>
+                  <div class="adm-prod-cell">
+                    <img
+                      *ngIf="itemImage(item) as thumb; else noThumb"
+                      class="adm-thumb"
+                      [src]="thumb"
+                      [alt]="item.productName || 'محصول'"
+                      loading="lazy"
+                    />
+                    <ng-template #noThumb><span class="adm-thumb-fallback"><i class="fas fa-glasses"></i></span></ng-template>
+                    <span class="adm-prod-meta">
+                      <strong class="adm-prod-title">{{ item.productName || 'محصول' }}</strong>
+                      <small>{{ item.productBrandName || '—' }} · {{ item.productTypeName || '—' }}</small>
+                    </span>
+                  </div>
+                </td>
+                <td class="num">{{ item.price | number }}</td>
+                <td class="num">{{ item.quantity }}</td>
+                <td class="num"><strong>{{ itemTotal(item) | number }}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ng-template #noItems>
+          <div class="adm-empty"><i class="fas fa-box-open"></i> قلمی برای این سفارش ثبت نشده است.</div>
+        </ng-template>
+      </div>
+
+      <div class="adm-panel" *ngIf="order.shipToAddress as addr">
+        <div class="adm-card-title">
+          <h2><i class="fas fa-truck-fast"></i> اطلاعات ارسال و گیرنده</h2>
+        </div>
+        <dl class="adm-kv adm-kv-2">
+          <dt>نام گیرنده</dt>
+          <dd>{{ addr.firstName }} {{ addr.lastName }}</dd>
+          <dt>شماره تماس گیرنده</dt>
+          <dd class="num">{{ addr.number || '—' }}</dd>
+          <dt>استان / شهر</dt>
+          <dd>{{ addr.state || '—' }}، {{ addr.city || '—' }}</dd>
+          <dt>نشانی کامل</dt>
+          <dd>{{ addr.fullAddress || '—' }}</dd>
+          <dt>کد پستی</dt>
+          <dd class="num">{{ addr.postalCode || '—' }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <aside class="adm-editor-side">
+      <div class="adm-panel adm-order-side-box">
+        <div class="adm-publish-head">
+          <h2><i class="fas fa-pen-to-square"></i> به‌روزرسانی وضعیت</h2>
+        </div>
+        <div class="adm-field">
+          <label for="od-status">وضعیت سفارش</label>
+          <select id="od-status" class="adm-select" [(ngModel)]="editStatus">
+            <option *ngFor="let s of statuses" [ngValue]="s.value">{{ s.label }}</option>
+          </select>
+        </div>
+        <div class="adm-field">
+          <label for="od-tracking">کد رهگیری پستی</label>
+          <input id="od-tracking" class="adm-input num" [(ngModel)]="editTracking" maxlength="100" dir="ltr" placeholder="اختیاری" />
+        </div>
+        <div class="adm-publish-actions">
+          <button type="button" class="adm-btn primary" [disabled]="saving" (click)="save()">
+            <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
+            {{ saving ? 'در حال ذخیره...' : 'ذخیره وضعیت' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="adm-panel">
+        <div class="adm-publish-head">
+          <h2><i class="fas fa-receipt"></i> اطلاعات سفارش</h2>
+        </div>
+        <dl class="adm-kv">
+          <dt>شماره سفارش</dt>
+          <dd class="num">#{{ order.id }}</dd>
+          <dt>خریدار</dt>
+          <dd class="num">{{ order.buyerPhoneNumber }}</dd>
+          <dt>تاریخ ثبت</dt>
+          <dd>{{ order.created | shamsi: 'dateTime' }}</dd>
+          <dt>وضعیت پرداخت</dt>
+          <dd>
+            <span class="adm-badge" [ngClass]="order.isFinally ? 'ok' : 'muted'">{{ order.isFinally ? 'پرداخت‌شده' : 'پرداخت‌نشده' }}</span>
+          </dd>
+          <dt>روش ارسال</dt>
+          <dd>{{ order.deliveryMethod?.shortName || '—' }}</dd>
+          <dt>هزینه ارسال</dt>
+          <dd class="num">{{ (order.deliveryMethod?.price || 0) | number }} تومان</dd>
+          <dt>جمع اقلام</dt>
+          <dd class="num">{{ order.subTotal | number }} تومان</dd>
+          <dt>مبلغ کل</dt>
+          <dd class="num"><strong>{{ order.total | number }} تومان</strong></dd>
+          <dt>کد رهگیری</dt>
+          <dd class="num">{{ order.trackingCode || '—' }}</dd>
+        </dl>
+      </div>
+    </aside>
+  </div>
+</ng-container>

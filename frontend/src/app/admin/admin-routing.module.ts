@@ -3,8 +3,10 @@ import { RouterModule, Routes } from '@angular/router';
 import { AdminComponent } from './admin.component';
 import { DashboardComponent } from './dashboard/dashboard.component';
 import { ProductsComponent } from './products/products.component';
+import { ProductEditorComponent } from './product-editor/product-editor.component';
 import { TaxonomyComponent } from './taxonomy/taxonomy.component';
 import { OrdersComponent } from './orders/orders.component';
+import { OrderDetailComponent } from './orders/order-detail.component';
 import { UsersComponent } from './users/users.component';
 
 const routes: Routes = [
@@ -13,12 +15,15 @@ const routes: Routes = [
     component: AdminComponent,
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      { path: 'dashboard', component: DashboardComponent, title: 'داشبورد مدیریت | عینک مهندس' },
-      { path: 'products', component: ProductsComponent, title: 'مدیریت محصولات | عینک مهندس' },
-      { path: 'brands', component: TaxonomyComponent, data: { kind: 'brands' }, title: 'مدیریت برندها | عینک مهندس' },
-      { path: 'types', component: TaxonomyComponent, data: { kind: 'types' }, title: 'مدیریت دسته‌بندی‌ها | عینک مهندس' },
-      { path: 'orders', component: OrdersComponent, title: 'مدیریت سفارش‌ها | عینک مهندس' },
-      { path: 'users', component: UsersComponent, title: 'مدیریت کاربران | عینک مهندس' }
+      { path: 'dashboard', component: DashboardComponent, title: 'پیشخوان مدیریت | عینک مهندس' },
+      { path: 'products', component: ProductsComponent, title: 'همهٔ محصولات | عینک مهندس' },
+      { path: 'products/new', component: ProductEditorComponent, data: { mode: 'new' }, title: 'افزودن محصول جدید | عینک مهندس' },
+      { path: 'products/:id/edit', component: ProductEditorComponent, data: { mode: 'edit' }, title: 'ویرایش محصول | عینک مهندس' },
+      { path: 'brands', component: TaxonomyComponent, data: { kind: 'brands' }, title: 'برندها | عینک مهندس' },
+      { path: 'types', component: TaxonomyComponent, data: { kind: 'types' }, title: 'دسته‌بندی‌ها | عینک مهندس' },
+      { path: 'orders', component: OrdersComponent, title: 'سفارش‌ها | عینک مهندس' },
+      { path: 'orders/:id', component: OrderDetailComponent, title: 'جزئیات سفارش | عینک مهندس' },
+      { path: 'users', component: UsersComponent, title: 'کاربران | عینک مهندس' }
     ]
   }
 ];

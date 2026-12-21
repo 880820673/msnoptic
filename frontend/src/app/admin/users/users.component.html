@@ -1,18 +1,40 @@
 <div class="adm-head">
   <div>
-    <h1>مدیریت کاربران</h1>
-    <p>مشاهده کاربران ثبت‌نام‌شده و تعیین سطح دسترسی</p>
+    <h1>کاربران</h1>
+    <p>مشاهده کاربران ثبت‌نام‌شده و تعیین سطح دسترسی (مدیر یا کاربر عادی)</p>
   </div>
 </div>
 
-<div class="adm-card">
-  <form class="adm-toolbar" (ngSubmit)="applySearch()" style="margin-bottom: 16px">
+<ul class="adm-tabs" role="tablist" aria-label="فیلتر نقش کاربران">
+  <li *ngFor="let tab of tabs" role="presentation">
+    <button
+      type="button"
+      role="tab"
+      class="adm-tab"
+      [class.active]="role === tab.value"
+      [attr.aria-selected]="role === tab.value"
+      (click)="changeRoleFilter(tab.value)"
+    >
+      {{ tab.label }}
+      <span class="adm-tab-count">{{ counts[tab.value] }}</span>
+    </button>
+  </li>
+</ul>
+
+<div class="adm-panel">
+  <form class="adm-list-top" (ngSubmit)="applySearch()">
     <label class="adm-search">
       <i class="fas fa-magnifying-glass"></i>
-      <input type="search" name="search" [(ngModel)]="search" placeholder="جستجو با نام، شماره همراه یا نام کاربری..." aria-label="جستجو در کاربران" />
+      <input
+        type="search"
+        name="search"
+        [(ngModel)]="search"
+        placeholder="جستجو با نام، شماره همراه یا نام کاربری..."
+        aria-label="جستجو در کاربران"
+      />
     </label>
     <button type="submit" class="adm-btn ghost"><i class="fas fa-search"></i> جستجو</button>
-    <button type="button" class="adm-btn ghost" *ngIf="search" (click)="clearSearch()">پاک کردن</button>
+    <button type="button" class="adm-btn ghost" *ngIf="search || role !== 'all'" (click)="clearSearch()">پاک کردن</button>
   </form>
 
   <div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری کاربران...</div>
@@ -28,42 +50,45 @@
         <tr>
           <th>کاربر</th>
           <th>شماره همراه</th>
-          <th>نقش</th>
+          <th>نقش فعلی</th>
           <th>تعداد سفارش</th>
-          <th>تغییر دسترسی</th>
+          <th>سطح دسترسی</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let user of users">
+        <tr *ngFor="let user of users; trackBy: trackById">
           <td>
-            <strong>{{ user.displayName || 'بدون نام' }}</strong>
-            <small style="display: block; color: #8a7459" class="num">{{ user.userName }}</small>
+            <div class="adm-user-cell">
+              <span class="adm-user-ic" [class.admin]="isAdmin(user)">
+                <i class="fas" [ngClass]="isAdmin(user) ? 'fa-user-shield' : 'fa-user'"></i>
+              </span>
+              <span class="adm-prod-meta">
+                <strong class="adm-prod-title">{{ user.displayName || 'بدون نام' }}</strong>
+                <small class="num">{{ user.userName }}</small>
+              </span>
+            </div>
           </td>
           <td class="num">{{ user.phoneNumber || '—' }}</td>
           <td>
-            <span class="adm-badge" [ngClass]="isAdmin(user) ? 'admin' : ''">{{ isAdmin(user) ? 'مدیر' : 'کاربر' }}</span>
+            <span class="adm-badge" [ngClass]="isAdmin(user) ? 'admin' : ''">{{ isAdmin(user) ? 'مدیر' : 'کاربر عادی' }}</span>
           </td>
           <td class="num">{{ user.ordersCount }}</td>
           <td>
-            <button
-              *ngIf="!isAdmin(user)"
-              type="button"
-              class="adm-btn ghost sm"
-              [disabled]="savingId === user.id"
-              (click)="changeRole(user, 'Admin')"
-            >
-              <i class="fas fa-user-shield"></i> ارتقا به مدیر
-            </button>
-            <button
-              *ngIf="isAdmin(user) && user.phoneNumber !== currentUserPhone"
-              type="button"
-              class="adm-btn danger sm"
-              [disabled]="savingId === user.id"
-              (click)="changeRole(user, 'User')"
-            >
-              <i class="fas fa-user"></i> تبدیل به کاربر عادی
-            </button>
-            <span *ngIf="isAdmin(user) && user.phoneNumber === currentUserPhone" class="adm-badge">حساب شما</span>
+            <div class="adm-role-cell">
+              <select
+                class="adm-select adm-role-select"
+                [ngModel]="roleValue(user)"
+                (ngModelChange)="onRoleChange(user, $event)"
+                [ngModelOptions]="{ standalone: true }"
+                [disabled]="savingId === user.id || isSelf(user)"
+                [attr.aria-label]="'تغییر نقش ' + (user.displayName || user.phoneNumber)"
+              >
+                <option value="User">کاربر عادی</option>
+                <option value="Admin">مدیر</option>
+              </select>
+              <i class="fas fa-spinner fa-spin" *ngIf="savingId === user.id"></i>
+              <small class="adm-role-self" *ngIf="isSelf(user)">حساب شما</small>
+            </div>
           </td>
         </tr>
       </tbody>

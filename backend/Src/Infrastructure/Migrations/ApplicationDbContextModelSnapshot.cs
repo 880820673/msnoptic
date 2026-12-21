@@ -368,6 +368,11 @@ namespace Infrastructure.Migrations
                     b.Property<string>("LastModifiedBy")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<bool>("ManageStock")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("PictureUrl")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -380,6 +385,13 @@ namespace Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("ProductTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sku")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("StockQuantity")
                         .HasColumnType("int");
 
                     b.Property<string>("Summary")

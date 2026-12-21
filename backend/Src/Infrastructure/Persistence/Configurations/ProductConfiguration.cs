@@ -16,6 +16,8 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.Title).HasMaxLength(100);
         builder.Property(x => x.Summary).HasMaxLength(100);
+        builder.Property(x => x.Sku).HasMaxLength(50);
+        builder.Property(x => x.ManageStock).HasDefaultValue(false);
         builder.HasOne(x => x.User).WithMany().HasForeignKey(x => x.CreatedBy);
         builder.HasOne(x => x.User).WithMany().HasForeignKey(x => x.LastModifiedBy);
     }

@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
-import { AdminService, IAdminDashboard, orderStatusLabel } from '../admin.service';
+import { AdminService, IAdminDashboard, orderStatusClass, orderStatusLabel } from '../admin.service';
 
 @Component({
   standalone: false,
@@ -29,5 +29,9 @@ export class DashboardComponent implements OnInit {
 
   statusLabel(status: number): string {
     return orderStatusLabel(status);
+  }
+
+  statusClass(status: number): string {
+    return orderStatusClass(status);
   }
 }

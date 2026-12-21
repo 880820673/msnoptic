@@ -1,6 +1,13 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { ToastrService } from 'ngx-toastr';
-import { AdminService, IAdminOrder, ORDER_STATUSES, orderStatusLabel } from '../admin.service';
+import {
+  AdminService,
+  IAdminOrder,
+  IAdminOrderCounts,
+  ORDER_STATUSES,
+  orderStatusClass,
+  orderStatusLabel
+} from '../admin.service';
 
 @Component({
   standalone: false,
@@ -10,15 +17,14 @@ import { AdminService, IAdminOrder, ORDER_STATUSES, orderStatusLabel } from '../
 })
 export class OrdersComponent implements OnInit {
   orders: IAdminOrder[] = [];
+  counts: IAdminOrderCounts = { all: 0 };
   loading = true;
-  saving = false;
-  statusFilter: number | null = null;
   search = '';
-  statuses = ORDER_STATUSES;
-
-  selected: IAdminOrder | null = null;
-  editStatus = 1;
-  editTracking = '';
+  statusFilter: number | null = null;
+  tabs: { value: number | null; label: string }[] = [
+    { value: null, label: 'همه' },
+    ...ORDER_STATUSES.map((s) => ({ value: s.value as number | null, label: s.label }))
+  ];
 
   constructor(private admin: AdminService, private toast: ToastrService, private cdr: ChangeDetectorRef) {}
 
@@ -32,9 +38,11 @@ export class OrdersComponent implements OnInit {
 
   load(): void {
     this.loading = true;
-    this.admin.getOrders(this.statusFilter ?? undefined, this.search.trim()).subscribe({
+    this.refresh();
+    this.admin.getOrders(this.statusFilter, this.search.trim()).subscribe({
       next: (res) => {
-        this.orders = res;
+        this.orders = res.items;
+        this.counts = res.counts;
         this.loading = false;
         this.refresh();
       },
@@ -45,52 +53,35 @@ export class OrdersComponent implements OnInit {
     });
   }
 
-  applyFilter(): void {
+  countFor(value: number | null): number {
+    return this.counts[value === null ? 'all' : String(value)] ?? 0;
+  }
+
+  changeStatus(value: number | null): void {
+    if (this.statusFilter === value) return;
+    this.statusFilter = value;
     this.load();
   }
 
-  clearFilter(): void {
-    this.statusFilter = null;
+  applySearch(): void {
+    this.load();
+  }
+
+  clearSearch(): void {
     this.search = '';
+    this.statusFilter = null;
     this.load();
   }
 
-  openOrder(order: IAdminOrder): void {
-    this.selected = order;
-    this.editStatus = order.status;
-    this.editTracking = order.trackingCode || '';
-  }
-
-  closeOrder(): void {
-    this.selected = null;
-  }
-
-  saveStatus(): void {
-    if (!this.selected) return;
-    this.saving = true;
-    this.admin.updateOrderStatus(this.selected.id, Number(this.editStatus), this.editTracking).subscribe({
-      next: (updated) => {
-        this.saving = false;
-        this.toast.success('وضعیت سفارش به‌روزرسانی شد');
-        this.selected = updated;
-        this.editStatus = updated.status;
-        this.editTracking = updated.trackingCode || '';
-        this.load();
-      },
-      error: () => {
-        this.saving = false;
-        this.refresh();
-      }
-    });
+  statusClass(status: number): string {
+    return orderStatusClass(status);
   }
 
   statusLabel(status: number): string {
     return orderStatusLabel(status);
   }
 
-  statusClass(status: number): string {
-    if (status === 2 || status === 4) return 'ok';
-    if (status === 3 || status === 5) return 'off';
-    return 'warn';
+  trackById(_: number, order: IAdminOrder): number {
+    return order.id;
   }
 }

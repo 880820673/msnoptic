@@ -1,8 +1,17 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { environment } from 'src/environments/environment';
-import { AdminService, IAdminProduct, IAdminProductRequest, IAdminTaxonomy } from '../admin.service';
+import {
+  AdminProductBulkAction,
+  AdminProductStatus,
+  AdminService,
+  IAdminProduct,
+  IAdminProductCounts,
+  IAdminTaxonomy
+} from '../admin.service';
+
+type SortKey = 'date' | 'title' | 'price' | 'stock';
 
 @Component({
   standalone: false,
@@ -12,51 +21,77 @@ import { AdminService, IAdminProduct, IAdminProductRequest, IAdminTaxonomy } fro
 })
 export class ProductsComponent implements OnInit {
   products: IAdminProduct[] = [];
-  brands: IAdminTaxonomy[] = [];
-  types: IAdminTaxonomy[] = [];
+  counts: IAdminProductCounts = { all: 0, active: 0, inactive: 0, trash: 0 };
   total = 0;
   pageIndex = 1;
-  pageSize = 10;
+  pageSize = 20;
+  status: AdminProductStatus = 'all';
   search = '';
+  brandId: number | null = null;
+  typeId: number | null = null;
+  sort: SortKey = 'date';
+  direction: 'asc' | 'desc' = 'desc';
+  brands: IAdminTaxonomy[] = [];
+  types: IAdminTaxonomy[] = [];
   loading = true;
-  saving = false;
-  showForm = false;
-  editingId: number | null = null;
-  confirmId: number | null = null;
-  uploading = false;
-  uploadError = '';
-  previewUrl = '';
-  form: FormGroup;
+  bulkBusy = false;
+  bulkAction: AdminProductBulkAction = 'trash';
+  selected = new Set<number>();
+  permanentTarget: IAdminProduct | null = null;
+  permanentBulk = false;
+
+  tabs: { value: AdminProductStatus; label: string }[] = [
+    { value: 'all', label: 'همه' },
+    { value: 'active', label: 'فعال' },
+    { value: 'inactive', label: 'غیرفعال' },
+    { value: 'trash', label: 'سطل زباله' }
+  ];
+  pageSizes = [10, 20, 50];
 
   constructor(
     private admin: AdminService,
-    private fb: FormBuilder,
+    private route: ActivatedRoute,
     private toast: ToastrService,
     private cdr: ChangeDetectorRef
-  ) {
-    this.form = this.fb.group({
-      title: ['', [Validators.required, Validators.maxLength(100)]],
-      price: [null, [Validators.required, Validators.min(1)]],
-      pictureUrl: ['', Validators.maxLength(100)],
-      productTypeId: [null, Validators.required],
-      productBrandId: [null, Validators.required],
-      summary: ['', Validators.maxLength(100)],
-      description: ['', Validators.maxLength(500)],
-      isActive: [true]
-    });
-  }
+  ) {}
 
   ngOnInit(): void {
+    const initial = this.route.snapshot.queryParamMap.get('status') as AdminProductStatus | null;
+    if (initial && ['all', 'active', 'inactive', 'trash'].includes(initial)) {
+      this.status = initial;
+    }
+    this.bulkAction = this.status === 'trash' ? 'restore' : 'trash';
     this.loadLookups();
     this.loadProducts();
+  }
+
+  private refresh(): void {
+    this.cdr.detectChanges();
   }
 
   get totalPages(): number {
     return Math.max(1, Math.ceil(this.total / this.pageSize));
   }
 
-  private refresh(): void {
-    this.cdr.detectChanges();
+  get hasFilters(): boolean {
+    return !!(this.search.trim() || this.brandId || this.typeId);
+  }
+
+  get allSelected(): boolean {
+    return this.products.length > 0 && this.products.every((p) => this.selected.has(p.id));
+  }
+
+  get bulkActions(): { value: AdminProductBulkAction; label: string }[] {
+    return this.status === 'trash'
+      ? [
+          { value: 'restore', label: 'بازیابی از سطل زباله' },
+          { value: 'delete', label: 'حذف همیشگی' }
+        ]
+      : [
+          { value: 'trash', label: 'انتقال به سطل زباله' },
+          { value: 'activate', label: 'فعال‌سازی' },
+          { value: 'deactivate', label: 'غیرفعال‌سازی' }
+        ];
   }
 
   loadLookups(): void {
@@ -72,35 +107,213 @@ export class ProductsComponent implements OnInit {
 
   loadProducts(): void {
     this.loading = true;
-    this.admin.getProducts(this.search.trim(), this.pageIndex, this.pageSize).subscribe({
-      next: (res) => {
-        this.products = res.items;
-        this.total = res.total;
-        this.loading = false;
-        this.refresh();
-      },
-      error: () => {
-        this.loading = false;
-        this.refresh();
-      }
-    });
+    this.refresh();
+    this.admin
+      .getProducts({
+        search: this.search.trim(),
+        status: this.status,
+        brandId: this.brandId,
+        typeId: this.typeId,
+        sort: this.sort,
+        direction: this.direction,
+        pageIndex: this.pageIndex,
+        pageSize: this.pageSize
+      })
+      .subscribe({
+        next: (res) => {
+          if (!res.items.length && res.total > 0 && this.pageIndex > 1) {
+            this.pageIndex--;
+            this.loadProducts();
+            return;
+          }
+          this.products = res.items;
+          this.total = res.total;
+          this.counts = res.counts;
+          const visible = new Set(res.items.map((x) => x.id));
+          Array.from(this.selected).forEach((id) => {
+            if (!visible.has(id)) this.selected.delete(id);
+          });
+          this.loading = false;
+          this.refresh();
+        },
+        error: () => {
+          this.loading = false;
+          this.refresh();
+        }
+      });
   }
 
-  applySearch(): void {
+  changeStatus(status: AdminProductStatus): void {
+    if (this.status === status) return;
+    this.status = status;
+    this.pageIndex = 1;
+    this.selected.clear();
+    this.bulkAction = status === 'trash' ? 'restore' : 'trash';
+    this.loadProducts();
+  }
+
+  applyFilter(): void {
+    this.pageIndex = 1;
+    this.selected.clear();
+    this.loadProducts();
+  }
+
+  clearFilters(): void {
+    this.search = '';
+    this.brandId = null;
+    this.typeId = null;
+    this.applyFilter();
+  }
+
+  toggleSort(key: SortKey): void {
+    if (this.sort === key) {
+      this.direction = this.direction === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.sort = key;
+      this.direction = key === 'title' ? 'asc' : 'desc';
+    }
     this.pageIndex = 1;
     this.loadProducts();
   }
 
-  clearSearch(): void {
-    this.search = '';
-    this.applySearch();
+  toggleSelect(id: number, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    if (checked) this.selected.add(id);
+    else this.selected.delete(id);
+    this.refresh();
+  }
+
+  toggleAll(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    if (checked) this.products.forEach((p) => this.selected.add(p.id));
+    else this.selected.clear();
+    this.refresh();
   }
 
   changePage(delta: number): void {
     const next = this.pageIndex + delta;
     if (next < 1 || next > this.totalPages) return;
     this.pageIndex = next;
+    this.selected.clear();
     this.loadProducts();
+  }
+
+  changePageSize(): void {
+    this.pageIndex = 1;
+    this.selected.clear();
+    this.loadProducts();
+  }
+
+  applyBulk(): void {
+    if (this.bulkBusy) return;
+    if (!this.selected.size) {
+      this.toast.warning('ابتدا حداقل یک محصول را انتخاب کنید');
+      return;
+    }
+    if (this.bulkAction === 'delete') {
+      this.permanentBulk = true;
+      this.permanentTarget = null;
+      this.refresh();
+      return;
+    }
+    this.runBulk(Array.from(this.selected), this.bulkAction);
+  }
+
+  trashProduct(product: IAdminProduct): void {
+    this.runBulk([product.id], 'trash');
+  }
+
+  restoreProduct(product: IAdminProduct): void {
+    this.runBulk([product.id], 'restore');
+  }
+
+  quickToggleActive(product: IAdminProduct): void {
+    this.runBulk([product.id], product.isActive ? 'deactivate' : 'activate');
+  }
+
+  private runBulk(ids: number[], action: AdminProductBulkAction): void {
+    if (this.bulkBusy) return;
+    this.bulkBusy = true;
+    this.refresh();
+    this.admin.bulkProducts(ids, action).subscribe({
+      next: (res) => {
+        this.bulkBusy = false;
+        this.selected.clear();
+        this.toast.success(this.bulkMessage(action, res.affected));
+        this.loadProducts();
+      },
+      error: () => {
+        this.bulkBusy = false;
+        this.refresh();
+      }
+    });
+  }
+
+  private bulkMessage(action: AdminProductBulkAction, count: number): string {
+    switch (action) {
+      case 'trash':
+        return `${count} محصول به سطل زباله منتقل شد`;
+      case 'restore':
+        return `${count} محصول بازیابی شد`;
+      case 'delete':
+        return `${count} محصول برای همیشه حذف شد`;
+      case 'activate':
+        return `${count} محصول فعال شد`;
+      case 'deactivate':
+        return `${count} محصول غیرفعال شد`;
+    }
+  }
+
+  askPermanent(product: IAdminProduct): void {
+    this.permanentTarget = product;
+    this.permanentBulk = false;
+    this.refresh();
+  }
+
+  cancelPermanent(): void {
+    this.permanentTarget = null;
+    this.permanentBulk = false;
+    this.refresh();
+  }
+
+  confirmPermanent(): void {
+    if (this.bulkBusy) return;
+    const ids = this.permanentBulk
+      ? Array.from(this.selected)
+      : this.permanentTarget
+        ? [this.permanentTarget.id]
+        : [];
+    if (!ids.length) {
+      this.cancelPermanent();
+      return;
+    }
+    this.bulkBusy = true;
+    this.refresh();
+    this.admin.bulkProducts(ids, 'delete').subscribe({
+      next: (res) => {
+        this.bulkBusy = false;
+        this.permanentTarget = null;
+        this.permanentBulk = false;
+        this.selected.clear();
+        this.toast.success(this.bulkMessage('delete', res.affected));
+        this.loadProducts();
+      },
+      error: () => {
+        this.bulkBusy = false;
+        this.refresh();
+      }
+    });
+  }
+
+  stockLabel(product: IAdminProduct): string {
+    if (!product.manageStock) return 'بدون پیگیری';
+    const qty = product.stockQuantity ?? 0;
+    return qty > 0 ? `${qty} عدد` : 'ناموجود';
+  }
+
+  stockClass(product: IAdminProduct): string {
+    if (!product.manageStock) return 'muted';
+    return (product.stockQuantity ?? 0) > 0 ? 'ok' : 'off';
   }
 
   private imageBase(): string {
@@ -108,7 +321,7 @@ export class ProductsComponent implements OnInit {
     return url.replace(/\/api\/?$/, '/images/products/');
   }
 
-  imageFor(product: { pictureUrl?: string; imageUrl?: string }): string {
+  imageFor(product: IAdminProduct): string {
     if (product.imageUrl) return product.imageUrl;
     const pic = (product.pictureUrl || '').trim();
     if (!pic) return '';
@@ -116,147 +329,12 @@ export class ProductsComponent implements OnInit {
     return `${this.imageBase()}${pic}`;
   }
 
-  openCreate(): void {
-    this.editingId = null;
-    this.form.reset({
-      title: '',
-      price: null,
-      pictureUrl: '',
-      productTypeId: this.types[0]?.id ?? null,
-      productBrandId: this.brands[0]?.id ?? null,
-      summary: '',
-      description: '',
-      isActive: true
-    });
-    this.previewUrl = '';
-    this.uploadError = '';
-    this.showForm = true;
+  onImageError(product: IAdminProduct): void {
+    product.imageUrl = '';
+    product.pictureUrl = '';
   }
 
-  openEdit(product: IAdminProduct): void {
-    this.editingId = product.id;
-    this.form.reset({
-      title: product.title,
-      price: product.price,
-      pictureUrl: product.pictureUrl || '',
-      productTypeId: product.productTypeId,
-      productBrandId: product.productBrandId,
-      summary: product.summary || '',
-      description: product.description || '',
-      isActive: product.isActive
-    });
-    this.previewUrl = this.imageFor(product);
-    this.uploadError = '';
-    this.showForm = true;
-  }
-
-  closeForm(): void {
-    this.showForm = false;
-    this.editingId = null;
-    this.uploading = false;
-    this.uploadError = '';
-  }
-
-  onFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files && input.files[0];
-    input.value = '';
-    if (!file) return;
-    this.uploadError = '';
-
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
-    const extOk = /\.(jpe?g|png|webp|gif)$/i.test(file.name);
-    if (!allowedTypes.includes(file.type) && !extOk) {
-      this.uploadError = 'فرمت تصویر باید JPG، PNG، WebP یا GIF باشد';
-      this.refresh();
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      this.uploadError = 'حجم تصویر نباید بیشتر از ۵ مگابایت باشد';
-      this.refresh();
-      return;
-    }
-
-    this.uploading = true;
-    this.refresh();
-    this.admin.uploadProductImage(file).subscribe({
-      next: (res) => {
-        this.uploading = false;
-        this.form.patchValue({ pictureUrl: res.pictureUrl });
-        this.previewUrl = `${this.imageBase()}${res.pictureUrl}`;
-        this.refresh();
-      },
-      error: () => {
-        this.uploading = false;
-        this.uploadError = 'آپلود تصویر ناموفق بود؛ دوباره تلاش کنید';
-        this.refresh();
-      }
-    });
-  }
-
-  clearPicture(): void {
-    this.form.patchValue({ pictureUrl: '' });
-    this.previewUrl = '';
-    this.uploadError = '';
-  }
-
-  submit(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      this.refresh();
-      return;
-    }
-    const body = this.form.getRawValue() as IAdminProductRequest;
-    body.price = Number(body.price);
-    body.productTypeId = Number(body.productTypeId);
-    body.productBrandId = Number(body.productBrandId);
-    this.saving = true;
-    const isEdit = !!this.editingId;
-    const req$ = isEdit
-      ? this.admin.updateProduct(this.editingId!, body)
-      : this.admin.createProduct(body);
-    req$.subscribe({
-      next: () => {
-        this.saving = false;
-        this.toast.success(isEdit ? 'محصول با موفقیت ویرایش شد' : 'محصول جدید اضافه شد');
-        this.closeForm();
-        if (!isEdit && this.pageIndex !== 1) {
-          this.pageIndex = 1;
-        }
-        this.loadProducts();
-      },
-      error: () => {
-        this.saving = false;
-        this.refresh();
-      }
-    });
-  }
-
-  confirmDelete(product: IAdminProduct): void {
-    this.confirmId = product.id;
-  }
-
-  cancelDelete(): void {
-    this.confirmId = null;
-  }
-
-  deleteProduct(product: IAdminProduct): void {
-    this.admin.deleteProduct(product.id).subscribe({
-      next: () => {
-        this.confirmId = null;
-        this.toast.success('محصول حذف شد');
-        if (this.products.length === 1 && this.pageIndex > 1) this.pageIndex--;
-        this.loadProducts();
-      },
-      error: () => {
-        this.confirmId = null;
-        this.refresh();
-      }
-    });
-  }
-
-  fieldInvalid(name: string): boolean {
-    const c = this.form.get(name);
-    return !!c && c.invalid && c.touched;
+  trackById(_: number, item: IAdminProduct): number {
+    return item.id;
   }
 }

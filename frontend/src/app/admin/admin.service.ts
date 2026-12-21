@@ -2,10 +2,24 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from 'src/environments/environment';
-import { IProduct } from '../shared/models/product';
 
-export interface IAdminProduct extends IProduct {
+export interface IAdminProduct {
+  id: number;
+  title: string;
+  price: number;
+  pictureUrl?: string;
   imageUrl?: string;
+  productTypeId: number;
+  productBrandId: number;
+  productType?: string;
+  productBrand?: string;
+  description?: string;
+  summary?: string;
+  sku?: string;
+  manageStock: boolean;
+  stockQuantity?: number | null;
+  isActive: boolean;
+  isDelete: boolean;
   created?: string;
 }
 
@@ -17,15 +31,41 @@ export interface IAdminProductRequest {
   productBrandId: number;
   description: string;
   summary: string;
+  sku: string;
+  manageStock: boolean;
+  stockQuantity: number | null;
   isActive: boolean;
+}
+
+export type AdminProductStatus = 'all' | 'active' | 'inactive' | 'trash';
+
+export interface IAdminProductCounts {
+  all: number;
+  active: number;
+  inactive: number;
+  trash: number;
+}
+
+export interface IAdminProductQuery {
+  search?: string;
+  status?: AdminProductStatus;
+  brandId?: number | null;
+  typeId?: number | null;
+  sort?: 'date' | 'title' | 'price' | 'stock';
+  direction?: 'asc' | 'desc';
+  pageIndex?: number;
+  pageSize?: number;
 }
 
 export interface IPagedAdminProducts {
   pageIndex: number;
   pageSize: number;
   total: number;
+  counts: IAdminProductCounts;
   items: IAdminProduct[];
 }
+
+export type AdminProductBulkAction = 'trash' | 'restore' | 'delete' | 'activate' | 'deactivate';
 
 export interface IAdminTaxonomy {
   id: number;
@@ -64,9 +104,27 @@ export interface IAdminOrder {
   status: number;
   statusName: string;
   total: number;
-  deliveryMethod?: { id: number; shortName: string; deliveryTime: string; price: number };
-  shipToAddress?: any;
+  deliveryMethod?: { id: number; shortName: string; deliveryTime: string; description?: string; price: number };
+  shipToAddress?: {
+    number?: string;
+    state?: string;
+    city?: string;
+    firstName?: string;
+    lastName?: string;
+    fullAddress?: string;
+    postalCode?: string;
+  };
   orderItems: IAdminOrderItem[];
+}
+
+export interface IAdminOrderCounts {
+  all: number;
+  [status: string]: number;
+}
+
+export interface IAdminOrdersResponse {
+  counts: IAdminOrderCounts;
+  items: IAdminOrder[];
 }
 
 export interface IAdminUser {
@@ -75,18 +133,35 @@ export interface IAdminUser {
   phoneNumber: string;
   displayName?: string;
   email?: string;
+  nationalCode?: string;
   roles: string[];
   ordersCount: number;
+}
+
+export type AdminUserRoleFilter = 'all' | 'admin' | 'user';
+
+export interface IAdminUserCounts {
+  all: number;
+  admin: number;
+  user: number;
+}
+
+export interface IAdminUsersResponse {
+  counts: IAdminUserCounts;
+  items: IAdminUser[];
 }
 
 export interface IAdminDashboard {
   products: number;
   activeProducts: number;
   inactiveProducts: number;
+  trashedProducts: number;
+  outOfStock: number;
   brands: number;
   types: number;
   orders: number;
   paidOrders: number;
+  pendingOrders: number;
   revenue: number;
   users: number;
   latestOrders: IAdminOrder[];
@@ -105,6 +180,12 @@ export function orderStatusLabel(status: number): string {
   return ORDER_STATUSES.find((s) => s.value === status)?.label || 'نامشخص';
 }
 
+export function orderStatusClass(status: number): 'ok' | 'off' | 'warn' {
+  if (status === 2 || status === 4) return 'ok';
+  if (status === 3 || status === 5) return 'off';
+  return 'warn';
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -117,10 +198,21 @@ export class AdminService {
     return this.http.get<IAdminDashboard>(`${this.baseUrl}/dashboard`);
   }
 
-  getProducts(search = '', pageIndex = 1, pageSize = 20): Observable<IPagedAdminProducts> {
-    let params = new HttpParams().set('pageIndex', pageIndex).set('pageSize', pageSize);
-    if (search) params = params.set('search', search);
+  getProducts(query: IAdminProductQuery = {}): Observable<IPagedAdminProducts> {
+    let params = new HttpParams()
+      .set('pageIndex', query.pageIndex ?? 1)
+      .set('pageSize', query.pageSize ?? 20);
+    if (query.search) params = params.set('search', query.search);
+    if (query.status) params = params.set('status', query.status);
+    if (query.brandId) params = params.set('brandId', query.brandId);
+    if (query.typeId) params = params.set('typeId', query.typeId);
+    if (query.sort) params = params.set('sort', query.sort);
+    if (query.direction) params = params.set('direction', query.direction);
     return this.http.get<IPagedAdminProducts>(`${this.baseUrl}/products`, { params });
+  }
+
+  getProduct(id: number): Observable<IAdminProduct> {
+    return this.http.get<IAdminProduct>(`${this.baseUrl}/products/${id}`);
   }
 
   createProduct(body: IAdminProductRequest) {
@@ -131,8 +223,21 @@ export class AdminService {
     return this.http.put<{ id: number }>(`${this.baseUrl}/products/${id}`, body);
   }
 
+  /** Soft delete — moves the product to the trash. */
   deleteProduct(id: number) {
     return this.http.delete<{ id: number }>(`${this.baseUrl}/products/${id}`);
+  }
+
+  restoreProduct(id: number) {
+    return this.http.post<{ id: number }>(`${this.baseUrl}/products/${id}/restore`, {});
+  }
+
+  deleteProductPermanently(id: number) {
+    return this.http.delete<{ id: number }>(`${this.baseUrl}/products/${id}/permanent`);
+  }
+
+  bulkProducts(ids: number[], action: AdminProductBulkAction) {
+    return this.http.post<{ affected: number; action: string }>(`${this.baseUrl}/products/bulk`, { ids, action });
   }
 
   uploadProductImage(file: File) {
@@ -173,21 +278,26 @@ export class AdminService {
     return this.http.delete<{ id: number }>(`${this.baseUrl}/types/${id}`);
   }
 
-  getOrders(status?: number, search = ''): Observable<IAdminOrder[]> {
+  getOrders(status?: number | null, search = ''): Observable<IAdminOrdersResponse> {
     let params = new HttpParams();
     if (status) params = params.set('status', status);
     if (search) params = params.set('search', search);
-    return this.http.get<IAdminOrder[]>(`${this.baseUrl}/orders`, { params });
+    return this.http.get<IAdminOrdersResponse>(`${this.baseUrl}/orders`, { params });
+  }
+
+  getOrder(id: number): Observable<IAdminOrder> {
+    return this.http.get<IAdminOrder>(`${this.baseUrl}/orders/${id}`);
   }
 
   updateOrderStatus(id: number, status: number, trackingCode?: string) {
     return this.http.put<IAdminOrder>(`${this.baseUrl}/orders/${id}/status`, { status, trackingCode });
   }
 
-  getUsers(search = ''): Observable<IAdminUser[]> {
+  getUsers(search = '', role: AdminUserRoleFilter = 'all'): Observable<IAdminUsersResponse> {
     let params = new HttpParams();
     if (search) params = params.set('search', search);
-    return this.http.get<IAdminUser[]>(`${this.baseUrl}/users`, { params });
+    if (role && role !== 'all') params = params.set('role', role);
+    return this.http.get<IAdminUsersResponse>(`${this.baseUrl}/users`, { params });
   }
 
   updateUserRole(id: string, role: string) {

@@ -16,6 +16,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('scrollBar') scrollBar?: ElementRef<HTMLElement>;
   title = 'EduStoreClient';
   isHome = true;
+  isAdmin = false;
   private routerSub: Subscription;
   private routerStartSub: Subscription;
   private navTrigger = 'imperative';
@@ -118,6 +119,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   private syncRoute(url: string): void {
     const path = (url || '/').split('?')[0].split('#')[0];
     this.isHome = path === '/' || path === '';
+    this.isAdmin = path === '/admin' || path.startsWith('/admin/');
   }
 
   private getCurrentUser() {

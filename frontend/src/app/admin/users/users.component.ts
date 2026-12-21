@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, DestroyRef, OnInit } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastrService } from 'ngx-toastr';
 import { AccountService } from '../../account/account.service';
-import { AdminService, IAdminUser } from '../admin.service';
+import { AdminService, AdminUserRoleFilter, IAdminUser, IAdminUserCounts } from '../admin.service';
 
 @Component({
   standalone: false,
@@ -12,10 +12,17 @@ import { AdminService, IAdminUser } from '../admin.service';
 })
 export class UsersComponent implements OnInit {
   users: IAdminUser[] = [];
+  counts: IAdminUserCounts = { all: 0, admin: 0, user: 0 };
   loading = true;
   savingId: string | null = null;
   search = '';
+  role: AdminUserRoleFilter = 'all';
   currentUserPhone = '';
+  tabs: { value: AdminUserRoleFilter; label: string }[] = [
+    { value: 'all', label: 'همه' },
+    { value: 'admin', label: 'مدیران' },
+    { value: 'user', label: 'کاربران عادی' }
+  ];
 
   constructor(
     private admin: AdminService,
@@ -39,9 +46,11 @@ export class UsersComponent implements OnInit {
 
   load(): void {
     this.loading = true;
-    this.admin.getUsers(this.search.trim()).subscribe({
+    this.refresh();
+    this.admin.getUsers(this.search.trim(), this.role).subscribe({
       next: (res) => {
-        this.users = res;
+        this.users = res.items;
+        this.counts = res.counts;
         this.loading = false;
         this.refresh();
       },
@@ -50,6 +59,12 @@ export class UsersComponent implements OnInit {
         this.refresh();
       }
     });
+  }
+
+  changeRoleFilter(role: AdminUserRoleFilter): void {
+    if (this.role === role) return;
+    this.role = role;
+    this.load();
   }
 
   applySearch(): void {
@@ -58,6 +73,7 @@ export class UsersComponent implements OnInit {
 
   clearSearch(): void {
     this.search = '';
+    this.role = 'all';
     this.load();
   }
 
@@ -65,20 +81,33 @@ export class UsersComponent implements OnInit {
     return !!user.roles?.includes('Admin');
   }
 
-  changeRole(user: IAdminUser, role: 'Admin' | 'User'): void {
-    if (this.savingId) return;
+  isSelf(user: IAdminUser): boolean {
+    return this.isAdmin(user) && !!this.currentUserPhone && user.phoneNumber === this.currentUserPhone;
+  }
+
+  roleValue(user: IAdminUser): 'Admin' | 'User' {
+    return this.isAdmin(user) ? 'Admin' : 'User';
+  }
+
+  onRoleChange(user: IAdminUser, role: 'Admin' | 'User'): void {
+    if (this.savingId || role === this.roleValue(user)) return;
     this.savingId = user.id;
+    this.refresh();
     this.admin.updateUserRole(user.id, role).subscribe({
       next: (res) => {
         user.roles = res.roles;
         this.savingId = null;
         this.toast.success(role === 'Admin' ? 'کاربر به مدیر ارتقا یافت' : 'نقش کاربر به کاربر عادی تغییر کرد');
-        this.refresh();
+        this.load();
       },
       error: () => {
         this.savingId = null;
         this.refresh();
       }
     });
+  }
+
+  trackById(_: number, user: IAdminUser): string {
+    return user.id;
   }
 }

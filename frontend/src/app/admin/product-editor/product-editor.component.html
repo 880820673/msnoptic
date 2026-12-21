@@ -1,0 +1,309 @@
+<div class="adm-head">
+  <div>
+    <a routerLink="/admin/products" class="adm-back"><i class="fas fa-arrow-right"></i> همهٔ محصولات</a>
+    <h1>{{ isEdit ? 'ویرایش محصول' : 'افزودن محصول جدید' }}</h1>
+    <p *ngIf="isEdit && product">شناسه <span class="num">#{{ product.id }}</span> · ثبت در {{ product.created | shamsi: 'date' }}</p>
+    <p *ngIf="!isEdit">اطلاعات محصول را در تب‌های زیر تکمیل و سپس ذخیره کنید</p>
+  </div>
+  <a
+    *ngIf="isEdit && product && !product.isDelete"
+    class="adm-btn ghost"
+    [routerLink]="['/shop', product.id]"
+    target="_blank"
+    rel="noopener"
+  >
+    <i class="fas fa-arrow-up-right-from-square"></i> مشاهده در فروشگاه
+  </a>
+</div>
+
+<div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری اطلاعات محصول...</div>
+
+<form *ngIf="!loading" [formGroup]="form" (ngSubmit)="submit()" class="adm-editor-form">
+  <div class="adm-editor-grid">
+    <div class="adm-editor-main">
+      <div class="adm-trash-note" *ngIf="product?.isDelete">
+        <i class="fas fa-trash-can"></i>
+        <span>این محصول در سطل زباله است و در فروشگاه نمایش داده نمی‌شود. برای ویرایش، ابتدا آن را بازیابی کنید.</span>
+      </div>
+
+      <div class="adm-panel">
+        <div class="adm-editor-tabs" role="tablist" aria-label="بخش‌های محصول">
+          <button
+            *ngFor="let tab of tabs"
+            type="button"
+            role="tab"
+            class="adm-editor-tab"
+            [class.active]="activeTab === tab.id"
+            [attr.aria-selected]="activeTab === tab.id"
+            (click)="setTab(tab.id)"
+          >
+            <i class="fas" [ngClass]="tab.icon"></i>
+            <span>{{ tab.label }}</span>
+            <i class="fas fa-circle-exclamation adm-tab-error" *ngIf="tabHasError(tab.id)" aria-label="دارای خطا"></i>
+          </button>
+        </div>
+
+        <div class="adm-tab-pane" [ngSwitch]="activeTab">
+          <!-- عمومی -->
+          <div *ngSwitchCase="'general'" class="adm-pane-fields">
+            <div class="adm-field">
+              <label for="pe-title">عنوان محصول *</label>
+              <input
+                id="pe-title"
+                class="adm-input"
+                [class.invalid]="fieldInvalid('title')"
+                formControlName="title"
+                maxlength="100"
+                placeholder="مثلاً فریم عینک ری‌بن مدل کلاب‌مستر"
+              />
+              <small class="adm-hint">نام محصول که در فروشگاه و فهرست محصولات نمایش داده می‌شود (حداکثر ۱۰۰ کاراکتر).</small>
+              <small class="adm-error" *ngIf="fieldInvalid('title')">عنوان محصول الزامی است.</small>
+            </div>
+
+            <div class="adm-field">
+              <label for="pe-summary">خلاصه محصول</label>
+              <input
+                id="pe-summary"
+                class="adm-input"
+                [class.invalid]="fieldInvalid('summary')"
+                formControlName="summary"
+                maxlength="100"
+                placeholder="یک توضیح کوتاه برای کارت محصول"
+              />
+              <small class="adm-hint">در کارت محصول در فروشگاه نمایش داده می‌شود (حداکثر ۱۰۰ کاراکتر).</small>
+              <small class="adm-error" *ngIf="fieldInvalid('summary')">خلاصه حداکثر ۱۰۰ کاراکتر است.</small>
+            </div>
+
+            <div class="adm-field">
+              <label for="pe-desc">توضیحات</label>
+              <textarea
+                id="pe-desc"
+                class="adm-textarea"
+                rows="7"
+                [class.invalid]="fieldInvalid('description')"
+                formControlName="description"
+                maxlength="500"
+                placeholder="جنس فریم، اندازه عدسی، ویژگی‌ها و..."
+              ></textarea>
+              <small class="adm-hint">توضیحات کامل در صفحهٔ جزئیات محصول (حداکثر ۵۰۰ کاراکتر).</small>
+              <small class="adm-error" *ngIf="fieldInvalid('description')">توضیحات حداکثر ۵۰۰ کاراکتر است.</small>
+            </div>
+          </div>
+
+          <!-- قیمت -->
+          <div *ngSwitchCase="'price'" class="adm-pane-fields">
+            <div class="adm-field adm-field-narrow">
+              <label for="pe-price">قیمت فروش (تومان) *</label>
+              <div class="adm-price-wrap">
+                <input
+                  id="pe-price"
+                  type="number"
+                  min="1"
+                  step="1000"
+                  class="adm-input"
+                  [class.invalid]="fieldInvalid('price')"
+                  formControlName="price"
+                  placeholder="مثلاً 3100000"
+                />
+                <span class="adm-price-suffix">تومان</span>
+              </div>
+              <small class="adm-hint">قیمت نمایش‌داده‌شده در فروشگاه، سبد خرید و سفارش‌ها.</small>
+              <small class="adm-error" *ngIf="fieldInvalid('price')">قیمت باید بزرگ‌تر از صفر باشد.</small>
+            </div>
+
+            <div class="adm-price-preview">
+              <i class="fas fa-tag"></i>
+              <span>پیش‌نمایش قیمت:</span>
+              <strong class="num">
+                {{ form.get('price')?.value ? (form.get('price')?.value | number) : '—' }}
+                تومان
+              </strong>
+            </div>
+          </div>
+
+          <!-- موجودی -->
+          <div *ngSwitchCase="'stock'" class="adm-pane-fields">
+            <div class="adm-field adm-field-narrow">
+              <label for="pe-sku">کد کالا (SKU)</label>
+              <input
+                id="pe-sku"
+                class="adm-input num"
+                [class.invalid]="fieldInvalid('sku')"
+                formControlName="sku"
+                maxlength="50"
+                dir="ltr"
+                placeholder="مثلاً RB-CLUB-001"
+              />
+              <small class="adm-hint">کد داخلی محصول برای جستجو در فهرست محصولات (اختیاری، حداکثر ۵۰ کاراکتر).</small>
+              <small class="adm-error" *ngIf="fieldInvalid('sku')">کد کالا حداکثر ۵۰ کاراکتر است.</small>
+            </div>
+
+            <div class="adm-stock-box">
+              <label class="adm-switch">
+                <input type="checkbox" formControlName="manageStock" />
+                <span class="adm-switch-track" aria-hidden="true"></span>
+                <span class="adm-switch-label">پیگیری موجودی این محصول</span>
+              </label>
+              <small class="adm-hint">با فعال بودن این گزینه، تعداد موجودی انبار ثبت و در فهرست محصولات نمایش داده می‌شود.</small>
+
+              <div class="adm-field adm-field-narrow" *ngIf="form.get('manageStock')?.value">
+                <label for="pe-qty">تعداد موجودی</label>
+                <input
+                  id="pe-qty"
+                  type="number"
+                  min="0"
+                  step="1"
+                  class="adm-input"
+                  [class.invalid]="fieldInvalid('stockQuantity')"
+                  formControlName="stockQuantity"
+                />
+                <small class="adm-error" *ngIf="fieldInvalid('stockQuantity')">موجودی نمی‌تواند منفی باشد.</small>
+              </div>
+
+              <div class="adm-stock-preview" [class.off]="form.get('manageStock')?.value && !(form.get('stockQuantity')?.value > 0)">
+                <i class="fas fa-boxes-stacked"></i>
+                <span>وضعیت فعلی: <strong>{{ stockPreview }}</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- تصاویر -->
+          <div *ngSwitchCase="'images'" class="adm-pane-fields">
+            <div class="adm-field">
+              <label>تصویر شاخص محصول</label>
+              <div class="adm-upload">
+                <div class="adm-upload-box">
+                  <img *ngIf="previewUrl" [src]="previewUrl" alt="پیش‌نمایش تصویر محصول" />
+                  <span *ngIf="!previewUrl" class="adm-upload-ph"><i class="fas fa-image"></i><small>بدون تصویر</small></span>
+                </div>
+                <div class="adm-upload-side">
+                  <div class="adm-upload-actions">
+                    <button type="button" class="adm-btn primary" [disabled]="uploading" (click)="fileInput.click()">
+                      <i class="fas" [ngClass]="uploading ? 'fa-spinner fa-spin' : 'fa-upload'"></i>
+                      {{ uploading ? 'در حال آپلود...' : (previewUrl ? 'تغییر تصویر' : 'انتخاب تصویر') }}
+                    </button>
+                    <button type="button" class="adm-btn danger" *ngIf="previewUrl && !uploading" (click)="clearPicture()">
+                      <i class="fas fa-trash"></i> حذف تصویر
+                    </button>
+                    <input
+                      #fileInput
+                      id="pe-image-file"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      hidden
+                      (change)="onFileSelected($event)"
+                      [disabled]="uploading"
+                    />
+                  </div>
+                  <p class="adm-upload-hint">
+                    فرمت JPG، PNG، WebP یا GIF — حداکثر ۵ مگابایت. تصویر بلافاصله پس از انتخاب آپلود می‌شود و با ذخیرهٔ محصول ثبت می‌گردد.
+                  </p>
+                  <p class="adm-upload-error" *ngIf="uploadError"><i class="fas fa-circle-exclamation"></i> {{ uploadError }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- دسته‌بندی -->
+          <div *ngSwitchCase="'category'" class="adm-pane-fields">
+            <div class="adm-editor-two">
+              <div class="adm-field">
+                <label for="pe-brand">برند *</label>
+                <select id="pe-brand" class="adm-select" [class.invalid]="fieldInvalid('productBrandId')" formControlName="productBrandId">
+                  <option [ngValue]="null" disabled>انتخاب برند</option>
+                  <option *ngFor="let b of brands" [ngValue]="b.id">{{ b.title }}</option>
+                </select>
+                <small class="adm-hint">برند سازندهٔ فریم که در فیلترهای فروشگاه استفاده می‌شود.</small>
+                <small class="adm-error" *ngIf="fieldInvalid('productBrandId')">انتخاب برند الزامی است.</small>
+              </div>
+
+              <div class="adm-field">
+                <label for="pe-type">دسته‌بندی *</label>
+                <select id="pe-type" class="adm-select" [class.invalid]="fieldInvalid('productTypeId')" formControlName="productTypeId">
+                  <option [ngValue]="null" disabled>انتخاب دسته‌بندی</option>
+                  <option *ngFor="let t of types" [ngValue]="t.id">{{ t.title }}</option>
+                </select>
+                <small class="adm-hint">دسته‌بندی محصول (مثلاً عینک آفتابی زنانه) برای فیلترهای فروشگاه.</small>
+                <small class="adm-error" *ngIf="fieldInvalid('productTypeId')">انتخاب دسته‌بندی الزامی است.</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="adm-editor-side">
+      <div class="adm-panel adm-publish">
+        <div class="adm-publish-head">
+          <h2>انتشار</h2>
+          <span class="adm-badge" [ngClass]="form.get('isActive')?.value ? 'ok' : 'off'">
+            {{ form.get('isActive')?.value ? 'فعال' : 'غیرفعال' }}
+          </span>
+        </div>
+
+        <label class="adm-switch">
+          <input type="checkbox" formControlName="isActive" />
+          <span class="adm-switch-track" aria-hidden="true"></span>
+          <span class="adm-switch-label">نمایش این محصول در فروشگاه</span>
+        </label>
+
+        <dl class="adm-kv">
+          <ng-container *ngIf="isEdit && product">
+            <dt>شناسه</dt>
+            <dd class="num">#{{ product.id }}</dd>
+            <dt>تاریخ ثبت</dt>
+            <dd>{{ product.created | shamsi: 'date' }}</dd>
+          </ng-container>
+          <dt>موجودی</dt>
+          <dd>{{ stockPreview }}</dd>
+          <dt>تصویر</dt>
+          <dd>{{ previewUrl ? 'انتخاب شده' : 'بدون تصویر' }}</dd>
+        </dl>
+
+        <div class="adm-publish-actions">
+          <button type="submit" class="adm-btn primary" [disabled]="saving || uploading || product?.isDelete">
+            <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
+            {{ saving ? 'در حال ذخیره...' : (isEdit ? 'ذخیره تغییرات' : 'انتشار محصول') }}
+          </button>
+          <a routerLink="/admin/products" class="adm-btn ghost">انصراف</a>
+        </div>
+
+        <button
+          type="button"
+          class="adm-publish-trash"
+          *ngIf="isEdit && product && !product.isDelete"
+          (click)="openTrash()"
+        >
+          <i class="fas fa-trash"></i> انتقال به سطل زباله
+        </button>
+        <button
+          type="button"
+          class="adm-publish-restore"
+          *ngIf="isEdit && product?.isDelete"
+          [disabled]="saving"
+          (click)="restoreProduct()"
+        >
+          <i class="fas fa-rotate-left"></i> بازیابی از سطل زباله
+        </button>
+      </div>
+    </aside>
+  </div>
+</form>
+
+<div class="adm-modal" *ngIf="confirmTrash" (click)="$event.target === $event.currentTarget ? cancelTrash() : null">
+  <div class="adm-modal-card adm-modal-sm" role="alertdialog" aria-modal="true" aria-label="انتقال به سطل زباله">
+    <div class="adm-modal-head">
+      <h2><i class="fas fa-trash"></i> انتقال به سطل زباله</h2>
+      <button type="button" class="adm-close" (click)="cancelTrash()" aria-label="بستن"><i class="fas fa-xmark"></i></button>
+    </div>
+    <p class="adm-confirm-text">
+      محصول «{{ product?.title }}» به سطل زباله منتقل می‌شود و از فروشگاه حذف خواهد شد. بعداً می‌توانید آن را از سطل زباله بازیابی کنید.
+    </p>
+    <div class="adm-form-actions">
+      <button type="button" class="adm-btn ghost" (click)="cancelTrash()">انصراف</button>
+      <button type="button" class="adm-btn danger-solid" [disabled]="saving" (click)="doTrash()">
+        <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-trash'"></i> انتقال به سطل زباله
+      </button>
+    </div>
+  </div>
+</div>

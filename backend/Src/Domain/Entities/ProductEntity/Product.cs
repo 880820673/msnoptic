@@ -19,6 +19,9 @@ public class Product : BaseAuditableEntity, ICommands
     public string Description { get; set; }
     public bool IsActive { get; set; } = true;
     public string Summary { get; set; }
+    public string Sku { get; set; }
+    public bool ManageStock { get; set; }
+    public int? StockQuantity { get; set; }
 
     public ProductType ProductType { get; set; }
     public ProductBrand ProductBrand { get; set; }

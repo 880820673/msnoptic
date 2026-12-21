@@ -1,97 +1,126 @@
 <div class="adm-head">
   <div>
-    <h1>مدیریت {{ plural }}</h1>
+    <h1>{{ plural }}</h1>
     <p>{{ isBrands ? 'برندهای عینک موجود در فروشگاه' : 'دسته‌بندی‌های محصولات فروشگاه' }}</p>
   </div>
-  <button type="button" class="adm-btn primary" (click)="openCreate()">
-    <i class="fas fa-plus"></i> افزودن {{ singular }}
-  </button>
 </div>
 
-<div class="adm-card">
-  <div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری...</div>
+<div class="adm-taxonomy-grid">
+  <div class="adm-panel adm-taxonomy-main">
+    <div class="adm-loading" *ngIf="loading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری...</div>
 
-  <div class="adm-empty" *ngIf="!loading && !items.length">
-    <i class="fas fa-tags"></i>
-    هنوز {{ singular }}ی ثبت نشده است.
-  </div>
-
-  <div class="adm-table-wrap" *ngIf="!loading && items.length">
-    <table class="adm-table">
-      <thead>
-        <tr>
-          <th>عنوان</th>
-          <th>خلاصه</th>
-          <th>تعداد محصولات</th>
-          <th>وضعیت</th>
-          <th>عملیات</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let item of items">
-          <td>
-            <strong>{{ item.title }}</strong>
-            <small class="num" style="display: block; color: #8a7459">#{{ item.id }}</small>
-          </td>
-          <td>{{ item.summary || '—' }}</td>
-          <td class="num">{{ item.productsCount }}</td>
-          <td>
-            <span class="adm-badge" [ngClass]="item.isActive ? 'ok' : 'off'">{{ item.isActive ? 'فعال' : 'غیرفعال' }}</span>
-          </td>
-          <td>
-            <div class="adm-actions" *ngIf="confirmId !== item.id; else confirmRow">
-              <button type="button" class="adm-btn ghost sm" (click)="openEdit(item)"><i class="fas fa-pen"></i> ویرایش</button>
-              <button type="button" class="adm-btn danger sm" (click)="confirmDelete(item)"><i class="fas fa-trash"></i> حذف</button>
-            </div>
-            <ng-template #confirmRow>
-              <div class="adm-actions">
-                <button type="button" class="adm-btn danger sm" (click)="deleteItem(item)">تأیید حذف</button>
-                <button type="button" class="adm-btn ghost sm" (click)="cancelDelete()">انصراف</button>
-              </div>
-            </ng-template>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<div class="adm-modal" *ngIf="showForm" (click)="$event.target === $event.currentTarget ? closeForm() : null">
-  <div class="adm-modal-card" role="dialog" aria-modal="true" [attr.aria-label]="(editingId ? 'ویرایش ' : 'افزودن ') + singular">
-    <div class="adm-modal-head">
-      <h2>{{ editingId ? 'ویرایش ' + singular : 'افزودن ' + singular + ' جدید' }}</h2>
-      <button type="button" class="adm-close" (click)="closeForm()" aria-label="بستن"><i class="fas fa-xmark"></i></button>
+    <div class="adm-empty" *ngIf="!loading && !items.length">
+      <i class="fas fa-tags"></i>
+      هنوز {{ singular }}ی ثبت نشده است. از فرم کنار صفحه اولین {{ singular }} را اضافه کنید.
     </div>
 
-    <form [formGroup]="form" (ngSubmit)="submit()">
-      <div class="adm-form-grid">
-        <div class="adm-field span-2">
-          <label for="t-title">عنوان {{ singular }} *</label>
-          <input id="t-title" class="adm-input" [class.invalid]="fieldInvalid('title')" formControlName="title" maxlength="100" />
-        </div>
-        <div class="adm-field span-2">
-          <label for="t-summary">خلاصه</label>
-          <input id="t-summary" class="adm-input" [class.invalid]="fieldInvalid('summary')" formControlName="summary" maxlength="100" />
-        </div>
-        <div class="adm-field span-2">
-          <label for="t-desc">توضیحات</label>
-          <textarea id="t-desc" class="adm-textarea" [class.invalid]="fieldInvalid('description')" formControlName="description" maxlength="500"></textarea>
-        </div>
-        <div class="adm-field span-2">
-          <label class="adm-check">
-            <input type="checkbox" formControlName="isActive" />
-            فعال در فروشگاه
-          </label>
-        </div>
+    <div class="adm-table-wrap" *ngIf="!loading && items.length">
+      <table class="adm-table">
+        <thead>
+          <tr>
+            <th>عنوان</th>
+            <th>خلاصه</th>
+            <th>تعداد محصولات</th>
+            <th>وضعیت</th>
+            <th>عملیات</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of items" [class.is-editing]="editingId === item.id">
+            <td>
+              <strong class="adm-tax-title">{{ item.title }}</strong>
+              <small class="num" style="display: block; color: #8a7459">#{{ item.id }}</small>
+            </td>
+            <td>{{ item.summary || '—' }}</td>
+            <td class="num">{{ item.productsCount }}</td>
+            <td>
+              <span class="adm-badge" [ngClass]="item.isActive ? 'ok' : 'off'">{{ item.isActive ? 'فعال' : 'غیرفعال' }}</span>
+            </td>
+            <td>
+              <div class="adm-actions" *ngIf="confirmId !== item.id; else confirmRow">
+                <button type="button" class="adm-btn ghost sm" (click)="openEdit(item)">
+                  <i class="fas fa-pen"></i> ویرایش
+                </button>
+                <button type="button" class="adm-btn danger sm" (click)="confirmDelete(item)">
+                  <i class="fas fa-trash"></i> حذف
+                </button>
+              </div>
+              <ng-template #confirmRow>
+                <div class="adm-actions">
+                  <button type="button" class="adm-btn danger-solid sm" (click)="deleteItem(item)">تأیید حذف</button>
+                  <button type="button" class="adm-btn ghost sm" (click)="cancelDelete()">انصراف</button>
+                </div>
+              </ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <aside class="adm-panel adm-taxonomy-side">
+    <div class="adm-publish-head">
+      <h2>
+        <i class="fas" [ngClass]="editingId ? 'fa-pen' : 'fa-plus'"></i>
+        {{ editingId ? 'ویرایش ' + singular : 'افزودن ' + singular + ' جدید' }}
+      </h2>
+      <button type="button" class="adm-btn ghost sm" *ngIf="editingId" (click)="cancelEdit()">انصراف</button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="adm-taxonomy-form">
+      <div class="adm-field">
+        <label for="t-title">عنوان {{ singular }} *</label>
+        <input
+          id="t-title"
+          class="adm-input"
+          [class.invalid]="fieldInvalid('title')"
+          formControlName="title"
+          maxlength="100"
+          placeholder="عنوان {{ singular }}"
+        />
+        <small class="adm-hint">نامی که در فروشگاه و فیلترها نمایش داده می‌شود (حداکثر ۱۰۰ کاراکتر).</small>
+        <small class="adm-error" *ngIf="fieldInvalid('title')">عنوان {{ singular }} الزامی است.</small>
       </div>
 
-      <div class="adm-form-actions">
-        <button type="button" class="adm-btn ghost" (click)="closeForm()">انصراف</button>
+      <div class="adm-field">
+        <label for="t-summary">خلاصه</label>
+        <input
+          id="t-summary"
+          class="adm-input"
+          [class.invalid]="fieldInvalid('summary')"
+          formControlName="summary"
+          maxlength="100"
+          placeholder="اختیاری"
+        />
+        <small class="adm-error" *ngIf="fieldInvalid('summary')">خلاصه حداکثر ۱۰۰ کاراکتر است.</small>
+      </div>
+
+      <div class="adm-field">
+        <label for="t-desc">توضیحات</label>
+        <textarea
+          id="t-desc"
+          class="adm-textarea"
+          rows="4"
+          [class.invalid]="fieldInvalid('description')"
+          formControlName="description"
+          maxlength="500"
+          placeholder="اختیاری"
+        ></textarea>
+        <small class="adm-error" *ngIf="fieldInvalid('description')">توضیحات حداکثر ۵۰۰ کاراکتر است.</small>
+      </div>
+
+      <label class="adm-switch">
+        <input type="checkbox" formControlName="isActive" />
+        <span class="adm-switch-track" aria-hidden="true"></span>
+        <span class="adm-switch-label">فعال در فروشگاه</span>
+      </label>
+
+      <div class="adm-publish-actions">
         <button type="submit" class="adm-btn primary" [disabled]="saving">
-          <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
+          <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : (editingId ? 'fa-floppy-disk' : 'fa-plus')"></i>
           {{ saving ? 'در حال ذخیره...' : (editingId ? 'ذخیره تغییرات' : 'افزودن ' + singular) }}
         </button>
       </div>
     </form>
-  </div>
+  </aside>
 </div>
