@@ -69,12 +69,26 @@ public class AdminController : ControllerBase
     private readonly ApplicationDbContext _db;
     private readonly UserManager<User> _userManager;
     private readonly IConfiguration _configuration;
+    private readonly IWebHostEnvironment _environment;
 
-    public AdminController(ApplicationDbContext db, UserManager<User> userManager, IConfiguration configuration)
+    private static readonly Dictionary<string, string[]> AllowedImageTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".jpg"] = new[] { "image/jpeg", "image/jpg" },
+        [".jpeg"] = new[] { "image/jpeg", "image/jpg" },
+        [".png"] = new[] { "image/png" },
+        [".webp"] = new[] { "image/webp" },
+        [".gif"] = new[] { "image/gif" }
+    };
+
+    private const long MaxImageBytes = 5 * 1024 * 1024;
+
+    public AdminController(ApplicationDbContext db, UserManager<User> userManager, IConfiguration configuration,
+        IWebHostEnvironment environment)
     {
         _db = db;
         _userManager = userManager;
         _configuration = configuration;
+        _environment = environment;
     }
 
     private string CurrentUserId =>
@@ -85,6 +99,59 @@ public class AdminController : ControllerBase
         if (string.IsNullOrWhiteSpace(pictureUrl)) return null;
         if (pictureUrl.StartsWith("http://") || pictureUrl.StartsWith("https://")) return pictureUrl;
         return _configuration["BackendUrl"] + _configuration["LocationImages:ProductsImageLocation"] + pictureUrl;
+    }
+
+    [HttpPost("upload-image")]
+    [RequestSizeLimit(8 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 8 * 1024 * 1024)]
+    public async Task<IActionResult> UploadProductImage(IFormFile file, CancellationToken ct)
+    {
+        if (file == null || file.Length == 0)
+            throw new BadRequestEntityException("فایل تصویر انتخاب نشده است");
+        if (file.Length > MaxImageBytes)
+            throw new BadRequestEntityException("حجم تصویر نباید بیشتر از ۵ مگابایت باشد");
+
+        var ext = Path.GetExtension(file.FileName ?? string.Empty);
+        if (string.IsNullOrEmpty(ext) || !AllowedImageTypes.TryGetValue(ext, out var allowedTypes))
+            throw new BadRequestEntityException("فرمت تصویر باید JPG، PNG، WebP یا GIF باشد");
+
+        await using (var stream = file.OpenReadStream())
+        {
+            var header = new byte[12];
+            var read = await stream.ReadAsync(header.AsMemory(0, header.Length), ct);
+            if (read < 4 || !HasValidImageSignature(header, ext))
+                throw new BadRequestEntityException("محتوای فایل با فرمت تصویر انتخاب‌شده هم‌خوانی ندارد");
+        }
+
+        var webRoot = string.IsNullOrWhiteSpace(_environment.WebRootPath)
+            ? Path.Combine(_environment.ContentRootPath, "wwwroot")
+            : _environment.WebRootPath;
+        var relativeFolder = (_configuration["LocationImages:ProductsImageLocation"] ?? "images/products/")
+            .Trim('/').Replace('/', Path.DirectorySeparatorChar);
+        var folder = Path.Combine(webRoot, relativeFolder);
+        Directory.CreateDirectory(folder);
+
+        var fileName = $"product-{Guid.NewGuid():N}{ext.ToLowerInvariant()}";
+        var fullPath = Path.Combine(folder, fileName);
+        await using (var target = System.IO.File.Create(fullPath))
+        {
+            await file.CopyToAsync(target, ct);
+        }
+
+        return Ok(new { pictureUrl = fileName, imageUrl = ImageUrl(fileName) });
+    }
+
+    private static bool HasValidImageSignature(byte[] header, string ext)
+    {
+        return ext.ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF,
+            ".png" => header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47,
+            ".gif" => header[0] == 0x47 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x38,
+            ".webp" => header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46 &&
+                       header[8] == 0x57 && header[9] == 0x45 && header[10] == 0x42 && header[11] == 0x50,
+            _ => false
+        };
     }
 
     [HttpGet("dashboard")]

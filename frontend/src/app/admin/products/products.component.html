@@ -102,11 +102,6 @@
         </div>
 
         <div class="adm-field">
-          <label for="p-picture">نام فایل تصویر</label>
-          <input id="p-picture" class="adm-input" [class.invalid]="fieldInvalid('pictureUrl')" formControlName="pictureUrl" maxlength="100" placeholder="milano.jpg" />
-        </div>
-
-        <div class="adm-field">
           <label for="p-brand">برند *</label>
           <select id="p-brand" class="adm-select" [class.invalid]="fieldInvalid('productBrandId')" formControlName="productBrandId">
             <option [ngValue]="null" disabled>انتخاب برند</option>
@@ -122,9 +117,33 @@
           </select>
         </div>
 
-        <div class="adm-field span-2">
+        <div class="adm-field">
           <label for="p-summary">خلاصه محصول</label>
           <input id="p-summary" class="adm-input" [class.invalid]="fieldInvalid('summary')" formControlName="summary" maxlength="100" />
+        </div>
+
+        <div class="adm-field span-2">
+          <label>تصویر محصول</label>
+          <div class="adm-upload">
+            <div class="adm-upload-box">
+              <img *ngIf="previewUrl" [src]="previewUrl" alt="پیش‌نمایش تصویر محصول" />
+              <span *ngIf="!previewUrl" class="adm-upload-ph"><i class="fas fa-image"></i><small>بدون تصویر</small></span>
+            </div>
+            <div class="adm-upload-side">
+              <div class="adm-upload-actions">
+                <button type="button" class="adm-btn ghost" [disabled]="uploading" (click)="fileInput.click()">
+                  <i class="fas" [ngClass]="uploading ? 'fa-spinner fa-spin' : 'fa-upload'"></i>
+                  {{ uploading ? 'در حال آپلود...' : (previewUrl ? 'تغییر تصویر' : 'انتخاب تصویر') }}
+                </button>
+                <button type="button" class="adm-btn danger" *ngIf="previewUrl && !uploading" (click)="clearPicture()">
+                  <i class="fas fa-trash"></i> حذف تصویر
+                </button>
+                <input #fileInput id="p-image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden (change)="onFileSelected($event)" [disabled]="uploading" />
+              </div>
+              <p class="adm-upload-hint">فرمت JPG، PNG، WebP یا GIF — حداکثر ۵ مگابایت. تصویر آپلودشده به‌صورت خودکار برای محصول ثبت می‌شود.</p>
+              <p class="adm-upload-error" *ngIf="uploadError"><i class="fas fa-circle-exclamation"></i> {{ uploadError }}</p>
+            </div>
+          </div>
         </div>
 
         <div class="adm-field span-2">
@@ -142,7 +161,7 @@
 
       <div class="adm-form-actions">
         <button type="button" class="adm-btn ghost" (click)="closeForm()">انصراف</button>
-        <button type="submit" class="adm-btn primary" [disabled]="saving">
+        <button type="submit" class="adm-btn primary" [disabled]="saving || uploading">
           <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
           {{ saving ? 'در حال ذخیره...' : (editingId ? 'ذخیره تغییرات' : 'افزودن محصول') }}
         </button>

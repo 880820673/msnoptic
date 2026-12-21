@@ -23,6 +23,9 @@ export class ProductsComponent implements OnInit {
   showForm = false;
   editingId: number | null = null;
   confirmId: number | null = null;
+  uploading = false;
+  uploadError = '';
+  previewUrl = '';
   form: FormGroup;
 
   constructor(
@@ -125,6 +128,8 @@ export class ProductsComponent implements OnInit {
       description: '',
       isActive: true
     });
+    this.previewUrl = '';
+    this.uploadError = '';
     this.showForm = true;
   }
 
@@ -140,12 +145,59 @@ export class ProductsComponent implements OnInit {
       description: product.description || '',
       isActive: product.isActive
     });
+    this.previewUrl = this.imageFor(product);
+    this.uploadError = '';
     this.showForm = true;
   }
 
   closeForm(): void {
     this.showForm = false;
     this.editingId = null;
+    this.uploading = false;
+    this.uploadError = '';
+  }
+
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    this.uploadError = '';
+
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+    const extOk = /\.(jpe?g|png|webp|gif)$/i.test(file.name);
+    if (!allowedTypes.includes(file.type) && !extOk) {
+      this.uploadError = 'فرمت تصویر باید JPG، PNG، WebP یا GIF باشد';
+      this.refresh();
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.uploadError = 'حجم تصویر نباید بیشتر از ۵ مگابایت باشد';
+      this.refresh();
+      return;
+    }
+
+    this.uploading = true;
+    this.refresh();
+    this.admin.uploadProductImage(file).subscribe({
+      next: (res) => {
+        this.uploading = false;
+        this.form.patchValue({ pictureUrl: res.pictureUrl });
+        this.previewUrl = `${this.imageBase()}${res.pictureUrl}`;
+        this.refresh();
+      },
+      error: () => {
+        this.uploading = false;
+        this.uploadError = 'آپلود تصویر ناموفق بود؛ دوباره تلاش کنید';
+        this.refresh();
+      }
+    });
+  }
+
+  clearPicture(): void {
+    this.form.patchValue({ pictureUrl: '' });
+    this.previewUrl = '';
+    this.uploadError = '';
   }
 
   submit(): void {

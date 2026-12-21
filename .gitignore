@@ -18,3 +18,6 @@ deploy/certs/
 *.user
 .DS_Store
 Thumbs.db
+
+# product images uploaded from the admin panel
+backend/Src/Web/wwwroot/images/products/product-*.*

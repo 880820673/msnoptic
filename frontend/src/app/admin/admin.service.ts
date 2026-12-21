@@ -135,6 +135,12 @@ export class AdminService {
     return this.http.delete<{ id: number }>(`${this.baseUrl}/products/${id}`);
   }
 
+  uploadProductImage(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ pictureUrl: string; imageUrl: string }>(`${this.baseUrl}/upload-image`, formData);
+  }
+
   getBrands(): Observable<IAdminTaxonomy[]> {
     return this.http.get<IAdminTaxonomy[]>(`${this.baseUrl}/brands`);
   }
