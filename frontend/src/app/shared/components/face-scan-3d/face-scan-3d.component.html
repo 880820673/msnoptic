@@ -1,5 +1,10 @@
 <div class="fscan-wrap">
-  <canvas #canvas class="fscan-canvas" aria-label="مدل سه‌بعدی چهره اسکن‌شده با فریم"></canvas>
+  <canvas
+    #canvas
+    class="fscan-canvas"
+    tabindex="0"
+    aria-label="مدل سه‌بعدی چهره اسکن‌شده با فریم — برای چرخاندن بکشید یا از کلیدهای جهت‌دار استفاده کنید"
+  ></canvas>
   <div class="fscan-error" *ngIf="webglError">
     <span class="fas fa-triangle-exclamation"></span>
     نمایش سه‌بعدی در این مرورگر فعال نیست

@@ -29,6 +29,7 @@ declare global {
 }
 
 const MESH_DIR = 'assets/mediapipe/face_mesh/';
+const MESH_INIT_TIMEOUT_MS = 150000;
 let scriptPromise: Promise<void> = null;
 
 function assetUrl(file: string): string {
@@ -109,7 +110,28 @@ export class FaceTracker {
         waiting.forEach((w) => w(landmarks));
       }
     });
-    await mesh.initialize();
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        reject(new Error('face-mesh-init-timeout'));
+      }, MESH_INIT_TIMEOUT_MS);
+      mesh.initialize().then(
+        () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve();
+        },
+        (err) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          reject(err);
+        }
+      );
+    });
     this.mesh = mesh;
   }
 

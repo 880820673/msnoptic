@@ -8,6 +8,7 @@ import { IProduct } from '../shared/models/product';
 import { IPagination } from '../shared/models/pagination';
 import { FrameDesign as ScanFrameDesign, LensKind, resolveFrameDesign } from '../shared/three/frame-designs';
 import { FaceScanData } from '../shared/three/face-scan-scene';
+import { CaptureView, measureScanPose } from '../shared/three/multi-view-bust';
 import { FaceScan3DComponent } from '../shared/components/face-scan-3d/face-scan-3d.component';
 import { FaceTracker, ScanLandmark } from '../shared/face/face-tracker';
 import { PersonMask } from '../shared/face/person-mask';
@@ -29,10 +30,9 @@ interface LensOption {
 
 export type TryOnScene = 'scan' | 'result';
 
-const SCAN_TARGET_SCORE = 1050;
-const SCAN_FALLBACK_MS = 15000;
-const SCAN_FALLBACK_END_MS = 20000;
-const SCAN_TIMEOUT_MS = 35000;
+const SCAN_TIMEOUT_MS = 45000;
+const SCAN_STABLE_MS = 400;
+type CaptureAngle = 'front' | 'left' | 'right';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Default,
@@ -47,6 +47,10 @@ export class TryOnComponent implements OnInit, OnDestroy {
   @ViewChild('overlayCanvas') overlayCanvasRef?: ElementRef<HTMLCanvasElement>;
   @ViewChild('glassesSvg') glassesSvgRef?: ElementRef<SVGSVGElement>;
   @ViewChild('scan3d') scan3dRef?: FaceScan3DComponent;
+  @ViewChild('photoPreview') set photoPreview(ref: ElementRef<HTMLCanvasElement> | undefined) {
+    this.previewCanvas = ref?.nativeElement;
+    this.drawPhotoPreview();
+  }
 
   products: IProduct[] = [];
   selectedProduct: IProduct = null;
@@ -66,6 +70,10 @@ export class TryOnComponent implements OnInit, OnDestroy {
   faceDetected = false;
   autoRotate3d = true;
   frameScale = 100;
+  viewPreset: 'front' | 'left' | 'right' | null = null;
+  buildingBust = false;
+  resultView: 'photo' | 'model' = 'photo';
+  private previewCanvas?: HTMLCanvasElement;
   dragOver = false;
   cameraSupported = typeof navigator !== 'undefined' && !!navigator.mediaDevices && !!navigator.mediaDevices.getUserMedia;
   readonly httpsTryOnUrl = typeof window !== 'undefined' && window.location
@@ -80,19 +88,18 @@ export class TryOnComponent implements OnInit, OnDestroy {
   private readonly personMask = new PersonMask();
   private trackerUnsub: () => void = null;
   private rawLandmarks: ScanLandmark[] = null;
-  private smoothLandmarks: ScanLandmark[] = null;
   private loopRaf = 0;
   private lastSendTs = 0;
   private destroyed = false;
   private scanStartTs = 0;
-  private scanScore = 0;
-  private scanFrames = 0;
-  private coverage = { center: false, left: false, right: false };
-  private finishHoldSince = 0;
+  private captures: Partial<Record<CaptureAngle, CaptureView>> = {};
+  private poseSince = 0;
+  private lastPoseYaw: number | null = null;
+  private bestCapture: { view: CaptureView; sharpness: number } | null = null;
+  private sharpnessTile?: HTMLCanvasElement;
 
   private liveGlassesImg: HTMLImageElement = null;
   private liveGlassesKey = '';
-  private liveGlassesBusy = false;
 
   prescriptionUrl: string = null;
   prescriptionName = '';
@@ -134,6 +141,10 @@ export class TryOnComponent implements OnInit, OnDestroy {
       }
     });
     this.loadProducts();
+    // Warm up the on-device tracker while the visitor reads the page.
+    setTimeout(() => {
+      if (!this.destroyed) void this.tracker.init().catch(() => undefined);
+    }, 1200);
   }
 
   ngOnDestroy(): void {
@@ -214,6 +225,7 @@ export class TryOnComponent implements OnInit, OnDestroy {
 
   chooseLensOnly(): void {
     this.lensOnly = true;
+    this.drawPhotoPreview();
   }
 
   setLens(key: string): void {
@@ -224,18 +236,40 @@ export class TryOnComponent implements OnInit, OnDestroy {
   // ---------- frame scale ----------
   setFrameScale(value: string | number): void {
     this.frameScale = this.clamp(Number(value), 70, 140);
+    this.drawPhotoPreview();
   }
 
   bumpFrameScale(delta: number): void {
-    this.frameScale = this.clamp(this.frameScale + delta, 70, 140);
+    this.setFrameScale(this.frameScale + delta);
   }
 
   resetFrameScale(): void {
-    this.frameScale = 100;
+    this.setFrameScale(100);
   }
 
   toggleAutoRotate(): void {
     this.autoRotate3d = !this.autoRotate3d;
+  }
+
+  /** Smoothly turns the 3D model to a preset camera angle. */
+  setViewPreset(preset: 'front' | 'left' | 'right'): void {
+    this.viewPreset = preset;
+    if (this.resultView === 'photo') {
+      this.drawPhotoPreview();
+      return;
+    }
+    const side = preset === 'front' ? null : this.scanResult?.sides?.[preset === 'left' ? 0 : 1];
+    const yaw = side ? side.yaw - (this.scanResult.yaw ?? 0) : preset === 'front' ? 0 : preset === 'left' ? 0.35 : -0.35;
+    this.scan3dRef?.setView(yaw, 0, 1);
+  }
+
+  zoom3d(factor: number): void {
+    this.scan3dRef?.zoomBy(factor);
+  }
+
+  resetView3d(): void {
+    this.viewPreset = null;
+    this.scan3dRef?.resetView();
   }
 
   setSceneMode(mode: TryOnScene): void {
@@ -245,12 +279,97 @@ export class TryOnComponent implements OnInit, OnDestroy {
   }
 
   on3dUnavailable(): void {
-    this.toast.info('نمایش سه‌بعدی در این مرورگر فعال نیست', 'مرورگر دیگری را امتحان کن');
+    this.setResultView('photo');
+    this.toast.info('نمایش مدل ممکن نشد', 'پیش‌نمایش روی تصویر واقعی در دسترس است');
+  }
+
+  setResultView(mode: 'photo' | 'model'): void {
+    if (this.resultView === mode) return;
+    this.resultView = mode;
+    this.viewPreset = 'front';
+    if (mode === 'photo') void this.ensureLiveGlasses();
+  }
+
+  private drawPhotoPreview(): void {
+    const canvas = this.previewCanvas;
+    const result = this.scanResult;
+    if (!canvas || !result) return;
+    const side = this.viewPreset === 'left' ? result.sides?.[0] : this.viewPreset === 'right' ? result.sides?.[1] : null;
+    const { texture, landmarks: lm } = side || result;
+    const w = texture.width;
+    const h = texture.height;
+    let minY = 1;
+    let maxY = 0;
+    for (const p of lm) {
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y);
+    }
+    const faceH = (maxY - minY) * h;
+    const cropW = Math.min(w, h * 0.8, Math.max(Math.min(w, h * 0.8) * 0.4, faceH * 1.9));
+    const cropH = cropW / 0.8;
+    const cropX = this.clamp((lm[33].x + lm[263].x) * w / 2 - cropW / 2, 0, w - cropW);
+    const cropY = this.clamp(minY * h - cropH * 0.25, 0, h - cropH);
+    canvas.width = Math.max(1, Math.round(cropW));
+    canvas.height = Math.max(1, Math.round(cropH));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(canvas.width / cropW, canvas.height / cropH);
+    ctx.translate(-cropX, -cropY);
+    ctx.drawImage(texture, 0, 0);
+    this.drawTrackedFrame(ctx, lm, w, h);
+  }
+
+  private drawTrackedFrame(ctx: CanvasRenderingContext2D, lm: ScanLandmark[], w: number, h: number): void {
+    if (this.lensOnly || !this.shape || !this.design || !this.liveGlassesImg || this.liveGlassesKey !== this.glassesKey) return;
+    // Fit to the centers of the eyes, not the outer corners of the face overlay.
+    const midpoint = (i: number, j: number) => ({ x: (lm[i].x + lm[j].x) / 2, y: (lm[i].y + lm[j].y) / 2 });
+    const a = midpoint(33, 133);
+    const b = midpoint(362, 263);
+    const bridge = lm[168];
+    const dx = (b.x - a.x) * w;
+    const dy = (b.y - a.y) * h;
+    const span = Math.hypot(dx, dy);
+    if (!Number.isFinite(span) || span < 1) return;
+    // The vector frame has lens centers at x=112 and x=288 in its 400px viewBox.
+    const scaleX = span / 176 * this.frameScale / 100;
+    const yaw = measureScanPose(lm, w / h).yaw;
+    const scaleY = scaleX / Math.max(0.7, Math.cos(yaw));
+    const centerX = (a.x + b.x) * w / 2;
+    const bridgeShift = this.clamp(bridge.x * w - centerX, -span * 0.12, span * 0.12);
+    ctx.save();
+    ctx.translate(centerX + bridgeShift, (a.y + b.y) * h / 2);
+    ctx.rotate(Math.atan2(dy, dx));
+    // A front view foreshortens both arms. As the face turns, extend only the
+    // near arm from its hinge; the other arm is behind the head.
+    const turn = Math.min(1, Math.abs(Math.sin(yaw)));
+    const near = yaw >= 0 ? -1 : 1;
+    const { hingeX, hingeY } = this.shape;
+    const { color, color2, rim } = this.design;
+    for (const dir of [-1, 1]) {
+      const visibleTurn = dir === near ? turn : 0;
+      const length = (3 + 102 * visibleTurn) * scaleY;
+      const x = dir * (200 - hingeX) * scaleX;
+      const y = (hingeY - 76) * scaleY;
+      const endX = x + dir * length;
+      const fall = (3 + 8 * visibleTurn) * scaleY;
+      const shade = ctx.createLinearGradient(x, y, endX, y + fall);
+      shade.addColorStop(0, color);
+      shade.addColorStop(1, color2 || color);
+      ctx.strokeStyle = shade;
+      ctx.lineWidth = Math.max(0.7, rim * scaleY * 0.85);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - dir * ctx.lineWidth * 0.45, y + ctx.lineWidth * 0.3);
+      ctx.quadraticCurveTo(x + dir * length * 0.56, y - fall * 0.3, endX, y + fall);
+      ctx.stroke();
+    }
+    ctx.drawImage(this.liveGlassesImg, -200 * scaleX, -76 * scaleY, 400 * scaleX, 170 * scaleY);
+    ctx.restore();
   }
 
   // ---------- camera scan ----------
   async startScan(): Promise<void> {
-    if (this.cameraStarting || this.scanning || this.photoScanning) return;
+    if (this.cameraStarting || this.scanning || this.photoScanning || this.buildingBust) return;
     if (this.cameraOn) {
       this.beginScanning();
       this.cdr.detectChanges();
@@ -262,7 +381,12 @@ export class TryOnComponent implements OnInit, OnDestroy {
     }
     this.sceneMode = 'scan';
     this.cameraStarting = true;
+    this.trackerLoading = true;
     this.cdr.detectChanges();
+    const trackerReady = this.tracker.init().then(
+      () => null,
+      (err) => err || new Error('face-mesh-init-failed')
+    );
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } },
@@ -290,15 +414,12 @@ export class TryOnComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.trackerLoading = true;
-    this.cdr.detectChanges();
-    try {
-      await this.tracker.init();
-    } catch {
+    const trackerError = await trackerReady;
+    if (trackerError) {
       this.trackerLoading = false;
       this.stopCamera();
       this.cdr.detectChanges();
-      this.toast.error('موتور اسکن چهره بارگذاری نشد', 'صفحه را دوباره باز کن');
+      this.toast.error('موتور اسکن چهره بارگذاری نشد', 'اتصال اینترنت را بررسی کن و دوباره تلاش کن');
       return;
     }
     this.trackerLoading = false;
@@ -313,9 +434,10 @@ export class TryOnComponent implements OnInit, OnDestroy {
   }
 
   async restartScan(): Promise<void> {
-    if (this.cameraStarting || this.photoScanning) return;
+    if (this.cameraStarting || this.photoScanning || this.buildingBust) return;
     this.stopCamera();
     this.scanResult = null;
+    this.viewPreset = null;
     this.sceneMode = 'scan';
     this.scanProgress = 0;
     this.cdr.detectChanges();
@@ -323,12 +445,11 @@ export class TryOnComponent implements OnInit, OnDestroy {
   }
 
   private beginScanning(): void {
-    this.smoothLandmarks = null;
     this.rawLandmarks = null;
-    this.scanFrames = 0;
-    this.scanScore = 0;
-    this.coverage = { center: false, left: false, right: false };
-    this.finishHoldSince = 0;
+    this.captures = {};
+    this.poseSince = 0;
+    this.lastPoseYaw = null;
+    this.bestCapture = null;
     this.scanProgress = 0;
     this.scanPrompt = 'به دوربین نگاه کن';
     this.faceDetected = false;
@@ -346,6 +467,8 @@ export class TryOnComponent implements OnInit, OnDestroy {
     this.cameraStarting = false;
     this.trackerLoading = false;
     this.scanning = false;
+    this.bestCapture = null;
+    this.captures = {};
     this.faceDetected = false;
     this.rawLandmarks = null;
     const video = this.videoRef?.nativeElement;
@@ -382,19 +505,23 @@ export class TryOnComponent implements OnInit, OnDestroy {
         if (this.tracker.busy) return;
         if (ts - this.lastSendTs < 38) return;
         this.lastSendTs = ts;
+        const stream = this.stream;
+        // Track the exact pixels we may retain; the live video can advance during inference.
+        const sample = this.captureVideoCanvas(video);
+        if (!sample) return;
         this.rawLandmarks = null;
-        await this.tracker.sendFrame(video);
-        if (this.destroyed || !this.cameraOn) return;
+        await this.tracker.sendFrame(sample);
+        if (this.destroyed || !this.cameraOn || stream !== this.stream) return;
         const lm = this.rawLandmarks;
         this.drawLiveOverlay(video, lm);
-        this.handleTracked(lm, video);
+        this.handleTracked(lm, sample);
       };
       this.loopRaf = requestAnimationFrame((ts) => void step(ts));
     });
   }
 
-  private handleTracked(lm: ScanLandmark[] | null, video: HTMLVideoElement): void {
-    const detected = !!lm && lm.length >= 400;
+  private handleTracked(lm: ScanLandmark[] | null, sample: HTMLCanvasElement): void {
+    const detected = !!lm && lm.length >= 468;
     if (detected !== this.faceDetected) {
       this.zone.run(() => {
         this.faceDetected = detected;
@@ -404,45 +531,18 @@ export class TryOnComponent implements OnInit, OnDestroy {
     if (!this.scanning) return;
 
     const now = performance.now();
+    if (now - this.scanStartTs > SCAN_TIMEOUT_MS) {
+      this.failScan('هر سه نما ثبت نشد؛ روبه‌رو، چپ و راست را طبق راهنما ثبت کن');
+      return;
+    }
     if (!detected) {
-      if (now - this.scanStartTs > SCAN_TIMEOUT_MS) {
-        this.failScan('چهره‌ای در دوربین تشخیص داده نشد');
-        return;
-      }
+      this.poseSince = 0;
+      this.bestCapture = null;
+      this.lastPoseYaw = null;
       this.updateScanHud(this.scanProgress, 'صورتت را داخل کادر دوربین قرار بده');
       return;
     }
 
-    if (!this.smoothLandmarks) {
-      this.smoothLandmarks = lm.map((p) => ({ x: p.x, y: p.y, z: p.z }));
-    } else {
-      for (let i = 0; i < lm.length; i++) {
-        const s = this.smoothLandmarks[i];
-        const p = lm[i];
-        s.x += (p.x - s.x) * 0.5;
-        s.y += (p.y - s.y) * 0.5;
-        s.z += (p.z - s.z) * 0.5;
-      }
-    }
-
-    const yaw = this.estimateYaw(lm);
-    if (Math.abs(yaw) < 0.18) this.coverage.center = true;
-    else if (yaw < -0.22) this.coverage.left = true;
-    else if (yaw > 0.22) this.coverage.right = true;
-
-    this.scanFrames++;
-    const frontal = Math.max(0, 1 - Math.abs(yaw) / 0.55);
-    const covered = (this.coverage.center ? 1 : 0) + (this.coverage.left ? 1 : 0) + (this.coverage.right ? 1 : 0);
-    this.scanScore += 0.55 + frontal * 0.85 + covered * 0.22;
-
-    const elapsed = now - this.scanStartTs;
-    let pct = Math.min(100, Math.round((this.scanScore / SCAN_TARGET_SCORE) * 100));
-    if (elapsed > SCAN_FALLBACK_MS) {
-      const fallback = Math.min(100, Math.round((elapsed / SCAN_FALLBACK_END_MS) * 100));
-      pct = Math.max(pct, fallback);
-    }
-
-    // Keep the whole head inside the frame: a cropped forehead or hair cannot be reconstructed.
     let minX = 1;
     let maxX = 0;
     let minY = 1;
@@ -453,29 +553,41 @@ export class TryOnComponent implements OnInit, OnDestroy {
       if (p.y < minY) minY = p.y;
       if (p.y > maxY) maxY = p.y;
     }
-    const tooClose =
-      minX < 0.035 || maxX > 0.965 || minY < 0.035 || maxY > 0.93 || maxX - minX > 0.78;
-
-    let prompt = 'عالی! در حال تکمیل اسکن...';
-    if (tooClose) prompt = 'کمی دورتر بایست تا کل سر، موها و شانه‌ها در کادر جا شود';
-    else if (!this.coverage.center) prompt = 'به دوربین نگاه کن';
-    else if (!this.coverage.left) prompt = 'کمی صورتت را به چپ بچرخان';
-    else if (!this.coverage.right) prompt = 'حالا کمی صورتت را به راست بچرخان';
-
-    if (pct >= 100) {
-      if (Math.abs(yaw) <= 0.2) {
-        void this.finishScan(video, lm);
-        return;
-      }
-      if (!this.finishHoldSince) this.finishHoldSince = now;
-      if (now - this.finishHoldSince > 1800) {
-        void this.finishScan(video, lm);
-        return;
-      }
-      this.updateScanHud(100, 'برای ثبت نهایی، روبه‌روی دوربین نگاه کن');
+    const stage: CaptureAngle = !this.captures.front ? 'front' : !this.captures.left ? 'left' : 'right';
+    const progress = stage === 'front' ? 0 : stage === 'left' ? 33 : 67;
+    const aspect = sample.width / sample.height;
+    const { yaw, roll } = measureScanPose(lm, aspect);
+    const relativeYaw = yaw - (this.captures.front?.yaw ?? 0);
+    const turn = stage === 'left' ? relativeYaw : -relativeYaw;
+    const angleOK = stage === 'front' ? Math.abs(yaw) < 0.15 : turn > 0.42 && turn < 0.85;
+    const fits = minX > 0.08 && maxX < 0.92 && minY > 0.095 && maxY < 0.79 && maxY - minY < 0.55;
+    const steady = Math.abs(yaw - (this.lastPoseYaw ?? yaw)) < 0.09;
+    this.lastPoseYaw = yaw;
+    if (!fits || !angleOK || !steady || Math.abs(roll) > 0.21) {
+      this.poseSince = 0;
+      this.bestCapture = null;
+      const direction = stage === 'left' ? 'چپ' : 'راست';
+      const prompt = !fits ? 'کمی دورتر بایست و سر و شانه‌ها را داخل کادر بگذار'
+        : Math.abs(roll) > 0.21 ? 'سر را صاف نگه دار'
+        : stage === 'front' ? 'مستقیم به دوربین نگاه کن'
+        : turn >= 0.85 ? 'کمی به سمت دوربین برگرد'
+        : `سر و شانه‌ها را با هم کمی به ${direction} بچرخان`;
+      this.updateScanHud(progress, prompt);
       return;
     }
-    this.updateScanHud(pct, prompt);
+    if (!this.poseSince) this.poseSince = now;
+    const sharpness = this.faceSharpness(sample, minX, minY, maxX, maxY);
+    if (!this.bestCapture || sharpness > this.bestCapture.sharpness) {
+      this.bestCapture = { sharpness, view: { landmarks: lm.map((p) => ({ ...p })), texture: sample, aspect, yaw } };
+    }
+    if (now - this.poseSince < SCAN_STABLE_MS) {
+      this.updateScanHud(progress, 'همین زاویه را لحظه‌ای نگه دار');
+      return;
+    }
+    this.captures[stage] = this.bestCapture.view;
+    this.bestCapture = null;
+    this.poseSince = 0;
+    if (stage === 'right') void this.finishScan(this.captures.front, this.captures.left, this.captures.right);
   }
 
   private updateScanHud(pct: number, prompt: string): void {
@@ -487,45 +599,57 @@ export class TryOnComponent implements OnInit, OnDestroy {
     });
   }
 
-  private async finishScan(video: HTMLVideoElement, current?: ScanLandmark[]): Promise<void> {
-    // Prefer the raw landmarks of the very frame being captured so the texture and the
-    // 3D mesh line up exactly (a smoothed/turned pose can distort the nose).
-    const source =
-      current && current.length >= 400
-        ? current
-        : this.rawLandmarks && this.rawLandmarks.length >= 400
-        ? this.rawLandmarks
-        : this.smoothLandmarks;
-    const lm = source ? source.map((p) => ({ x: p.x, y: p.y, z: p.z })) : null;
-    if (!lm) {
-      this.failScan('اسکن کامل نشد');
-      return;
-    }
-    const texture = this.captureVideoCanvas(video);
-    if (!texture) {
-      this.failScan('گرفتن تصویر از دوربین ممکن نشد');
-      return;
-    }
-    const aspect = texture.width / texture.height;
+  private async finishScan(front: CaptureView, left: CaptureView, right: CaptureView): Promise<void> {
     this.stopCamera();
     this.zone.run(() => {
+      this.buildingBust = true;
       this.scanProgress = 100;
       this.cdr.detectChanges();
     });
-    let mask: HTMLCanvasElement = null;
     try {
-      mask = await this.personMask.segment(texture, texture.width, texture.height);
-    } catch {
-      mask = null;
+      for (const view of [front, left, right]) {
+        try {
+          view.mask = await this.personMask.segment(view.texture, view.texture.width, view.texture.height);
+        } catch {
+          view.mask = null;
+        }
+        if (this.destroyed) return;
+      }
+      this.zone.run(() => {
+        this.scanResult = { ...front, sides: [left, right] };
+        this.resultView = 'photo';
+        this.setViewPreset('front');
+        void this.ensureLiveGlasses();
+        this.sceneMode = 'result';
+        this.autoRotate3d = false;
+        this.toast.success('هر سه نما ثبت شد', 'فریم را از روبه‌رو و دو طرف بررسی کن');
+      });
+    } finally {
+      if (!this.destroyed) this.zone.run(() => {
+        this.buildingBust = false;
+        this.cdr.detectChanges();
+      });
     }
-    if (this.destroyed) return;
-    this.zone.run(() => {
-      this.scanResult = { landmarks: lm, texture, aspect, mask };
-      this.sceneMode = 'result';
-      this.autoRotate3d = true;
-      this.cdr.detectChanges();
-      this.toast.success('اسکن چهره کامل شد', 'مدل سه‌بعدی ساخته شد؛ آن را بچرخان و فریم را عوض کن');
-    });
+  }
+
+  /** Rank frames within a single held pose by local detail; this does not sharpen pixels. */
+  private faceSharpness(sample: HTMLCanvasElement, x0: number, y0: number, x1: number, y1: number): number {
+    const tile = this.sharpnessTile ??= document.createElement('canvas');
+    if (tile.width !== 96 || tile.height !== 96) tile.width = tile.height = 96;
+    const ctx = tile.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return 0;
+    ctx.drawImage(sample, x0 * sample.width, y0 * sample.height, (x1 - x0) * sample.width, (y1 - y0) * sample.height, 0, 0, 96, 96);
+    const pixels = ctx.getImageData(0, 0, 96, 96).data;
+    const luma = (i: number) => 0.21 * pixels[i] + 0.72 * pixels[i + 1] + 0.07 * pixels[i + 2];
+    let energy = 0;
+    for (let y = 16; y < 80; y += 2) {
+      for (let x = 16; x < 80; x += 2) {
+        const i = (y * 96 + x) * 4;
+        const lap = 4 * luma(i) - luma(i - 8) - luma(i + 8) - luma(i - 768) - luma(i + 768);
+        energy += Math.min(lap * lap, 900);
+      }
+    }
+    return energy;
   }
 
   private failScan(message: string): void {
@@ -535,15 +659,6 @@ export class TryOnComponent implements OnInit, OnDestroy {
       this.cdr.detectChanges();
       this.toast.error(message, 'دوباره تلاش کن یا از «اسکن از روی عکس» استفاده کن');
     });
-  }
-
-  private estimateYaw(lm: ScanLandmark[]): number {
-    const left = lm[234];
-    const right = lm[454];
-    if (!left || !right) return 0;
-    const width = Math.hypot(right.x - left.x, right.y - left.y) || 1;
-    const midX = (lm[33].x + lm[263].x) / 2;
-    return this.clamp(((lm[1].x - midX) / width) * 2.4, -1.2, 1.2);
   }
 
   // ---------- live overlay (webcam + tracked frame) ----------
@@ -617,50 +732,47 @@ export class TryOnComponent implements OnInit, OnDestroy {
       ctx.fill();
     }
 
-    if (!this.lensOnly && this.design && this.shape && this.liveGlassesImg) {
-      const eA = map(33);
-      const eB = map(263);
-      const eyeMidX = (eA.x + eB.x) / 2;
-      const eyeMidY = (eA.y + eB.y) / 2;
-      const eyeDist = Math.hypot(eB.x - eA.x, eB.y - eA.y);
-      const roll = Math.atan2(eB.y - eA.y, eB.x - eA.x);
-      const yaw = this.estimateYaw(lm);
-      const yawScaleX = Math.max(0.45, Math.cos(Math.min(1.15, Math.abs(yaw))));
-      const ow = eyeDist * 1.5 * (this.frameScale / 100);
-      const oh = ow * (170 / 400);
-      ctx.save();
-      ctx.translate(eyeMidX, eyeMidY + eyeDist * 0.02);
-      ctx.rotate(roll);
-      ctx.scale(yawScaleX, 1);
-      ctx.shadowColor = 'rgba(20, 15, 8, 0.28)';
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetY = 5;
-      ctx.drawImage(this.liveGlassesImg, -ow / 2, -oh / 2, ow, oh);
-      ctx.restore();
-    }
+    ctx.save();
+    ctx.translate(ox + dw, oy);
+    ctx.scale(-1, 1);
+    this.drawTrackedFrame(ctx, lm, dw, dh);
+    ctx.restore();
+  }
+
+  private get glassesKey(): string {
+    return `${this.selectedProduct?.id || 0}-${this.lensType}`;
   }
 
   private async ensureLiveGlasses(): Promise<void> {
-    const key = `${this.selectedProduct?.id || 0}-${this.lensType}`;
-    if (key === this.liveGlassesKey && this.liveGlassesImg) return;
-    if (this.liveGlassesBusy) return;
+    const key = this.glassesKey;
+    if (key === this.liveGlassesKey && this.liveGlassesImg) {
+      this.drawPhotoPreview();
+      return;
+    }
+    await Promise.resolve();
+    if (this.destroyed || key !== this.glassesKey) return;
+    this.cdr.detectChanges();
     const svgEl = this.glassesSvgRef?.nativeElement;
     if (!svgEl) return;
-    this.liveGlassesBusy = true;
     try {
       const clone = svgEl.cloneNode(true) as SVGSVGElement;
       clone.removeAttribute('class');
       clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
       clone.setAttribute('width', '400');
       clone.setAttribute('height', '170');
+      if (this.lensType === 'clear') {
+        clone.querySelector('[data-lens-glint]')?.remove();
+        const opacity = ['0.13', '0.025', '0.09'];
+        clone.querySelectorAll('#lens-clear stop').forEach((stop, i) => stop.setAttribute('stop-opacity', opacity[i]));
+      }
       const xml = new XMLSerializer().serializeToString(clone);
       const img = await this.loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml));
+      if (this.destroyed || key !== this.glassesKey) return;
       this.liveGlassesImg = img;
       this.liveGlassesKey = key;
+      this.drawPhotoPreview();
     } catch {
       // overlay will retry on the next selection
-    } finally {
-      this.liveGlassesBusy = false;
     }
   }
 
@@ -702,36 +814,44 @@ export class TryOnComponent implements OnInit, OnDestroy {
       this.toast.error('حجم عکس زیاد است', 'لطفاً عکسی کوچک‌تر از ۱۵ مگابایت انتخاب کن');
       return;
     }
-    if (this.photoScanning) return;
+    if (this.photoScanning || this.buildingBust) return;
     this.sceneMode = 'scan';
     this.stopCamera();
     this.photoScanning = true;
     this.trackerLoading = true;
     this.cdr.detectChanges();
+    const trackerReady = this.tracker.init().then(
+      () => null,
+      (err) => err || new Error('face-mesh-init-failed')
+    );
     try {
       const dataUrl = await this.readFileAsDataUrl(file);
       const img = await this.loadImage(dataUrl);
       const canvas = this.imageToCanvas(img, 800);
+      const trackerError = await trackerReady;
+      if (trackerError) {
+        this.toast.error('موتور اسکن چهره بارگذاری نشد', 'اتصال اینترنت را بررسی کن و دوباره تلاش کن');
+        return;
+      }
       const lm = await this.tracker.detect(canvas);
-      if (!lm || lm.length < 400) {
+      if (!lm || lm.length < 468) {
         this.toast.error('چهره در عکس پیدا نشد', 'از یک عکس روبه‌رو و واضح با نور کافی استفاده کن');
         return;
       }
-      let mask: HTMLCanvasElement = null;
-      try {
-        mask = await this.personMask.segment(canvas, canvas.width, canvas.height);
-      } catch {
-        mask = null;
-      }
+      const mask = await this.personMask.segment(canvas, canvas.width, canvas.height).catch(() => null);
+      if (this.destroyed) return;
       this.scanResult = {
         landmarks: lm.map((p) => ({ x: p.x, y: p.y, z: p.z })),
         texture: canvas,
         aspect: canvas.width / canvas.height,
         mask
       };
+      this.resultView = 'photo';
+      this.setViewPreset('front');
+      void this.ensureLiveGlasses();
       this.sceneMode = 'result';
-      this.autoRotate3d = true;
-      this.toast.success('عکس اسکن شد', 'مدل سه‌بعدی چهره ساخته شد؛ آن را بچرخان');
+      this.autoRotate3d = false;
+      this.toast.success('پیش‌نمایش آماده است', 'فریم دلخواه را روی عکس امتحان کن');
     } catch {
       this.toast.error('اسکن عکس ممکن نشد', 'لطفاً عکس دیگری امتحان کن');
     } finally {
@@ -771,12 +891,19 @@ export class TryOnComponent implements OnInit, OnDestroy {
     this.saving = true;
     try {
       let blob: Blob = null;
-      const name = `msn-optic-3d-scan-${this.selectedProduct?.id || 'frame'}`;
+      const name = `msn-optic-try-on-${this.selectedProduct?.id || 'frame'}`;
       if (this.sceneMode === 'result' && this.scanResult) {
-        const snap = this.scan3dRef?.snapshot();
-        if (!snap) throw new Error('snapshot-failed');
-        const res = await fetch(snap);
-        blob = await res.blob();
+        if (this.resultView === 'photo') {
+          await this.ensureLiveGlasses();
+          const canvas = this.previewCanvas;
+          if (!canvas) throw new Error('preview-unavailable');
+          blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => b ? resolve(b) : reject(new Error('blob-failed')), 'image/png'));
+        } else {
+          const snap = this.scan3dRef?.snapshot();
+          if (!snap) throw new Error('snapshot-failed');
+          const res = await fetch(snap);
+          blob = await res.blob();
+        }
       } else if (this.cameraOn) {
         blob = await this.captureLiveBlob();
       } else {

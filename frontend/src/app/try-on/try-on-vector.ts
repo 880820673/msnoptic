@@ -2,7 +2,6 @@ export interface VectorFrameShape {
   lens: string;
   bridge: string;
   doubleBridge?: string;
-  temple: string;
   brow?: string;
   lensScale: number;
   browScale: number;
@@ -24,7 +23,6 @@ export const VECTOR_SHAPES: { [key: string]: VectorFrameShape } = {
   round: {
     lens: 'M 112 38 A 47 47 0 1 1 112 132 A 47 47 0 1 1 112 38 Z',
     bridge: 'M 164 74 Q 200 58 236 74',
-    temple: 'M 54 64 Q 30 56 6 48',
     lensScale: 1.26,
     browScale: 1,
     hingeX: 56,
@@ -33,7 +31,6 @@ export const VECTOR_SHAPES: { [key: string]: VectorFrameShape } = {
   square: {
     lens: 'M 76 44 H 148 Q 164 44 164 60 V 104 Q 164 122 146 122 H 78 Q 60 122 60 104 V 60 Q 60 44 76 44 Z',
     bridge: 'M 170 72 Q 200 58 230 72',
-    temple: 'M 46 62 Q 26 55 6 48',
     lensScale: 1.26,
     browScale: 1,
     hingeX: 47,
@@ -43,7 +40,6 @@ export const VECTOR_SHAPES: { [key: string]: VectorFrameShape } = {
     lens: 'M 54 54 Q 64 38 112 38 Q 160 38 168 52 Q 168 90 154 108 Q 140 124 108 124 Q 76 124 66 104 Q 54 84 54 54 Z',
     brow: 'M 44 52 Q 58 26 112 28 Q 166 26 176 46 L 174 56 Q 116 42 48 64 Z',
     bridge: 'M 176 62 Q 200 48 224 62',
-    temple: 'M 40 58 Q 24 52 6 46',
     lensScale: 1.26,
     browScale: 1.22,
     hingeX: 41,
@@ -53,7 +49,6 @@ export const VECTOR_SHAPES: { [key: string]: VectorFrameShape } = {
     lens: 'M 60 54 Q 80 34 112 36 Q 150 38 164 54 Q 160 92 138 112 Q 112 128 88 114 Q 62 96 60 54 Z',
     bridge: 'M 172 60 Q 200 46 228 60',
     doubleBridge: 'M 168 70 H 232',
-    temple: 'M 46 56 Q 26 50 6 44',
     lensScale: 1.26,
     browScale: 1,
     hingeX: 48,
@@ -62,7 +57,6 @@ export const VECTOR_SHAPES: { [key: string]: VectorFrameShape } = {
   cateye: {
     lens: 'M 50 46 Q 76 36 112 44 Q 148 50 168 44 Q 166 78 146 102 Q 124 124 96 116 Q 66 106 58 80 Q 52 62 50 46 Z',
     bridge: 'M 176 62 Q 200 50 224 62',
-    temple: 'M 36 52 Q 22 47 6 42',
     lensScale: 1.26,
     browScale: 1,
     hingeX: 37,
@@ -71,7 +65,6 @@ export const VECTOR_SHAPES: { [key: string]: VectorFrameShape } = {
   butterfly: {
     lens: 'M 42 36 Q 72 30 112 46 Q 148 54 170 46 Q 168 84 146 108 Q 122 128 92 118 Q 60 106 52 76 Q 46 54 42 36 Z',
     bridge: 'M 180 64 Q 200 52 220 64',
-    temple: 'M 26 44 Q 16 41 5 38',
     lensScale: 1.26,
     browScale: 1,
     hingeX: 27,
@@ -80,7 +73,6 @@ export const VECTOR_SHAPES: { [key: string]: VectorFrameShape } = {
   rect: {
     lens: 'M 74 34 H 150 Q 170 34 170 54 V 112 Q 170 134 148 134 H 76 Q 54 134 54 112 V 54 Q 54 34 74 34 Z',
     bridge: 'M 178 68 Q 200 56 222 68',
-    temple: 'M 42 56 Q 24 50 6 44',
     lensScale: 1.26,
     browScale: 1,
     hingeX: 42,

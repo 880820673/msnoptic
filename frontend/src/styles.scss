@@ -1272,13 +1272,13 @@ ngx-spinner .square-jelly-box > div {
   border-radius: 0 !important;
   border: 0 !important;
   border-inline-start: 1px solid var(--line) !important;
-  background: #e6e4de url('http://localhost:9001/images/site/cat-study.png') center 22% / cover no-repeat !important;
+  background: #e6e4de url('/images/site/cat-study.png') center 22% / cover no-repeat !important;
   padding: 40px 40px 34px !important;
   justify-content: flex-end !important;
   min-height: 560px !important;
 }
 .site-shell app-register .auth-art {
-  background-image: url('http://localhost:9001/images/site/cat-special.png') !important;
+  background-image: url('/images/site/cat-special.png') !important;
   background-position: center 20% !important;
 }
 .site-shell app-login .auth-art .art-orb,

@@ -151,7 +151,7 @@ export class PersonMask {
       if (!octx) return null;
       octx.imageSmoothingEnabled = true;
       try {
-        octx.filter = `blur(${Math.max(4, Math.round(width * 0.016))}px)`;
+        octx.filter = `blur(${Math.max(2, Math.round(width * 0.005))}px)`;
       } catch {
         // filter unsupported: keep hard edges
       }

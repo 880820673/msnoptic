@@ -21,11 +21,21 @@ public static class ConfigureService
         {
             option.UseSqlServer(configuration.GetConnectionString("DefaultConnection"));
         });
-        //connection string redis
+        //connection string redis (optional: basket falls back to memory when unavailable)
         services.AddSingleton<IConnectionMultiplexer>(opt =>
         {
-            var options = ConfigurationOptions.Parse(configuration.GetConnectionString("Redis") ?? string.Empty, true);
-            return ConnectionMultiplexer.Connect(options);
+            var connection = configuration.GetConnectionString("Redis");
+            if (string.IsNullOrWhiteSpace(connection)) return null;
+            try
+            {
+                var options = ConfigurationOptions.Parse(connection, true);
+                options.ConnectTimeout = 1500;
+                return ConnectionMultiplexer.Connect(options);
+            }
+            catch (RedisException)
+            {
+                return null;
+            }
         });
         //Identity
         services.AddIdentityService(configuration);

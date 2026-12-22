@@ -106,6 +106,15 @@ export class FaceScan3DComponent implements AfterViewInit, OnChanges, OnDestroy 
     this.scene?.resetView();
   }
 
+  /** Smoothly turns the model to a yaw/pitch (radians) with an optional zoom factor. */
+  setView(yaw: number, pitch = 0, zoom?: number): void {
+    this.scene?.setViewAngle(yaw, pitch, zoom);
+  }
+
+  zoomBy(factor: number): void {
+    this.scene?.zoomBy(factor);
+  }
+
   /** PNG data URL of the rendered 3D scan with the frame on the face. */
   snapshot(): string | null {
     return this.scene?.snapshot() ?? null;

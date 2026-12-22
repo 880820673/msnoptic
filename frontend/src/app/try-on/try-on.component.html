@@ -4,8 +4,8 @@
     <h1 appReveal="up" [appRevealDelay]="70">صورتت را با دوربین <span class="hl-marker">اسکن</span> کن، فریم را سه‌بعدی ببین</h1>
     <h2 class="visually-hidden">مراحل اسکن چهره و تست فریم مجازی</h2>
     <p appReveal="up" [appRevealDelay]="150">
-      دوربین چهره‌ات را در چند زاویهٔ کوتاه اسکن می‌کند، از روی نقاط صورت یک مدل سه‌بعدی می‌سازد و فریم انتخابی را
-      روی همان مدل می‌نشاند؛ می‌توانی مدل را بچرخانی، فریم و عدسی را عوض کنی و تصویر سه‌بعدی را ذخیره کنی.
+      دوربین از روبه‌رو، چپ و راست تصویر می‌گیرد و از هر سه نما برای ساخت مدل تقریبی سر و شانه‌ها استفاده می‌کند.
+      می‌توانی مدل را بچرخانی، فریم و عدسی را عوض کنی و نتیجه را ذخیره کنی.
       همه‌چیز داخل مرورگر خودت انجام می‌شود.
     </p>
     <div class="head-chips" appReveal="up" [appRevealDelay]="230">
@@ -26,8 +26,8 @@
             <span *ngIf="sceneMode === 'result' && scanResult">مدل سه‌بعدی چهره — {{ selectedProduct ? (selectedProduct.productBrand + ' • ' + selectedProduct.title) : 'فریم' }}</span>
             <span *ngIf="sceneMode === 'scan' && cameraOn && scanning">در حال اسکن چهره — {{ scanProgress }}٪</span>
             <span *ngIf="sceneMode === 'scan' && cameraOn && !scanning">دوربین روشن است</span>
-            <span *ngIf="sceneMode === 'scan' && !cameraOn && (trackerLoading || photoScanning)">در حال آماده‌سازی اسکن...</span>
-            <span *ngIf="sceneMode === 'scan' && !cameraOn && !trackerLoading && !photoScanning">اسکن سه‌بعدی چهره با دوربین</span>
+             <span *ngIf="sceneMode === 'scan' && !cameraOn && (trackerLoading || photoScanning || buildingBust)">در حال آماده‌سازی اسکن...</span>
+             <span *ngIf="sceneMode === 'scan' && !cameraOn && !trackerLoading && !photoScanning && !buildingBust">اسکن سه‌بعدی چهره با دوربین</span>
           </div>
           <div class="stage-topbar-actions">
             <div class="mode-toggle" role="tablist" aria-label="حالت نمایش" *ngIf="scanResult">
@@ -59,12 +59,12 @@
             <canvas *ngIf="cameraOn" #overlayCanvas class="scan-overlay" aria-hidden="true"></canvas>
 
             <!-- idle placeholder with start CTA -->
-            <div class="scan-empty" *ngIf="!cameraOn && !trackerLoading && !photoScanning">
+            <div class="scan-empty" *ngIf="!cameraOn && !trackerLoading && !photoScanning && !buildingBust">
               <div class="scan-rings" aria-hidden="true"><span></span><span></span><span></span></div>
               <span class="scan-empty-ic"><span class="fas fa-camera-retro"></span></span>
               <strong>صورتت را با دوربین اسکن کن</strong>
               <p>
-                دوربین را روبه‌روی صورتت بگیر، کمی دورتر بایست تا کل سر، موها و شانه‌ها در کادر باشد؛ نقاط چهره‌ات ثبت می‌شود و از روی آن‌ها یک مدل سه‌بعدی ساخته می‌شود
+                گوشی را ثابت نگه دار و طوری بایست که موها و شانه‌ها داخل کادر باشند. راهنما زمان ثبت هر زاویه را نشان می‌دهد.
                 که فریم را روی آن می‌بینی.
               </p>
               <button type="button" class="btn-lux btn-lux-accent scan-start-btn" [disabled]="cameraStarting" (click)="startScan()">
@@ -80,10 +80,10 @@
             </div>
 
             <!-- loading overlay -->
-            <div class="scan-loading" *ngIf="cameraStarting || trackerLoading || photoScanning">
+            <div class="scan-loading" *ngIf="cameraStarting || trackerLoading || photoScanning || buildingBust">
               <span class="mini-spinner"></span>
-              <strong>{{ photoScanning ? 'در حال اسکن عکس...' : (trackerLoading ? 'در حال آماده‌سازی موتور اسکن چهره...' : 'در حال روشن کردن دوربین...') }}</strong>
-              <small>چند لحظه صبر کن</small>
+              <strong>{{ buildingBust ? 'در حال ترکیب سه نما...' : photoScanning ? 'در حال اسکن عکس...' : (trackerLoading ? 'در حال آماده‌سازی موتور اسکن چهره...' : 'در حال روشن کردن دوربین...') }}</strong>
+              <small>{{ trackerLoading ? 'بار اول چند لحظه طول می‌کشد؛ دفعات بعد سریع‌تر باز می‌شود' : 'چند لحظه صبر کن' }}</small>
             </div>
 
             <!-- scanner frame corners + HUD -->
@@ -120,7 +120,10 @@
 
           <!-- ============ 3D SCAN RESULT ============ -->
           <ng-container *ngIf="sceneMode === 'result' && scanResult">
+            <canvas *ngIf="resultView === 'photo'" #photoPreview class="scan3d-host scan-photo-preview"
+              role="img" aria-label="پیش‌نمایش فریم روی تصویر ثبت‌شده"></canvas>
             <app-face-scan-3d
+              *ngIf="resultView === 'model'"
               #scan3d
               class="scan3d-host"
               [scan]="scanResult"
@@ -134,7 +137,7 @@
 
             <div class="result-chip">
               <span class="fas fa-cube"></span>
-              مدل سه‌بعدی از اسکن چهره
+              {{ resultView === 'photo' ? 'پیش‌نمایش روی تصویر واقعی' : (scanResult.sides ? 'مدل تقریبی سر و شانه' : 'مدل تقریبی از یک عکس') }}
             </div>
             <div class="result-chip product-chip" *ngIf="!lensOnly && selectedProduct">
               <span class="fas fa-glasses"></span>
@@ -144,9 +147,24 @@
               <span class="fas fa-eye"></span>
               حالت فقط عدسی — برای دیدن فریم، یکی از فریم‌ها را انتخاب کن
             </div>
-            <div class="scan3d-hint">
+            <div class="scan3d-controls" *ngIf="resultView === 'model' || scanResult.sides" [class.photo-angle-controls]="resultView === 'photo'">
+              <div class="scan3d-presets" role="group" aria-label="زاویهٔ نمایش فریم">
+                <button type="button" [class.active]="viewPreset === 'front'" [attr.aria-pressed]="viewPreset === 'front'" (click)="setViewPreset('front')">روبه‌رو</button>
+                <button type="button" [class.active]="viewPreset === 'left'" [attr.aria-pressed]="viewPreset === 'left'" (click)="setViewPreset('left')">سمت چپ</button>
+                <button type="button" [class.active]="viewPreset === 'right'" [attr.aria-pressed]="viewPreset === 'right'" (click)="setViewPreset('right')">سمت راست</button>
+              </div>
+              <div class="scan3d-zoom" *ngIf="resultView === 'model'" role="group" aria-label="بزرگ‌نمایی مدل">
+                <button type="button" aria-label="بزرگ‌نمایی" title="بزرگ‌نمایی" (click)="zoom3d(1.18)">
+                  <span class="fas fa-magnifying-glass-plus"></span>
+                </button>
+                <button type="button" aria-label="کوچک‌نمایی" title="کوچک‌نمایی" (click)="zoom3d(0.85)">
+                  <span class="fas fa-magnifying-glass-minus"></span>
+                </button>
+              </div>
+            </div>
+            <div class="scan3d-hint" *ngIf="resultView === 'model'">
               <span class="fas fa-hand-pointer"></span>
-              برای چرخاندن مدل سه‌بعدی، آن را با ماوس یا انگشت بکش
+              بکش تا بچرخد • دو انگشت یا چرخ ماوس برای بزرگ‌نمایی
             </div>
           </ng-container>
         </div>
@@ -173,21 +191,25 @@
           </ng-container>
 
           <ng-container *ngIf="sceneMode === 'result' && scanResult">
+            <div class="result-view-options" role="group" aria-label="نوع پیش‌نمایش">
+              <button type="button" class="tool-btn" [class.active]="resultView === 'photo'" [attr.aria-pressed]="resultView === 'photo'" (click)="setResultView('photo')">تصویر واقعی</button>
+              <button type="button" class="tool-btn" [class.active]="resultView === 'model'" [attr.aria-pressed]="resultView === 'model'" (click)="setResultView('model')">مدل سه‌بعدی</button>
+            </div>
             <button type="button" class="tool-btn primary" (click)="restartScan()">
               <span class="fas fa-camera-rotate"></span>
               اسکن مجدد
             </button>
-            <button type="button" class="tool-btn" (click)="scan3dRef?.resetView()">
+            <button type="button" class="tool-btn" *ngIf="resultView === 'model'" (click)="resetView3d()">
               <span class="fas fa-rotate-left"></span>
               بازنشانی نما
             </button>
-            <button type="button" class="tool-btn" [class.active]="autoRotate3d" (click)="toggleAutoRotate()">
+            <button type="button" class="tool-btn" *ngIf="resultView === 'model'" [class.active]="autoRotate3d" (click)="toggleAutoRotate()">
               <span class="fas fa-arrows-spin"></span>
               چرخش خودکار
             </button>
             <button type="button" class="tool-btn save-btn" [disabled]="saving" (click)="saveImage()">
               <span class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-download'"></span>
-              <span>{{ saving ? 'در حال ساخت تصویر...' : 'ذخیره تصویر سه‌بعدی' }}</span>
+              <span>{{ saving ? 'در حال ساخت تصویر...' : 'ذخیره تصویر' }}</span>
             </button>
           </ng-container>
         </div>
@@ -195,8 +217,8 @@
 
       <p class="stage-hint" appReveal="fade" [appRevealDelay]="120">
         <span class="fas fa-circle-info"></span>
-        دوربین را روبه‌روی صورتت بگیر و حدود ۲۰ ثانیه ثابت بمان؛ برای اینکه کل سر، موها و شانه‌ها در مدل بیاید کمی دورتر بایست تا همه‌چیز داخل کادر باشد. در این مدت صورتت را کمی به چپ و راست بچرخان تا اسکن کامل شود.
-        سپس مدل سه‌بعدی از چهره‌ات ساخته می‌شود و فریم انتخابی روی آن قرار می‌گیرد؛ می‌توانی مدل را بچرخانی و از زوایای مختلف ببینی.
+        گوشی را ثابت نگه دار. ابتدا مستقیم نگاه کن، سپس با پیام راهنما سر و شانه‌ها را با هم کمی به چپ و راست بچرخان و هر زاویه را لحظه‌ای نگه دار.
+        بعد از ثبت هر سه نما، فریم را روی مدل امتحان کن.
       </p>
 
       <div class="stage-cta-row" appReveal="up" [appRevealDelay]="80">
@@ -264,7 +286,7 @@
         </div>
 
         <p class="panel-note">
-          دوربین از چهره‌ات در چند زاویهٔ کوتاه تصویر می‌گیرد، نقاط صورت را تشخیص می‌دهد و از روی آن‌ها مدل سه‌بعدی می‌سازد.
+          برای مدل سر و شانه‌ها از دوربین استفاده کن. یک عکس فقط پیش‌نمایش روبه‌رو با چرخش محدود می‌دهد.
           برای بهترین نتیجه: نور کافی، صورت داخل کادر و بدون عینک یا کلاه. تصاویر فقط در مرورگر خودت پردازش می‌شوند و به جایی ارسال نمی‌شوند.
         </p>
 
@@ -400,7 +422,7 @@
         </button>
         <button type="button" class="buy-btn ghost" [disabled]="saving" (click)="saveImage()">
           <span class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-download'"></span>
-          {{ saving ? 'در حال ساخت تصویر...' : 'ذخیره تصویر سه‌بعدی' }}
+          {{ saving ? 'در حال ساخت تصویر...' : 'ذخیره تصویر' }}
         </button>
       </section>
     </aside>
@@ -429,16 +451,11 @@
       </linearGradient>
     </defs>
     <ng-container *ngIf="design && shape">
-      <ellipse cx="200" cy="150" rx="136" ry="8" fill="#14130f" opacity="0.1" />
-      <g fill="none" stroke="url(#frameGrad)" [attr.stroke-width]="design.rim" stroke-linecap="round">
-        <path [attr.d]="shape.temple" />
-        <path [attr.d]="shape.temple" transform="translate(400 0) scale(-1 1)" />
-      </g>
       <g *ngIf="lensType !== 'none'" [attr.fill]="'url(#lens-' + lensType + ')'">
         <path [attr.d]="shape.lens" [attr.transform]="lensTf" />
         <path [attr.d]="shape.lens" [attr.transform]="lensTfMirror" />
       </g>
-      <g *ngIf="lensType !== 'none'" fill="#ffffff" opacity="0.34">
+      <g *ngIf="lensType !== 'none'" data-lens-glint fill="#ffffff" opacity="0.34">
         <path d="M 80 62 L 98 50 L 107 54 L 89 66 Z" />
         <path d="M 300 62 L 318 50 L 327 54 L 309 66 Z" />
         <path d="M 108 74 L 118 67 L 122 70 L 112 77 Z" opacity="0.6" />

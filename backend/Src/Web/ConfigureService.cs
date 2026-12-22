@@ -9,7 +9,11 @@ using Infrastructure.Persistence.Context;
 using Infrastructure.Persistence.SeedData;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
+using System.IO.Compression;
 using Web.Extensions;
 using Web.Middleware;
 using Web.Services;
@@ -45,12 +49,28 @@ public static class ConfigureService
         builder.Services.AddHttpContextAccessor();
         //cache memory
         builder.Services.AddDistributedMemoryCache();
+        builder.Services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.Providers.Add<BrotliCompressionProvider>();
+            options.Providers.Add<GzipCompressionProvider>();
+            options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(new[]
+            {
+                "application/wasm",
+                "application/octet-stream",
+                "application/protobuf",
+                "model/gltf-binary"
+            });
+        });
+        builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
+        builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
         return builder.Services;
     }
 
     public static async Task<IApplicationBuilder> AddWebAppService(this WebApplication app)
     {
         app.UseMiddleware<MiddlewareExceptionHandler>();
+        app.UseResponseCompression();
 
         //create scope
         var scope = app.Services.CreateScope();
@@ -78,8 +98,42 @@ public static class ConfigureService
             app.UseSwaggerDocumentation();
         }
 
+        // Serve ACME HTTP-01 challenges (extensionless token files) as plain text.
+        var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+        var acmeRoot = Path.Combine(webRoot, ".well-known");
+        Directory.CreateDirectory(acmeRoot);
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = new PhysicalFileProvider(acmeRoot),
+            RequestPath = "/.well-known",
+            ServeUnknownFileTypes = true,
+            DefaultContentType = "text/plain"
+        });
+
         //access to wwwroot
-        app.UseStaticFiles();
+        var contentTypes = new FileExtensionContentTypeProvider();
+        contentTypes.Mappings[".binarypb"] = "application/octet-stream";
+        contentTypes.Mappings[".data"] = "application/octet-stream";
+        contentTypes.Mappings[".tflite"] = "application/octet-stream";
+        contentTypes.Mappings[".pb"] = "application/octet-stream";
+        contentTypes.Mappings[".task"] = "application/octet-stream";
+        contentTypes.Mappings[".wasm"] = "application/wasm";
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            ContentTypeProvider = contentTypes,
+            OnPrepareResponse = ctx =>
+            {
+                var path = ctx.Context.Request.Path.Value ?? string.Empty;
+                if (path.StartsWith("/assets/", StringComparison.OrdinalIgnoreCase))
+                    ctx.Context.Response.Headers["Cache-Control"] = "public,max-age=2592000";
+                else if (path.StartsWith("/images/", StringComparison.OrdinalIgnoreCase) ||
+                         path.StartsWith("/media/", StringComparison.OrdinalIgnoreCase))
+                    ctx.Context.Response.Headers["Cache-Control"] = "public,max-age=604800";
+                else if (path.Contains("/main-") || path.Contains("/chunk-") ||
+                         path.Contains("/polyfills-") || path.Contains("/styles-"))
+                    ctx.Context.Response.Headers["Cache-Control"] = "public,max-age=31536000,immutable";
+            }
+        });
 
         app.UseRouting();
         //CORS
@@ -88,6 +142,12 @@ public static class ConfigureService
         app.UseAuthorization();
 
         app.MapControllers();
+        // A combined deployment includes the Angular build in wwwroot.
+        if (app.Environment.WebRootFileProvider.GetFileInfo("index.html").Exists)
+        {
+            app.MapFallback("api/{*path}", () => Results.NotFound());
+            app.MapFallbackToFile("index.html");
+        }
 
         await app.RunAsync();
         return app;

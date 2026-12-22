@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FrameDesign, FrameShapeKind, LensKind } from './frame-designs';
 
 const LENS_CX = 1.05;
+export const FRAME_LENS_SPACING = 2 * LENS_CX;
 const TAU = Math.PI * 2;
 
 type PathLike = THREE.Shape | THREE.Path;
@@ -102,12 +103,14 @@ function tube(points: number[][], radius: number, radial = 14): THREE.TubeGeomet
 export interface GlassesModel {
   group: THREE.Group;
   lensMeshes: THREE.Mesh[];
+  fitTemples: (clearance: (dir: number, x: number, y: number, z: number) => number) => void;
   dispose: () => void;
 }
 
 export function buildGlassesModel(design: FrameDesign): GlassesModel {
   const group = new THREE.Group();
   const lensMeshes: THREE.Mesh[] = [];
+  const templeFitters: Array<(clearance: Parameters<GlassesModel['fitTemples']>[0]) => void> = [];
   const disposeList: { dispose: () => void }[] = [];
   const trackG = <T extends THREE.BufferGeometry>(g: T): T => {
     disposeList.push(g);
@@ -164,12 +167,12 @@ export function buildGlassesModel(design: FrameDesign): GlassesModel {
     new THREE.MeshPhysicalMaterial({
       color: 0xdbe9ff,
       transparent: true,
-      opacity: 0.3,
+      opacity: 0.08,
       roughness: 0.02,
       metalness: 0,
       clearcoat: 1,
       clearcoatRoughness: 0.02,
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
       depthWrite: false,
       envMapIntensity: 1.8
     })
@@ -206,10 +209,10 @@ export function buildGlassesModel(design: FrameDesign): GlassesModel {
     if (dir === -1) rim.rotation.y = Math.PI;
     lensGroup.add(rim);
 
-    // Lens (mirror the left lens with a proper Y rotation to keep normals correct)
+    // Mirror across X so the single-sided clear lens still faces the camera.
     const lensGeo = trackG(new THREE.ShapeGeometry(lensShape(design.shape, holeScale * 1.02, side), 26));
     const lens = new THREE.Mesh(lensGeo, lensMat);
-    if (dir === -1) lens.rotation.y = Math.PI;
+    lens.scale.x = dir;
     lens.position.z = 0.05;
     lens.renderOrder = 2;
     lensMeshes.push(lens);
@@ -278,7 +281,8 @@ export function buildGlassesModel(design: FrameDesign): GlassesModel {
       [dir * 1.92, -0.22, -2.72]
     ];
     const templeMat = design.color2 !== undefined && isAcetate ? secondaryMat : frameMat;
-    model.add(new THREE.Mesh(trackG(tube(pts, rimRadius + 0.012, 16)), templeMat));
+    const arm = trackG(tube(pts, rimRadius + 0.012, 16));
+    model.add(new THREE.Mesh(arm, templeMat));
 
     const tip = new THREE.Mesh(
       trackG(new THREE.SphereGeometry(rimRadius + 0.018, 16, 12)),
@@ -286,6 +290,23 @@ export function buildGlassesModel(design: FrameDesign): GlassesModel {
     );
     tip.position.set(dir * 1.92, -0.22, -2.72);
     model.add(tip);
+
+    const vertices = arm.getAttribute('position');
+    const rest = vertices.clone();
+    templeFitters.push((clearance) => {
+      const offsets = pts.map(([x, y, z], i) => i ? clearance(dir, x, y, z) * Math.min(1, -z / 0.65) : 0);
+      for (let i = 0; i < vertices.count; i++) {
+        const z = rest.getZ(i);
+        let j = 0;
+        while (j < pts.length - 2 && z < pts[j + 1][2]) j++;
+        const t = THREE.MathUtils.clamp((pts[j][2] - z) / (pts[j][2] - pts[j + 1][2]), 0, 1);
+        vertices.setX(i, rest.getX(i) + dir * THREE.MathUtils.lerp(offsets[j], offsets[j + 1], t));
+      }
+      vertices.needsUpdate = true;
+      arm.computeVertexNormals();
+      arm.computeBoundingSphere();
+      tip.position.x = pts[pts.length - 1][0] + dir * offsets[offsets.length - 1];
+    });
 
     // Hinge
     if (design.accent !== undefined || isMetal) {
@@ -343,7 +364,7 @@ export function buildGlassesModel(design: FrameDesign): GlassesModel {
     });
   };
 
-  return { group, lensMeshes, dispose };
+  return { group, lensMeshes, fitTemples: (clearance) => templeFitters.forEach((fit) => fit(clearance)), dispose };
 }
 
 export function applyLensKind(model: GlassesModel, kind: LensKind): void {
@@ -353,16 +374,22 @@ export function applyLensKind(model: GlassesModel, kind: LensKind): void {
   if (!mat) return;
   if (kind === 'clear') {
     mat.color.setHex(0xdbe9ff);
-    mat.opacity = 0.3;
+    mat.opacity = 0.08;
     mat.metalness = 0;
+    mat.clearcoat = 0.1;
+    mat.envMapIntensity = 0.28;
   } else if (kind === 'sun') {
     mat.color.setHex(0x241c18);
     mat.opacity = 0.82;
     mat.metalness = 0.35;
+    mat.clearcoat = 1;
+    mat.envMapIntensity = 1.8;
   } else if (kind === 'blue') {
     mat.color.setHex(0x6f8bff);
     mat.opacity = 0.46;
     mat.metalness = 0.12;
+    mat.clearcoat = 1;
+    mat.envMapIntensity = 1.8;
   }
   mat.needsUpdate = true;
 }
