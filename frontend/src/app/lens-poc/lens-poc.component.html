@@ -1,0 +1,388 @@
+<div class="page-shell lens-poc-page">
+  <header class="poc-head">
+    <span class="poc-eyebrow"><span class="dot"></span> آزمایشگاه مجازی لنز — فاز ۱ (PoC)</span>
+    <h1>تست مجازی <span class="hl-marker">لنز رنگی</span> روی عکس</h1>
+    <p>
+      نمونهٔ اولیه و مستقل برای ارزیابی تشخیص عنبیه، برازش مرز لیمبال و مردمک، کنترل کیفیت تصویر و رندر لایه‌ای لنز.
+      این صفحه به فروشگاه، سبد خرید، پنل مدیریت یا بانک اطلاعاتی متصل نیست و همهٔ پردازش‌ها داخل مرورگر شما انجام می‌شود.
+    </p>
+    <div class="poc-chips">
+      <span><i class="fas fa-shield-halved"></i> بدون ارسال عکس به سرور</span>
+      <span><i class="fas fa-eye"></i> کنترل کیفیت پیش از رندر</span>
+      <span><i class="fas fa-layer-group"></i> {{ backendLabel }} · MediaPipe FaceMesh</span>
+      <span><i class="fas fa-flask"></i> مسیر آزمایشی <code>/dev/lens-poc</code></span>
+    </div>
+  </header>
+
+  <div class="poc-layout">
+    <!-- ================= STAGE ================= -->
+    <section class="stage-col">
+      <div class="stage-card">
+        <div class="stage-topbar">
+          <div class="stage-status">
+            <span
+              class="status-dot"
+              [class.live]="mode === 'live' && cameraState === 'on'"
+              [class.ok]="mode === 'photo' && !!quality && quality.pass"
+              [class.bad]="!!quality && !quality.pass"
+            ></span>
+            <span>{{ statusText }}</span>
+          </div>
+          <span class="backend-chip" [title]="backendDetail">{{ backendLabel }}</span>
+        </div>
+
+        <div
+          class="compare"
+          #compareBox
+          [ngStyle]="stageStyle"
+          [class.is-live]="mode === 'live'"
+          [class.is-dragging]="draggingSplit"
+          [class.drag-over]="dragActive"
+          (pointerdown)="onStagePointerDown($event)"
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave($event)"
+          (drop)="onDrop($event)"
+        >
+          <div class="after-layer"></div>
+
+          @if (mode === 'photo' && hasPhoto && currentSourceUrl) {
+            <div class="before-layer" [style.clip-path]="beforeClipPath">
+              <img [src]="currentSourceUrl" alt="تصویر اصلی قبل از لنز" draggable="false" />
+            </div>
+          }
+
+          <canvas #overlayCanvas class="debug-overlay" aria-hidden="true"></canvas>
+
+          @if (mode === 'photo' && hasPhoto && !showLoadingOverlay) {
+            <div class="divider" [style.left.%]="splitPercent">
+              <span class="divider-handle"><i class="fas fa-left-right"></i></span>
+            </div>
+            <span class="compare-tag tag-before" [style.opacity]="splitPercent > 8 ? 1 : 0">قبل</span>
+            <span class="compare-tag tag-after" [style.opacity]="splitPercent < 92 ? 1 : 0">بعد</span>
+          }
+
+          @if (mode === 'live' && cameraState === 'on' && !showLoadingOverlay) {
+            <span class="compare-tag tag-after tag-live"><span class="rec-dot"></span> زنده</span>
+          }
+
+          @if (!hasPhoto && mode === 'photo' && !analysisBusy) {
+            <div class="stage-empty">
+              <i class="fas fa-image"></i>
+              <strong>تصویری برای تست انتخاب نشده است</strong>
+              <span>یکی از نمونه‌های آماده را انتخاب کنید یا عکس خود را بارگذاری کنید.</span>
+            </div>
+          }
+
+          @if (quality && !quality.pass && !showLoadingOverlay) {
+            <div class="stage-quality">
+              <i class="fas fa-triangle-exclamation"></i> کیفیت تصویر برای نتیجهٔ مطمئن کافی نیست
+            </div>
+          }
+
+          @if (showLoadingOverlay) {
+            <div class="stage-loading">
+              <span class="poc-spinner"></span>
+              <strong>{{ loadingOverlayText }}</strong>
+            </div>
+          }
+        </div>
+
+        @if (photoError) {
+          <div class="inline-error"><i class="fas fa-circle-exclamation"></i> {{ photoError }}</div>
+        }
+        @if (cameraError) {
+          <div class="inline-error"><i class="fas fa-circle-exclamation"></i> {{ cameraError }}</div>
+        }
+
+        <div class="stage-toolbar">
+          <div class="split-control" [class.disabled]="mode !== 'photo' || !hasPhoto">
+            <label for="splitRange">مقایسهٔ قبل / بعد</label>
+            <input
+              id="splitRange"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              [value]="splitPercent"
+              [disabled]="mode !== 'photo' || !hasPhoto"
+              (input)="onSplitInput($event)"
+            />
+            <span class="split-value">{{ splitPercent }}٪ قبل</span>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-ghost" (click)="toggleDebug()" [attr.aria-pressed]="showDebug">
+              <i class="fas" [class.fa-eye]="showDebug" [class.fa-eye-slash]="!showDebug"></i>
+              {{ showDebug ? 'پنهان‌کردن راهنمای تشخیص' : 'نمایش راهنمای تشخیص' }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-dark"
+              (click)="downloadResult(false)"
+              [disabled]="mode === 'photo' ? !hasPhoto : cameraState !== 'on'"
+            >
+              <i class="fas fa-download"></i> دانلود خروجی
+            </button>
+            @if (showDebug) {
+              <button
+                type="button"
+                class="btn btn-ghost"
+                (click)="downloadResult(true)"
+                [disabled]="mode === 'photo' ? !hasPhoto : cameraState !== 'on'"
+                title="دانلود تصویر همراه با لایهٔ راهنمای تشخیص"
+              >
+                <i class="fas fa-bug"></i> نسخهٔ دیباگ
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric">
+            <span class="metric-label">زمان تشخیص</span>
+            <strong class="metric-value">{{ metrics.detectMs | number: '1.0-0' }} ms</strong>
+          </div>
+          <div class="metric">
+            <span class="metric-label">هندسه و برازش</span>
+            <strong class="metric-value">{{ metrics.geometryMs | number: '1.0-0' }} ms</strong>
+          </div>
+          <div class="metric">
+            <span class="metric-label">کنترل کیفیت</span>
+            <strong class="metric-value">{{ metrics.qualityMs | number: '1.0-0' }} ms</strong>
+          </div>
+          <div class="metric">
+            <span class="metric-label">کل فریم</span>
+            <strong class="metric-value">{{ metrics.totalMs | number: '1.0-0' }} ms</strong>
+          </div>
+          <div class="metric">
+            <span class="metric-label">نرخ فریم زنده</span>
+            <strong class="metric-value">{{ mode === 'live' ? (metrics.fps | number: '1.1-1') + ' fps' : '—' }}</strong>
+          </div>
+          <div class="metric">
+            <span class="metric-label">نقاط چهره</span>
+            <strong class="metric-value small">{{ refineLabel }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= QUALITY ================= -->
+      <div class="panel quality-panel">
+        <div class="panel-head">
+          <h2 class="panel-title"><span class="step-num"><i class="fas fa-clipboard-check"></i></span> کنترل کیفیت تصویر</h2>
+          @if (quality) {
+            <span class="q-badge" [class.pass]="quality.pass" [class.fail]="!quality.pass">
+              {{ quality.pass ? 'قابل قبول' : 'نیازمند تصویر بهتر' }}
+            </span>
+          }
+        </div>
+
+        @if (!quality) {
+          <p class="poc-note">پس از تحلیل تصویر، نتیجهٔ کنترل کیفیت در این بخش نمایش داده می‌شود.</p>
+        } @else {
+          @if (quality.issues.length) {
+            <ul class="issue-list">
+              @for (issue of quality.issues; track issue.code) {
+                <li
+                  class="issue"
+                  [class.error]="issue.severity === 'error'"
+                  [class.warn]="issue.severity === 'warn'"
+                  [class.info]="issue.severity === 'info'"
+                >
+                  <i class="fas" [ngClass]="issueIcon(issue)"></i>
+                  <span>{{ issue.message }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="q-pass-note"><i class="fas fa-circle-check"></i> نور، کنتراست، وضو و وضعیت چشم‌ها برای تحلیل مناسب است.</p>
+          }
+
+          <div class="q-metrics">
+            <div class="q-metric">
+              <div class="q-metric-head"><span>روشنایی</span><b>{{ quality.brightness * 100 | number: '1.0-0' }}٪</b></div>
+              <div class="bar"><span [style.width.%]="barBrightness(quality.brightness)"></span></div>
+            </div>
+            <div class="q-metric">
+              <div class="q-metric-head"><span>کنتراست</span><b>{{ quality.contrast * 100 | number: '1.0-0' }}٪</b></div>
+              <div class="bar"><span [style.width.%]="barContrast(quality.contrast)"></span></div>
+            </div>
+            <div class="q-metric">
+              <div class="q-metric-head"><span>وضو (واریانس لاپلاسین)</span><b>{{ quality.sharpness | number: '1.4-4' }}</b></div>
+              <div class="bar"><span [style.width.%]="barSharpness(quality.sharpness)"></span></div>
+            </div>
+            <div class="q-metric">
+              <div class="q-metric-head"><span>قطر عنبیه</span><b>{{ quality.irisDiameterPx | number: '1.0-0' }} px</b></div>
+              <div class="q-metric-sub">کوچک‌تر از: {{ quality.minIrisDiameterPx | number: '1.0-0' }} px · حداقل موردنیاز: {{ minIrisRequiredPx | number: '1.0-0' }} px</div>
+            </div>
+            <div class="q-metric">
+              <div class="q-metric-head"><span>چرخش سر (Yaw)</span><b>{{ quality.yawDeg | number: '1.1-1' }}°</b></div>
+            </div>
+            <div class="q-metric">
+              <div class="q-metric-head"><span>باز بودن چشم (EAR)</span><b>{{ quality.eyeOpenness | number: '1.2-2' }}</b></div>
+              <div class="bar"><span [style.width.%]="barOpenness(quality.eyeOpenness)"></span></div>
+            </div>
+          </div>
+
+          <p class="poc-note quality-foot">
+            حالت موتور: {{ quality.refineAvailable ? 'نقاط داخلی عنبیه در دسترس است (۴۷۸ نقطه)' : 'بدون نقاط داخلی عنبیه؛ برازش تصویری روی تخمین لندمارک' }}
+          </p>
+        }
+      </div>
+    </section>
+
+    <!-- ================= CONTROLS ================= -->
+    <aside class="controls">
+      <!-- 1. photo -->
+      <div class="panel">
+        <h2 class="panel-title"><span class="step-num">۱</span> انتخاب عکس</h2>
+        <div class="samples-grid">
+          @for (sample of samples; track sample.id) {
+            <button
+              type="button"
+              class="sample-btn"
+              [class.active]="selectedSampleId === sample.id"
+              (click)="selectSample(sample)"
+              [attr.aria-pressed]="selectedSampleId === sample.id"
+              [title]="sample.name + ' — ' + sample.hint"
+            >
+              <img [src]="sample.url" [alt]="sample.name" loading="lazy" />
+              <span class="sample-cap">{{ sample.name }}</span>
+              @if (sample.kind === 'negative') {
+                <span class="sample-badge negative">منفی</span>
+              }
+              @if (selectedSampleId === sample.id) {
+                <span class="sample-badge active"><i class="fas fa-check"></i></span>
+              }
+            </button>
+          }
+        </div>
+
+        <input #fileInput type="file" accept="image/jpeg,image/png,image/webp" hidden (change)="onFileInput($event)" />
+        <button type="button" class="upload-btn" (click)="openFilePicker()">
+          <i class="fas fa-arrow-up-from-bracket"></i>
+          <span>
+            <strong>بارگذاری عکس خودتان</strong>
+            <small>JPG، PNG یا WebP تا ۱۲ مگابایت — یا عکس را روی کادر بکشید و رها کنید</small>
+          </span>
+        </button>
+      </div>
+
+      <!-- 2. lens -->
+      <div class="panel">
+        <h2 class="panel-title"><span class="step-num">۲</span> انتخاب رنگ لنز</h2>
+        <div class="lens-grid">
+          @for (preset of presets; track preset.id) {
+            <button
+              type="button"
+              class="lens-btn"
+              [class.active]="selectedPreset.id === preset.id"
+              (click)="selectPreset(preset)"
+              [attr.aria-pressed]="selectedPreset.id === preset.id"
+            >
+              <span class="lens-swatch" [style.background]="swatchGradient(preset.swatch)"><span class="lens-pupil"></span></span>
+              <strong>{{ preset.name }}</strong>
+              <small>{{ preset.colorLabel }}</small>
+            </button>
+          }
+        </div>
+        <p class="poc-note atlas-note">بافت لنزها در این فاز به‌صورت رویه‌ای (Procedural) ساخته شده‌اند؛ در فازهای بعد با اسکن یا فایل چاپ محصولات واقعی جایگزین می‌شوند.</p>
+      </div>
+
+      <!-- 3. calibration -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title"><span class="step-num">۳</span> کالیبراسیون رندر</h2>
+          <button type="button" class="link-btn" (click)="resetCalibration()"><i class="fas fa-rotate-left"></i> بازنشانی</button>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head"><label for="calOpacity">شدت رنگ لنز</label><b>{{ calibration.opacity | number: '1.2-2' }}</b></div>
+          <input id="calOpacity" type="range" min="0" max="1.2" step="0.01" [value]="calibration.opacity" (input)="setCalibrationNumber('opacity', $event)" />
+        </div>
+
+        <div class="field-row">
+          <label for="calBlend">حالت ترکیب رنگ</label>
+          <select id="calBlend" [value]="calibration.blendMode" (change)="onBlendModeChange($event)">
+            @for (m of blendModes; track m.id) {
+              <option [value]="m.id">{{ m.label }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head"><label for="calLimbus">شدت حلقهٔ لیمبال</label><b>{{ calibration.limbusStrength | number: '1.2-2' }}</b></div>
+          <input id="calLimbus" type="range" min="0" max="1" step="0.01" [value]="calibration.limbusStrength" (input)="setCalibrationNumber('limbusStrength', $event)" />
+        </div>
+
+        <div class="field-row color-row">
+          <label for="calLimbusColor">رنگ حلقهٔ لیمبال</label>
+          <span class="color-pair">
+            <code>{{ limbusColorHex }}</code>
+            <input id="calLimbusColor" type="color" [value]="limbusColorHex" (input)="onLimbusColorInput($event)" />
+          </span>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head"><label for="calFeather">نرمی لبهٔ عنبیه (ضد هاله)</label><b>{{ calibration.limbusFeather | number: '1.3-3' }}</b></div>
+          <input id="calFeather" type="range" min="0.02" max="0.2" step="0.005" [value]="calibration.limbusFeather" (input)="setCalibrationNumber('limbusFeather', $event)" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head"><label for="calHighlight">حفظ بازتاب‌های طبیعی چشم</label><b>{{ calibration.highlightPreserve | number: '1.2-2' }}</b></div>
+          <input id="calHighlight" type="range" min="0" max="1" step="0.01" [value]="calibration.highlightPreserve" (input)="setCalibrationNumber('highlightPreserve', $event)" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head"><label for="calSaturation">اشباع رنگ لنز</label><b>{{ calibration.saturation | number: '1.2-2' }}</b></div>
+          <input id="calSaturation" type="range" min="0.4" max="1.6" step="0.01" [value]="calibration.saturation" (input)="setCalibrationNumber('saturation', $event)" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head"><label for="calBrightness">روشنایی رنگ لنز</label><b>{{ calibration.brightness | number: '1.2-2' }}</b></div>
+          <input id="calBrightness" type="range" min="0.6" max="1.4" step="0.01" [value]="calibration.brightness" (input)="setCalibrationNumber('brightness', $event)" />
+        </div>
+
+        <div class="slider-row last">
+          <div class="slider-head"><label for="calPupil">نرمی مرز مردمک</label><b>{{ calibration.pupilSoftness | number: '1.3-3' }}</b></div>
+          <input id="calPupil" type="range" min="0.01" max="0.12" step="0.005" [value]="calibration.pupilSoftness" (input)="setCalibrationNumber('pupilSoftness', $event)" />
+        </div>
+      </div>
+
+      <!-- 4. live camera -->
+      <div class="panel">
+        <h2 class="panel-title"><span class="step-num"><i class="fas fa-video"></i></span> تست با دوربین (آزمایشی)</h2>
+        <p class="poc-note">
+          حالت زنده با فیلتر پایداری زمانی برای کاهش لرزش. این قابلیت فقط روی HTTPS یا localhost فعال است و در فاز ۱ فقط برای ارزیابی سرعت و پایداری است.
+        </p>
+        @if (mode !== 'live') {
+          <button type="button" class="btn btn-outline full" (click)="startCamera()" [disabled]="cameraState === 'starting'">
+            <i class="fas fa-video"></i>
+            {{ cameraState === 'starting' ? 'در حال روشن‌کردن دوربین...' : 'روشن‌کردن دوربین' }}
+          </button>
+        } @else {
+          <button type="button" class="btn btn-danger full" (click)="stopCamera()">
+            <i class="fas fa-stop"></i> توقف دوربین و بازگشت به عکس
+          </button>
+        }
+      </div>
+
+      <!-- 5. debug legend -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title"><span class="step-num"><i class="fas fa-bug"></i></span> راهنمای لایهٔ دیباگ</h2>
+        </div>
+        <ul class="legend">
+          <li><span class="swatch-line green"></span> بیضی لیمبال برازش‌شده (خط‌چین = تخمین لندمارک بدون برازش مطمئن)</li>
+          <li><span class="swatch-line blue dashed"></span> بیضی اولیهٔ لندمارک‌های عنبیه</li>
+          <li><span class="swatch-line yellow"></span> مرز مردمک (نسبت به شعاع عنبیه)</li>
+          <li><span class="swatch-line orange"></span> محدودهٔ پلک بالا و پایین (برش رندر)</li>
+          <li><span class="swatch-dot pink"></span> نقاط لبهٔ یافته‌شده از گرادیان تصویر</li>
+        </ul>
+        <p class="poc-note">
+          اعداد کنار هر چشم: <code>fit</code> درصد اطمینان برازش لیمبال از روی گرادیان تصویر است؛ مقدار پایین یعنی مرز عنبیه با اطمینان کم پیدا شده است.
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <video #videoEl class="camera-source" playsinline muted autoplay aria-hidden="true"></video>
+</div>

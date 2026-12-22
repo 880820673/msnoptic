@@ -45,6 +45,13 @@ const routes: Routes = [
     data: { breadcrumb: 'تست فریم مجازی' }
   },
   {
+    // Phase 1 lens try-on PoC (standalone, no nav link, no backend/DB dependency).
+    path: 'dev/lens-poc',
+    title: 'آزمایشگاه مجازی لنز (فاز ۱) | عینک مهندس',
+    loadComponent: () => import('./lens-poc/lens-poc.component').then((m) => m.LensPocComponent),
+    data: { breadcrumb: { skip: true } }
+  },
+  {
     path: 'admin',
     canLoad: [AdminGuard],
     canActivate: [AdminGuard],
