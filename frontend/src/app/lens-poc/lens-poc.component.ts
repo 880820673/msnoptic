@@ -7,14 +7,16 @@ import {
   NgZone,
   OnDestroy,
   OnInit,
-  ViewChild
+  QueryList,
+  ViewChild,
+  ViewChildren
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LensEngine } from '../shared/lens-engine/lens-engine';
 import { LensRenderer } from '../shared/lens-engine/lens-renderer';
 import { BLEND_MODES, cloneCalibration, LENS_PRESETS } from '../shared/lens-engine/lens-presets';
 import { DEFAULT_QUALITY_THRESHOLDS } from '../shared/lens-engine/quality-gate';
-import { BlendMode, LensCalibration, LensFrameAnalysis, LensPreset, QualityIssue } from '../shared/lens-engine/lens-types';
+import { BlendMode, EyeGeometry, LensCalibration, LensFrameAnalysis, LensPreset, QualityIssue } from '../shared/lens-engine/lens-types';
 
 interface SampleItem {
   id: string;
@@ -60,6 +62,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('overlayCanvas') overlayCanvas!: ElementRef<HTMLCanvasElement>;
   @ViewChild('videoEl') videoEl!: ElementRef<HTMLVideoElement>;
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
+  @ViewChildren('eyeZoomCanvas') eyeZoomCanvases!: QueryList<ElementRef<HTMLCanvasElement>>;
 
   readonly samples: SampleItem[] = [
     {
@@ -107,9 +110,12 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
   selectedSampleId: string | null = null;
   selectedPreset: LensPreset = LENS_PRESETS[0];
   calibration: LensCalibration = cloneCalibration(LENS_PRESETS[0].calibration);
-  showDebug = true;
+  showDebug = false;
   splitPercent = 50;
   mode: 'photo' | 'live' = 'photo';
+  readonly zoomLevels = [1, 2, 3, 4];
+  eyeZoomLevel = 2;
+  eyeZoomOpen = false;
 
   // Photo state
   hasPhoto = false;
@@ -172,10 +178,12 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
     this.renderer.onCanvasReplaced = (canvas) => this.mountRendererCanvas(canvas);
     this.mountRendererCanvas(this.renderer.canvas);
     this.refreshBackendLabel();
+    this.eyeZoomCanvases.changes.subscribe(() => this.drawEyeZooms());
 
     if (typeof ResizeObserver !== 'undefined' && this.compareBox) {
       this.resizeObserver = new ResizeObserver(() => {
         if (this.showDebug) this.drawDebugOverlay();
+        this.drawEyeZooms();
       });
       this.resizeObserver.observe(this.compareBox.nativeElement);
     }
@@ -206,6 +214,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
   @HostListener('window:resize')
   onWindowResize(): void {
     if (this.showDebug) this.drawDebugOverlay();
+    this.drawEyeZooms();
   }
 
   // ---------------------------------------------------------------- getters
@@ -220,6 +229,11 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
       'aspect-ratio': String(ar),
       'max-width': `calc(var(--stage-h) * ${ar})`
     };
+  }
+
+  get eyeZoomEyes(): EyeGeometry[] {
+    const eyes = this.currentAnalysis ? this.currentAnalysis.eyes : [];
+    return [...eyes].sort((a, b) => a.center.x - b.center.x);
   }
 
   get beforeClipPath(): string {
@@ -297,6 +311,10 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!host) return;
     host.innerHTML = '';
     canvas.classList.add('result-canvas');
+    // The canvas is created outside the Angular template, so emulated style scoping would not reach `.result-canvas`.
+    canvas.style.display = 'block';
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
     host.appendChild(canvas);
   }
 
@@ -522,9 +540,29 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
     this.drawDebugOverlay();
   }
 
+  setEyeZoom(level: number): void {
+    this.eyeZoomLevel = level;
+    this.drawEyeZooms();
+  }
+
+  openEyeZoom(): void {
+    if (!this.hasPhoto || !this.eyeZoomEyes.length) return;
+    this.eyeZoomOpen = true;
+  }
+
+  closeEyeZoom(): void {
+    this.eyeZoomOpen = false;
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.eyeZoomOpen) this.closeEyeZoom();
+  }
+
   onSplitInput(ev: Event): void {
     const value = Number((ev.target as HTMLInputElement).value);
     if (Number.isFinite(value)) this.splitPercent = Math.min(100, Math.max(0, value));
+    this.drawEyeZooms();
   }
 
   // ---------------------------------------------------------------- rendering
@@ -565,6 +603,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
       showDebug: this.showDebug
     });
     this.drawDebugOverlay();
+    this.drawEyeZooms();
   }
 
   private updateMetrics(analysis: LensFrameAnalysis, live: boolean): void {
@@ -750,6 +789,68 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  // ---------------------------------------------------------------- eye zoom tiles
+
+  /**
+   * Draws zoomed crops of both eyes (left half = before per split %, right half = lensed result)
+   * so the lens colour on each eye — especially the second, smaller one — stays clearly visible.
+   */
+  private drawEyeZooms(): void {
+    const renderer = this.renderer;
+    const source = this.sourceImage;
+    const canvases = this.eyeZoomCanvases ? this.eyeZoomCanvases.toArray() : [];
+    const eyes = this.eyeZoomEyes;
+    if (!renderer || !source || !canvases.length || !eyes.length) return;
+    if (this.mode !== 'photo' || !this.hasPhoto) return;
+    const result = renderer.canvas;
+    const imgW = source.naturalWidth;
+    const imgH = source.naturalHeight;
+    if (!imgW || !imgH || result.width < 2 || result.height < 2) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const split = Math.min(100, Math.max(0, this.splitPercent));
+
+    for (let i = 0; i < canvases.length && i < eyes.length; i++) {
+      const canvas = canvases[i].nativeElement;
+      const eye = eyes[i];
+      const cssSize = Math.max(48, Math.round(canvas.clientWidth || 150));
+      const size = Math.round(cssSize * dpr);
+      if (canvas.width !== size || canvas.height !== size) {
+        canvas.width = size;
+        canvas.height = size;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) continue;
+
+      const baseCrop = Math.max(eye.eyeWidthPx * 2.3, eye.irisDiameterPx * 4.2, 48);
+      const crop = Math.min(Math.max(baseCrop / this.eyeZoomLevel, 16), imgW, imgH);
+      const cx = Math.min(imgW - crop / 2, Math.max(crop / 2, eye.center.x));
+      const cy = Math.min(imgH - crop / 2, Math.max(crop / 2, eye.center.y));
+      const sx = cx - crop / 2;
+      const sy = cy - crop / 2;
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(result, sx, sy, crop, crop, 0, 0, size, size);
+
+      const splitX = Math.round((size * split) / 100);
+      if (splitX > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, splitX, size);
+        ctx.clip();
+        ctx.drawImage(source, sx, sy, crop, crop, 0, 0, size, size);
+        ctx.restore();
+      }
+      if (splitX > 1 && splitX < size - 1) {
+        const lineW = Math.max(2, Math.round(dpr * 1.5));
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.fillRect(splitX - Math.round(lineW / 2), 0, lineW, size);
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- debug overlay
 
   private drawDebugOverlay(): void {
@@ -859,9 +960,13 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
       ctx.lineWidth = 1.2 * k;
       ctx.stroke();
 
-      // 7) Label
+      // 7) Label — right-image eye gets its pill below the eye so the two pills do not overlap on small faces.
       const label = `${eye.side === 'image-left' ? 'R' : 'L'} · ${eye.refined ? 'refined' : 'landmark'} · fit ${Math.round(eye.fitScore * 100)}%`;
-      const labelY = Math.max(16 * dpr, Y(eye.center.y - eye.radii.y * 1.45) - 12 * dpr);
+      const rawLabelY =
+        eye.side === 'image-left'
+          ? Y(eye.center.y - eye.radii.y * 1.45) - 12 * dpr
+          : Y(eye.center.y + eye.radii.y * 1.45) + 14 * dpr;
+      const labelY = Math.min(ch - 16 * dpr, Math.max(16 * dpr, rawLabelY));
       this.drawPill(ctx, label, Math.min(cw - 70 * dpr, Math.max(70 * dpr, cx)), labelY, dpr, 'rgba(12,14,16,0.78)', '#f8fafc');
     }
   }
@@ -938,6 +1043,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
     if (rect.width < 2) return;
     const x = ((ev.clientX - rect.left) / rect.width) * 100;
     this.splitPercent = Math.round(Math.min(100, Math.max(0, x)));
+    this.drawEyeZooms();
   }
 
   // ---------------------------------------------------------------- export

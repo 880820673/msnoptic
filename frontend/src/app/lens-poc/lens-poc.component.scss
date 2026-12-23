@@ -388,6 +388,208 @@ code {
   font-size: 11px;
 }
 
+/* stage zoom trigger (small icon inside the image) */
+.stage-zoom-btn {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 12, 12, 0.52);
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  opacity: 0.68;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: opacity 0.18s var(--ease), transform 0.18s var(--ease), background 0.18s var(--ease);
+}
+.stage-zoom-btn:hover,
+.stage-zoom-btn:focus-visible {
+  opacity: 1;
+  background: rgba(12, 12, 12, 0.8);
+  transform: scale(1.06);
+  outline: none;
+}
+
+/* eye zoom modal */
+.eye-zoom-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(10, 10, 10, 0.58);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  direction: rtl;
+  animation: eye-zoom-fade 0.16s var(--ease);
+}
+@keyframes eye-zoom-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.eye-zoom-dialog {
+  width: min(640px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  padding: 16px 18px 18px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  cursor: default;
+}
+.eye-zoom-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+.eye-zoom-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.eye-zoom-title i {
+  align-self: center;
+  font-size: 12px;
+  color: var(--brand-3);
+}
+.eye-zoom-title small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.eye-zoom-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.eye-zoom-levels {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+}
+.eye-zoom-level {
+  min-width: 34px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.18s var(--ease), color 0.18s var(--ease);
+}
+.eye-zoom-level:hover {
+  color: var(--ink);
+}
+.eye-zoom-level.active {
+  background: var(--ink);
+  color: #fff;
+}
+.eye-zoom-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--ink-soft);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.18s var(--ease), color 0.18s var(--ease);
+}
+.eye-zoom-close:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+.eye-zoom-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  direction: ltr;
+}
+.eye-zoom-tile {
+  flex: 1 1 150px;
+  min-width: 140px;
+  max-width: 270px;
+  margin: 0;
+  direction: rtl;
+}
+.eye-zoom-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #101010;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 22px rgba(20, 16, 10, 0.16);
+}
+.eye-zoom-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.eye-zoom-tag {
+  position: absolute;
+  top: 10px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(12, 12, 12, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  direction: rtl;
+}
+.tag-before-mini {
+  left: 10px;
+}
+.tag-after-mini {
+  right: 10px;
+}
+.eye-zoom-tile figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
 /* toolbar under stage */
 .stage-toolbar {
   display: flex;

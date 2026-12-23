@@ -28,7 +28,9 @@
             ></span>
             <span>{{ statusText }}</span>
           </div>
-          <span class="backend-chip" [title]="backendDetail">{{ backendLabel }}</span>
+          @if (showDebug) {
+            <span class="backend-chip" [title]="backendDetail">{{ backendLabel }}</span>
+          }
         </div>
 
         <div
@@ -85,6 +87,19 @@
               <strong>{{ loadingOverlayText }}</strong>
             </div>
           }
+
+          @if (mode === 'photo' && hasPhoto && eyeZoomEyes.length > 0 && !showLoadingOverlay) {
+            <button
+              type="button"
+              class="stage-zoom-btn"
+              (pointerdown)="$event.stopPropagation()"
+              (click)="openEyeZoom()"
+              title="بزرگ‌نمایی چشم‌ها"
+              aria-label="بزرگ‌نمایی چشم‌ها"
+            >
+              <i class="fas fa-magnifying-glass-plus"></i>
+            </button>
+          }
         </div>
 
         @if (photoError) {
@@ -110,9 +125,15 @@
             <span class="split-value">{{ splitPercent }}٪ قبل</span>
           </div>
           <div class="toolbar-actions">
-            <button type="button" class="btn btn-ghost" (click)="toggleDebug()" [attr.aria-pressed]="showDebug">
-              <i class="fas" [class.fa-eye]="showDebug" [class.fa-eye-slash]="!showDebug"></i>
-              {{ showDebug ? 'پنهان‌کردن راهنمای تشخیص' : 'نمایش راهنمای تشخیص' }}
+            <button
+              type="button"
+              class="btn btn-ghost"
+              (click)="toggleDebug()"
+              [attr.aria-pressed]="showDebug"
+              title="نمایش یا بستن جزئیات فنی: راهنمای تشخیص، اعداد و کالیبراسیون"
+            >
+              <i class="fas fa-sliders"></i>
+              {{ showDebug ? 'بستن جزئیات فنی' : 'جزئیات فنی' }}
             </button>
             <button
               type="button"
@@ -136,35 +157,38 @@
           </div>
         </div>
 
-        <div class="metrics-grid">
-          <div class="metric">
-            <span class="metric-label">زمان تشخیص</span>
-            <strong class="metric-value">{{ metrics.detectMs | number: '1.0-0' }} ms</strong>
+        @if (showDebug) {
+          <div class="metrics-grid">
+            <div class="metric">
+              <span class="metric-label">زمان تشخیص</span>
+              <strong class="metric-value">{{ metrics.detectMs | number: '1.0-0' }} ms</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">هندسه و برازش</span>
+              <strong class="metric-value">{{ metrics.geometryMs | number: '1.0-0' }} ms</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">کنترل کیفیت</span>
+              <strong class="metric-value">{{ metrics.qualityMs | number: '1.0-0' }} ms</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">کل فریم</span>
+              <strong class="metric-value">{{ metrics.totalMs | number: '1.0-0' }} ms</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">نرخ فریم زنده</span>
+              <strong class="metric-value">{{ mode === 'live' ? (metrics.fps | number: '1.1-1') + ' fps' : '—' }}</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">نقاط چهره</span>
+              <strong class="metric-value small">{{ refineLabel }}</strong>
+            </div>
           </div>
-          <div class="metric">
-            <span class="metric-label">هندسه و برازش</span>
-            <strong class="metric-value">{{ metrics.geometryMs | number: '1.0-0' }} ms</strong>
-          </div>
-          <div class="metric">
-            <span class="metric-label">کنترل کیفیت</span>
-            <strong class="metric-value">{{ metrics.qualityMs | number: '1.0-0' }} ms</strong>
-          </div>
-          <div class="metric">
-            <span class="metric-label">کل فریم</span>
-            <strong class="metric-value">{{ metrics.totalMs | number: '1.0-0' }} ms</strong>
-          </div>
-          <div class="metric">
-            <span class="metric-label">نرخ فریم زنده</span>
-            <strong class="metric-value">{{ mode === 'live' ? (metrics.fps | number: '1.1-1') + ' fps' : '—' }}</strong>
-          </div>
-          <div class="metric">
-            <span class="metric-label">نقاط چهره</span>
-            <strong class="metric-value small">{{ refineLabel }}</strong>
-          </div>
-        </div>
+        }
       </div>
 
       <!-- ================= QUALITY ================= -->
+      @if (showDebug) {
       <div class="panel quality-panel">
         <div class="panel-head">
           <h2 class="panel-title"><span class="step-num"><i class="fas fa-clipboard-check"></i></span> کنترل کیفیت تصویر</h2>
@@ -227,6 +251,7 @@
           </p>
         }
       </div>
+      }
     </section>
 
     <!-- ================= CONTROLS ================= -->
@@ -288,6 +313,7 @@
       </div>
 
       <!-- 3. calibration -->
+      @if (showDebug) {
       <div class="panel">
         <div class="panel-head">
           <h2 class="panel-title"><span class="step-num">۳</span> کالیبراسیون رندر</h2>
@@ -346,7 +372,7 @@
           <input id="calPupil" type="range" min="0.01" max="0.12" step="0.005" [value]="calibration.pupilSoftness" (input)="setCalibrationNumber('pupilSoftness', $event)" />
         </div>
       </div>
-
+      }
       <!-- 4. live camera -->
       <div class="panel">
         <h2 class="panel-title"><span class="step-num"><i class="fas fa-video"></i></span> تست با دوربین (آزمایشی)</h2>
@@ -366,6 +392,7 @@
       </div>
 
       <!-- 5. debug legend -->
+      @if (showDebug) {
       <div class="panel">
         <div class="panel-head">
           <h2 class="panel-title"><span class="step-num"><i class="fas fa-bug"></i></span> راهنمای لایهٔ دیباگ</h2>
@@ -381,8 +408,55 @@
           اعداد کنار هر چشم: <code>fit</code> درصد اطمینان برازش لیمبال از روی گرادیان تصویر است؛ مقدار پایین یعنی مرز عنبیه با اطمینان کم پیدا شده است.
         </p>
       </div>
+      }
     </aside>
   </div>
+
+  @if (eyeZoomOpen) {
+    <div class="eye-zoom-modal" role="dialog" aria-modal="true" aria-label="بزرگ‌نمایی چشم‌ها" (click)="closeEyeZoom()">
+      <div class="eye-zoom-dialog" (click)="$event.stopPropagation()">
+        <div class="eye-zoom-head">
+          <span class="eye-zoom-title">
+            <i class="fas fa-magnifying-glass-plus"></i>
+            بزرگ‌نمایی چشم‌ها
+            <small>نیمهٔ چپ: قبل · نیمهٔ راست: بعد</small>
+          </span>
+          <div class="eye-zoom-head-actions">
+            <div class="eye-zoom-levels" role="group" aria-label="میزان بزرگ‌نمایی">
+              @for (z of zoomLevels; track z) {
+                <button
+                  type="button"
+                  class="eye-zoom-level"
+                  [class.active]="eyeZoomLevel === z"
+                  [attr.aria-pressed]="eyeZoomLevel === z"
+                  (click)="setEyeZoom(z)"
+                >
+                  {{ z }}×
+                </button>
+              }
+            </div>
+            <button type="button" class="eye-zoom-close" (click)="closeEyeZoom()" aria-label="بستن" title="بستن">
+              <i class="fas fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+        <div class="eye-zoom-grid">
+          @for (eye of eyeZoomEyes; track eye.side) {
+            <figure class="eye-zoom-tile">
+              <div class="eye-zoom-frame">
+                <canvas #eyeZoomCanvas class="eye-zoom-canvas"></canvas>
+                <span class="eye-zoom-tag tag-before-mini">قبل</span>
+                <span class="eye-zoom-tag tag-after-mini">بعد</span>
+              </div>
+              <figcaption>
+                <span>{{ eye.side === 'image-left' ? 'چشم سمت چپ تصویر' : 'چشم سمت راست تصویر' }}</span>
+              </figcaption>
+            </figure>
+          }
+        </div>
+      </div>
+    </div>
+  }
 
   <video #videoEl class="camera-source" playsinline muted autoplay aria-hidden="true"></video>
 </div>
