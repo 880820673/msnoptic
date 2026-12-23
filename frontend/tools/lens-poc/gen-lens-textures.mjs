@@ -19,6 +19,54 @@ const PRESETS = [
   { id: 'hazel', inner: [186, 158, 76], outer: [78, 84, 34], seed: 53 }
 ];
 
+// Models transcribed from the Rainbow 2020 catalog (must match lens-catalog.ts ids / swatches).
+// The texture colours are derived from each model's swatch: lighter warm centre, deeper limbus.
+const CATALOG = [
+  { id: 'mr-mr', hex: '#7f8b96' },
+  { id: 'sole-hazel-3t', hex: '#8b7a47' },
+  { id: 'sole-hazel-2t', hex: '#9c8752' },
+  { id: 'sandy-gray', hex: '#9aa3ab' },
+  { id: 'sandy-brown', hex: '#7d5f40' },
+  { id: 'sole-ivory-3t', hex: '#a8a797' },
+  { id: 'sole-ivory-1t', hex: '#b4b1a5' },
+  { id: 'vega-gray', hex: '#8b968f' },
+  { id: 'vega-blue', hex: '#5f88b0' },
+  { id: 'vega-brown', hex: '#7d6147' },
+  { id: 'crystal-b', hex: '#8fa7bd' },
+  { id: 'white-gray-3t', hex: '#a8b1b6' },
+  { id: 'white-gray-2t', hex: '#9baab6' },
+  { id: 'sole-brown-3t', hex: '#7b5c3d' },
+  { id: 'sole-brown-2t', hex: '#70583f' },
+  { id: 'sole-blue-3t', hex: '#607fa4' },
+  { id: 'sole-blue-1t', hex: '#6f90b3' },
+  { id: 'sole-blue-2t', hex: '#506e94' },
+  { id: 'sole-ivory-2t', hex: '#aaa99c' },
+  { id: 'sole-green-3t', hex: '#708b81' },
+  { id: 'fuzzy-olive', hex: '#6f6b3f' },
+  { id: 'fuzzy-green', hex: '#6f8a7f' },
+  { id: 'fuzzy-brown', hex: '#8a7458' },
+  { id: 'fuzzy-gray', hex: '#7f8a84' }
+];
+const CATALOG_SIZE = 256;
+
+function hexRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function mix(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+function catalogEntry(entry, index) {
+  const base = hexRgb(entry.hex);
+  return {
+    id: entry.id,
+    inner: mix(base, [246, 234, 208], 0.34),
+    outer: mix(base, [22, 18, 14], 0.56),
+    seed: 100 + index * 13,
+    size: CATALOG_SIZE
+  };
+}
+
 // ---------- tiny PNG encoder ----------
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -112,14 +160,14 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
-function renderLens({ id, inner, outer, seed }) {
-  const rgba = Buffer.alloc(SIZE * SIZE * 4);
-  for (let py = 0; py < SIZE; py++) {
-    for (let px = 0; px < SIZE; px++) {
-      const x = ((px + 0.5) / SIZE) * 2 - 1;
-      const y = ((py + 0.5) / SIZE) * 2 - 1;
+function renderLens({ inner, outer, seed, size = SIZE }) {
+  const rgba = Buffer.alloc(size * size * 4);
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      const x = ((px + 0.5) / size) * 2 - 1;
+      const y = ((py + 0.5) / size) * 2 - 1;
       const rho = Math.hypot(x, y);
-      const idx = (py * SIZE + px) * 4;
+      const idx = (py * size + px) * 4;
       if (rho > 1.0) {
         rgba[idx + 3] = 0;
         continue;
@@ -170,7 +218,7 @@ function renderLens({ id, inner, outer, seed }) {
       rgba[idx + 3] = Math.max(0, Math.min(255, Math.round(alpha * 255)));
     }
   }
-  return encodePng(SIZE, SIZE, rgba);
+  return encodePng(size, size, rgba);
 }
 
 mkdirSync(outDir, { recursive: true });
@@ -179,4 +227,11 @@ for (const preset of PRESETS) {
   const file = join(outDir, `${preset.id}.png`);
   writeFileSync(file, png);
   console.log(`${preset.id}.png  ${png.length} bytes`);
+}
+for (let i = 0; i < CATALOG.length; i++) {
+  const entry = catalogEntry(CATALOG[i], i);
+  const png = renderLens(entry);
+  const file = join(outDir, `${entry.id}.png`);
+  writeFileSync(file, png);
+  console.log(`${entry.id}.png  ${png.length} bytes`);
 }

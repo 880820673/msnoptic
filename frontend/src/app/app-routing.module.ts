@@ -45,6 +45,24 @@ const routes: Routes = [
     data: { breadcrumb: 'تست فریم مجازی' }
   },
   {
+    path: 'lenses',
+    title: 'کاتالوگ لنز رنگی | عینک مهندس',
+    loadComponent: () => import('./lenses/catalog/lens-catalog.component').then((m) => m.LensCatalogComponent),
+    data: { breadcrumb: 'لنز رنگی' }
+  },
+  {
+    path: 'lenses/try-on',
+    title: 'تست مجازی لنز رنگی | عینک مهندس',
+    loadComponent: () => import('./lens-poc/lens-poc.component').then((m) => m.LensPocComponent),
+    data: { breadcrumb: 'تست مجازی لنز رنگی', publicTryOn: true }
+  },
+  {
+    path: 'lenses/:slug',
+    title: 'جزئیات لنز رنگی | عینک مهندس',
+    loadComponent: () => import('./lenses/detail/lens-detail.component').then((m) => m.LensDetailComponent),
+    data: { breadcrumb: 'جزئیات لنز رنگی' }
+  },
+  {
     // Phase 1 lens try-on PoC (standalone, no nav link, no backend/DB dependency).
     path: 'dev/lens-poc',
     title: 'آزمایشگاه مجازی لنز (فاز ۱) | عینک مهندس',

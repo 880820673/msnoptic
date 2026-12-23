@@ -1,4 +1,5 @@
 import { IrisTracker } from './iris-tracker';
+import { estimateIrisReflectance } from './iris-reflectance';
 import { computeEyeGeometry, PixelImage } from './limbus-fit';
 import { ANALYSIS_MAX_EDGE, assessQuality, computeFrameStats, FrameStats } from './quality-gate';
 import { TemporalEyeFilter } from './temporal-filter';
@@ -140,6 +141,13 @@ export class LensEngine {
       height: size.height
     };
     let eyes = computeEyeGeometry(landmarks, pixels, size.width, size.height);
+    for (const eye of eyes) {
+      const estimate = estimateIrisReflectance(pixels, eye);
+      if (estimate) {
+        eye.irisLuminance = estimate.luminance;
+        eye.irisColor = estimate.color;
+      }
+    }
     const t2 = performance.now();
 
     // Small thumbnail for exposure / contrast / sharpness metrics.

@@ -684,4 +684,250 @@ export class AdminService {
     const params = new HttpParams().set('range', range);
     return this.http.get<IAdminFinancialReport>(`${this.baseUrl}/reports/financial`, { params });
   }
+
+  /* ---------- Colored lens catalog ---------- */
+  getLensSummary(): Observable<IAdminLensSummary> {
+    return this.http.get<IAdminLensSummary>(`${this.baseUrl}/lens-catalog/summary`);
+  }
+
+  getLensProducts(filters: AdminLensProductFilters = {}): Observable<IAdminLensProductsResponse> {
+    let params = new HttpParams();
+    if (filters.search) params = params.set('search', filters.search);
+    if (filters.brandId) params = params.set('brandId', String(filters.brandId));
+    if (filters.categoryId) params = params.set('categoryId', String(filters.categoryId));
+    if (filters.status && filters.status !== 'all') params = params.set('status', filters.status);
+    return this.http.get<IAdminLensProductsResponse>(`${this.baseUrl}/lens-catalog/products`, { params });
+  }
+
+  getLensProduct(id: number): Observable<IAdminLensProduct> {
+    return this.http.get<IAdminLensProduct>(`${this.baseUrl}/lens-catalog/products/${id}`);
+  }
+
+  createLensProduct(body: IAdminLensProductRequest) {
+    return this.http.post<{ id: number }>(`${this.baseUrl}/lens-catalog/products`, body);
+  }
+
+  updateLensProduct(id: number, body: IAdminLensProductRequest) {
+    return this.http.put<{ id: number }>(`${this.baseUrl}/lens-catalog/products/${id}`, body);
+  }
+
+  setLensProductPublished(id: number, isPublished: boolean) {
+    return this.http.put<{ id: number; isPublished: boolean }>(`${this.baseUrl}/lens-catalog/products/${id}/publish`, { isPublished });
+  }
+
+  deleteLensProduct(id: number) {
+    return this.http.delete<{ id: number }>(`${this.baseUrl}/lens-catalog/products/${id}`);
+  }
+
+  getLensBrands(): Observable<{ count: number; items: IAdminLensBrand[] }> {
+    return this.http.get<{ count: number; items: IAdminLensBrand[] }>(`${this.baseUrl}/lens-catalog/brands`);
+  }
+
+  createLensBrand(body: IAdminLensBrandRequest) {
+    return this.http.post<{ id: number }>(`${this.baseUrl}/lens-catalog/brands`, body);
+  }
+
+  updateLensBrand(id: number, body: IAdminLensBrandRequest) {
+    return this.http.put<{ id: number }>(`${this.baseUrl}/lens-catalog/brands/${id}`, body);
+  }
+
+  deleteLensBrand(id: number) {
+    return this.http.delete<{ id: number }>(`${this.baseUrl}/lens-catalog/brands/${id}`);
+  }
+
+  getLensCategories(): Observable<{ count: number; items: IAdminLensCategory[] }> {
+    return this.http.get<{ count: number; items: IAdminLensCategory[] }>(`${this.baseUrl}/lens-catalog/categories`);
+  }
+
+  createLensCategory(body: IAdminLensCategoryRequest) {
+    return this.http.post<{ id: number }>(`${this.baseUrl}/lens-catalog/categories`, body);
+  }
+
+  updateLensCategory(id: number, body: IAdminLensCategoryRequest) {
+    return this.http.put<{ id: number }>(`${this.baseUrl}/lens-catalog/categories/${id}`, body);
+  }
+
+  deleteLensCategory(id: number) {
+    return this.http.delete<{ id: number }>(`${this.baseUrl}/lens-catalog/categories/${id}`);
+  }
+
+  uploadLensAsset(productId: number, assetType: AdminLensAssetType, file: File, metadata = '') {
+    const formData = new FormData();
+    formData.append('assetType', assetType);
+    if (metadata) formData.append('metadata', metadata);
+    formData.append('file', file);
+    return this.http.post<IAdminLensAsset>(`${this.baseUrl}/lens-catalog/products/${productId}/assets`, formData);
+  }
+
+  activateLensAsset(assetId: number) {
+    return this.http.put<IAdminLensAsset>(`${this.baseUrl}/lens-catalog/assets/${assetId}/activate`, {});
+  }
+
+  deleteLensAsset(assetId: number) {
+    return this.http.delete<{ id: number; promotedAssetId?: number | null; promotedVersion?: number | null }>(
+      `${this.baseUrl}/lens-catalog/assets/${assetId}`
+    );
+  }
+
+  getLensAuditLog(filters: { limit?: number; entityType?: string; search?: string } = {}): Observable<IAdminLensAuditResponse> {
+    let params = new HttpParams();
+    if (filters.limit) params = params.set('limit', String(filters.limit));
+    if (filters.entityType && filters.entityType !== 'all') params = params.set('entityType', filters.entityType);
+    if (filters.search) params = params.set('search', filters.search);
+    return this.http.get<IAdminLensAuditResponse>(`${this.baseUrl}/lens-catalog/audit-log`, { params });
+  }
+}
+
+/* ---------- Colored lens catalog types ---------- */
+export type AdminLensAssetType = 'texture' | 'mask' | 'reference' | 'image';
+export type AdminLensProductStatus = 'all' | 'published' | 'draft';
+
+export interface AdminLensProductFilters {
+  search?: string;
+  brandId?: number | null;
+  categoryId?: number | null;
+  status?: AdminLensProductStatus;
+}
+
+export interface IAdminLensBrand {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string | null;
+  isActive: boolean;
+  productCount: number;
+  created?: string;
+  lastModified?: string | null;
+}
+
+export interface IAdminLensBrandRequest {
+  name: string;
+  slug: string;
+  description: string;
+  isActive: boolean;
+}
+
+export interface IAdminLensCategory {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string | null;
+  parentId?: number | null;
+  isActive: boolean;
+  sortOrder: number;
+  productCount: number;
+  created?: string;
+  lastModified?: string | null;
+}
+
+export interface IAdminLensCategoryRequest {
+  name: string;
+  slug: string;
+  description: string;
+  parentId: number | null;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface IAdminLensAsset {
+  id: number;
+  productId: number;
+  assetType: AdminLensAssetType | string;
+  storageKey: string;
+  url: string;
+  version: number;
+  isCurrent: boolean;
+  contentType?: string | null;
+  sizeBytes?: number;
+  originalFileName?: string | null;
+  metadata?: string | null;
+  created?: string;
+  lastModified?: string | null;
+}
+
+export interface IAdminLensProduct {
+  id: number;
+  brandId: number;
+  categoryId: number;
+  brand?: { id: number; name: string; slug: string; isActive: boolean } | null;
+  category?: { id: number; name: string; slug: string; isActive: boolean } | null;
+  name: string;
+  slug: string;
+  colorName: string;
+  colorFamily?: string | null;
+  colorHex: string;
+  description?: string | null;
+  modelCode?: string | null;
+  tones?: string | null;
+  diameterMm?: number | null;
+  baseCurveMm?: number | null;
+  powerRange?: string | null;
+  material?: string | null;
+  waterContent?: number | null;
+  isNew: boolean;
+  isPublished: boolean;
+  sortOrder: number;
+  textureUrl?: string | null;
+  maskUrl?: string | null;
+  referenceUrl?: string | null;
+  imageUrl?: string | null;
+  assets: IAdminLensAsset[];
+  created?: string;
+  lastModified?: string | null;
+}
+
+export interface IAdminLensProductRequest {
+  brandId: number;
+  categoryId: number;
+  name: string;
+  slug: string;
+  colorName: string;
+  colorFamily: string;
+  colorHex: string;
+  description: string;
+  modelCode: string;
+  tones: string;
+  diameterMm: number | null;
+  baseCurveMm: number | null;
+  powerRange: string;
+  material: string;
+  waterContent: number | null;
+  isNew: boolean;
+  isPublished: boolean;
+  sortOrder: number;
+}
+
+export interface IAdminLensProductsResponse {
+  filters: {
+    brands: Array<{ id: number; name: string; slug: string; isActive: boolean }>;
+    categories: Array<{ id: number; name: string; slug: string; isActive: boolean }>;
+  };
+  counts: { all: number; published: number; draft: number };
+  count: number;
+  items: IAdminLensProduct[];
+}
+
+export interface IAdminLensAuditEntry {
+  id: number;
+  adminUserId?: string | null;
+  adminUserName?: string | null;
+  action: string;
+  entityType: string;
+  entityId?: number | null;
+  details?: string | null;
+  createdAt: string;
+}
+
+export interface IAdminLensSummary {
+  products: { all: number; published: number; draft: number; newItems: number };
+  brands: { all: number; active: number };
+  categories: { all: number; active: number };
+  assets: { all: number; current: number };
+  recentAudit: IAdminLensAuditEntry[];
+}
+
+export interface IAdminLensAuditResponse {
+  total: number;
+  count: number;
+  items: IAdminLensAuditEntry[];
 }

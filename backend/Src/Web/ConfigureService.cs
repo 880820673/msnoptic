@@ -85,6 +85,7 @@ public static class ConfigureService
             await GenerateFakeData.SeedDataAsync(context, loggerFactory);
             await EnsureAdminUserAsync(services);
             await EnsureSiteDefaultsAsync(context);
+            await LensCatalogSeed.EnsureLensCatalogAsync(context);
         }
         catch (Exception e)
         {

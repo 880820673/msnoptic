@@ -59,7 +59,11 @@ export class TemporalEyeFilter {
         rotation: lerp(p.rotation, eye.rotation, pa),
         pupilRadiusRatio: lerp(p.pupilRadiusRatio, eye.pupilRadiusRatio, sa),
         lidTop: lerp(p.lidTop, eye.lidTop, sa),
-        lidBottom: lerp(p.lidBottom, eye.lidBottom, sa)
+        lidBottom: lerp(p.lidBottom, eye.lidBottom, sa),
+        irisLuminance:
+          typeof p.irisLuminance === 'number' && typeof eye.irisLuminance === 'number'
+            ? lerp(p.irisLuminance, eye.irisLuminance, sa)
+            : eye.irisLuminance
       };
     });
     this.previous = smoothed.map((e) => ({ ...e, center: { ...e.center }, radii: { ...e.radii } }));

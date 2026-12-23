@@ -1,0 +1,781 @@
+<div class="adm-head">
+  <div>
+    <h1>مدیریت لنزهای رنگی</h1>
+    <p>برندها، دسته‌بندی‌ها، محصولات لنز رنگی، دارایی‌های تصویری (بافت/ماسک/مرجع) و گزارش تغییرات — مستقل از فروشگاه عینک.</p>
+  </div>
+  <div class="adm-toolbar">
+    <a class="adm-btn ghost" routerLink="/lenses" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i> کاتالوگ عمومی</a>
+    <button type="button" class="adm-btn ghost" (click)="reloadAll()" [disabled]="productLoading"><i class="fas fa-rotate" [class.fa-spin]="productLoading"></i> بازخوانی</button>
+    <button type="button" class="adm-btn primary" (click)="setTab('products'); newProduct()"><i class="fas fa-plus"></i> محصول جدید</button>
+  </div>
+</div>
+
+@if (summary) {
+  <div class="adm-stats">
+    <div class="adm-stat">
+      <span class="adm-stat-ic"><i class="fas fa-eye"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ summary.products.all }}</strong>
+        <span>محصولات لنز ({{ summary.products.published }} منتشرشده · {{ summary.products.draft }} پیش‌نویس · {{ summary.products.newItems }} جدید)</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic green"><i class="fas fa-tags"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ summary.brands.all }}</strong>
+        <span>برندها ({{ summary.brands.active }} فعال)</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic sand"><i class="fas fa-layer-group"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ summary.categories.all }}</strong>
+        <span>دسته‌بندی‌ها / سری‌ها ({{ summary.categories.active }} فعال)</span>
+      </span>
+    </div>
+    <div class="adm-stat">
+      <span class="adm-stat-ic rose"><i class="fas fa-images"></i></span>
+      <span class="adm-stat-body">
+        <strong>{{ summary.assets.current }}</strong>
+        <span>دارایی فعلی (از {{ summary.assets.all }} نسخهٔ ثبت‌شده)</span>
+      </span>
+    </div>
+  </div>
+}
+
+<ul class="adm-tabs" role="tablist" aria-label="بخش‌های مدیریت کاتالوگ لنز">
+  <li>
+    <button type="button" role="tab" class="adm-tab" [class.active]="tab === 'products'" [attr.aria-selected]="tab === 'products'" (click)="setTab('products')">
+      <i class="fas fa-eye"></i> محصولات <span class="adm-tab-count">{{ productCounts.all }}</span>
+    </button>
+  </li>
+  <li>
+    <button type="button" role="tab" class="adm-tab" [class.active]="tab === 'brands'" [attr.aria-selected]="tab === 'brands'" (click)="setTab('brands')">
+      <i class="fas fa-tags"></i> برندها <span class="adm-tab-count">{{ brands.length }}</span>
+    </button>
+  </li>
+  <li>
+    <button type="button" role="tab" class="adm-tab" [class.active]="tab === 'categories'" [attr.aria-selected]="tab === 'categories'" (click)="setTab('categories')">
+      <i class="fas fa-layer-group"></i> دسته‌بندی‌ها <span class="adm-tab-count">{{ categories.length }}</span>
+    </button>
+  </li>
+  <li>
+    <button type="button" role="tab" class="adm-tab" [class.active]="tab === 'audit'" [attr.aria-selected]="tab === 'audit'" (click)="setTab('audit')">
+      <i class="fas fa-clock-rotate-left"></i> گزارش تغییرات
+    </button>
+  </li>
+</ul>
+
+<!-- ================= PRODUCTS ================= -->
+@if (tab === 'products') {
+  <div class="adm-taxonomy-grid">
+    <div class="adm-taxonomy-main">
+      <div class="adm-panel">
+        <div class="adm-list-top">
+          <label class="adm-search">
+            <i class="fas fa-magnifying-glass"></i>
+            <input
+              type="search"
+              id="lensProductSearch"
+              [ngModel]="productSearch"
+              (ngModelChange)="onProductSearchChange($event)"
+              [ngModelOptions]="{ standalone: true }"
+              placeholder="جستجوی نام، نامک، رنگ یا کد مدل…"
+              autocomplete="off"
+            />
+          </label>
+          <select class="adm-select adm-filter-select" aria-label="فیلتر برند" [ngModel]="filterBrandId" (ngModelChange)="filterBrandId = $event; onFilterChange()" [ngModelOptions]="{ standalone: true }">
+            <option [ngValue]="null">همهٔ برندها</option>
+            @for (b of brands; track b.id) {
+              <option [ngValue]="b.id">{{ b.name }}</option>
+            }
+          </select>
+          <select class="adm-select adm-filter-select" aria-label="فیلتر دسته‌بندی" [ngModel]="filterCategoryId" (ngModelChange)="filterCategoryId = $event; onFilterChange()" [ngModelOptions]="{ standalone: true }">
+            <option [ngValue]="null">همهٔ سری‌ها</option>
+            @for (c of categories; track c.id) {
+              <option [ngValue]="c.id">{{ c.name }}</option>
+            }
+          </select>
+          <select class="adm-select adm-filter-select" aria-label="فیلتر وضعیت انتشار" [ngModel]="filterStatus" (ngModelChange)="filterStatus = $event; onFilterChange()" [ngModelOptions]="{ standalone: true }">
+            <option ngValue="all">همه ({{ productCounts.all }})</option>
+            <option ngValue="published">منتشرشده ({{ productCounts.published }})</option>
+            <option ngValue="draft">پیش‌نویس ({{ productCounts.draft }})</option>
+          </select>
+          @if (hasProductFilters) {
+            <button type="button" class="adm-btn ghost sm" (click)="resetProductFilters()"><i class="fas fa-xmark"></i> حذف فیلترها</button>
+          }
+        </div>
+
+        <div class="adm-loading" *ngIf="productLoading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری محصولات...</div>
+
+        <div class="adm-empty" *ngIf="!productLoading && !products.length">
+          <i class="fas fa-eye-slash"></i>
+          @if (hasProductFilters) {
+            محصولی با این فیلترها پیدا نشد. فیلترها را تغییر دهید یا حذف کنید.
+          } @else {
+            هنوز محصول لنزی ثبت نشده است. از فرم کنار صفحه اولین محصول را اضافه کنید.
+          }
+        </div>
+
+        <div class="adm-table-wrap" *ngIf="!productLoading && products.length">
+          <table class="adm-table adm-products-table">
+            <thead>
+              <tr>
+                <th>محصول</th>
+                <th>برند / سری</th>
+                <th>رنگ</th>
+                <th>مشخصات</th>
+                <th>وضعیت</th>
+                <th>عملیات</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of products; track p.id) {
+                <tr [class.is-editing]="editingProductId === p.id" [class.is-selected]="assetProductId === p.id">
+                  <td>
+                    <div class="adm-prod-cell">
+                      <span class="adm-lens-thumb" [style.background]="p.colorHex">
+                        @if (p.imageUrl || p.textureUrl) {
+                          <img [src]="p.imageUrl || p.textureUrl" [alt]="p.name" loading="lazy" />
+                        }
+                      </span>
+                      <span class="adm-prod-meta">
+                        <strong class="adm-prod-title" dir="ltr">{{ p.name }}</strong>
+                        <small dir="ltr">{{ p.slug }}@if (p.modelCode) { · {{ p.modelCode }} }</small>
+                      </span>
+                    </div>
+                  </td>
+                  <td>
+                    {{ p.brand?.name || '—' }}
+                    <small class="adm-lens-sub">{{ p.category?.name || '—' }}</small>
+                  </td>
+                  <td>
+                    <span class="adm-lens-color"><span class="adm-lens-dot" [style.background]="p.colorHex"></span>{{ p.colorName }}</span>
+                    @if (p.colorFamily) {
+                      <small class="adm-lens-sub">{{ p.colorFamily }}</small>
+                    }
+                  </td>
+                  <td class="adm-lens-spec">
+                    <span class="num" dir="ltr">DIA {{ p.diameterMm != null ? p.diameterMm + ' mm' : '—' }}</span>
+                    <span class="num" dir="ltr">BC {{ p.baseCurveMm != null ? p.baseCurveMm : '—' }}</span>
+                    <span>تن {{ p.tones || '—' }}</span>
+                  </td>
+                  <td>
+                    <span class="adm-badge" [class.ok]="p.isPublished" [class.warn]="!p.isPublished">
+                      <i class="fas" [class.fa-circle-check]="p.isPublished" [class.fa-clock]="!p.isPublished"></i>
+                      {{ p.isPublished ? 'منتشرشده' : 'پیش‌نویس' }}
+                    </span>
+                    @if (p.isNew) {
+                      <span class="adm-badge admin">جدید</span>
+                    }
+                    <small class="adm-lens-sub">دارایی‌ها: {{ p.assets?.length || 0 }} نسخه</small>
+                  </td>
+                  <td>
+                    <div class="adm-actions adm-lens-row-actions">
+                      <button type="button" class="adm-btn ghost sm" (click)="editProduct(p)" title="ویرایش محصول"><i class="fas fa-pen"></i> ویرایش</button>
+                      <button type="button" class="adm-btn ghost sm" (click)="openAssetsForProduct(p)" title="مدیریت بافت، ماسک و تصویر مرجع"><i class="fas fa-images"></i> دارایی‌ها</button>
+                      <button type="button" class="adm-btn ghost sm" (click)="togglePublish(p)" [title]="p.isPublished ? 'لغو انتشار و پنهان‌کردن از کاتالوگ عمومی' : 'انتشار در کاتالوگ عمومی'">
+                        <i class="fas" [class.fa-eye-slash]="p.isPublished" [class.fa-eye]="!p.isPublished"></i>
+                        {{ p.isPublished ? 'لغو انتشار' : 'انتشار' }}
+                      </button>
+                      <button type="button" class="adm-btn danger sm" (click)="productToDelete = p" title="حذف محصول"><i class="fas fa-trash"></i></button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      @if (assetProductId) {
+        <div class="adm-panel adm-lens-assets">
+          <div class="adm-card-title">
+            <h2><i class="fas fa-images"></i> دارایی‌های تصویری «{{ assetProductName }}»</h2>
+            <button type="button" class="adm-btn ghost sm" (click)="closeAssets()"><i class="fas fa-xmark"></i> بستن</button>
+          </div>
+
+          <div class="adm-lens-upload">
+            <div class="adm-field">
+              <label for="lensAssetType">نوع دارایی</label>
+              <select id="lensAssetType" class="adm-select" [(ngModel)]="assetType" [ngModelOptions]="{ standalone: true }">
+                @for (t of assetTypes; track t.value) {
+                  <option [ngValue]="t.value">{{ t.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="adm-field">
+              <label for="lensAssetFile">فایل تصویر (JPG، PNG یا WebP تا ۵ مگابایت) *</label>
+              <input #assetFileInput id="lensAssetFile" type="file" class="adm-input adm-lens-file" accept="image/jpeg,image/png,image/webp" (change)="onAssetFileSelected($event)" />
+            </div>
+            <div class="adm-field">
+              <label for="lensAssetMeta">توضیح / منبع (اختیاری)</label>
+              <input id="lensAssetMeta" class="adm-input" [(ngModel)]="assetMetadata" [ngModelOptions]="{ standalone: true }" placeholder="مثلاً اسکن چاپ کارخانه — دور دوم" maxlength="400" />
+            </div>
+            <div class="adm-field adm-lens-upload-btn">
+              <button type="button" class="adm-btn primary" (click)="uploadAsset()" [disabled]="assetUploading || !assetFile">
+                <i class="fas" [class.fa-spinner]="assetUploading" [class.fa-spin]="assetUploading" [class.fa-cloud-arrow-up]="!assetUploading"></i>
+                {{ assetUploading ? 'در حال بارگذاری...' : 'بارگذاری نسخهٔ جدید' }}
+              </button>
+            </div>
+          </div>
+          <p class="adm-hint adm-lens-assets-hint">
+            نسخهٔ بارگذاری‌شده به‌صورت خودکار نسخهٔ فعلی (Current) می‌شود و نسخهٔ قبلی از حالت فعلی خارج می‌ماند؛ نسخه‌های قبلی باقی می‌مانند و می‌توانید هر زمان آن‌ها را دوباره فعال یا حذف کنید.
+          </p>
+
+          @if (!assetProductAssets.length) {
+            <div class="adm-empty"><i class="fas fa-image"></i> هنوز دارایی تصویری برای این محصول ثبت نشده است. نخستین بافت یا تصویر مرجع را از فرم بالا بارگذاری کنید.</div>
+          } @else {
+            <div class="adm-table-wrap">
+              <table class="adm-table adm-lens-assets-table">
+                <thead>
+                  <tr>
+                    <th>پیش‌نمایش</th>
+                    <th>نوع</th>
+                    <th>نسخه</th>
+                    <th>وضعیت</th>
+                    <th>فایل</th>
+                    <th>تاریخ</th>
+                    <th>عملیات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (a of assetProductAssets; track a.id) {
+                    <tr [class.is-selected]="a.isCurrent">
+                      <td>
+                        <button type="button" class="adm-lens-asset-thumb" (click)="openPreview(a)" [title]="'مشاهدهٔ بزرگ ' + assetTypeLabel(a.assetType)">
+                          <img [src]="a.url" [alt]="assetTypeLabel(a.assetType) + ' — نسخهٔ ' + a.version" loading="lazy" />
+                          <i class="fas fa-magnifying-glass-plus"></i>
+                        </button>
+                      </td>
+                      <td>{{ assetTypeLabel(a.assetType) }}</td>
+                      <td class="num">v{{ a.version }}</td>
+                      <td>
+                        <span class="adm-badge" [class.ok]="a.isCurrent" [class.muted]="!a.isCurrent">{{ a.isCurrent ? 'فعلی' : 'غیرفعال' }}</span>
+                      </td>
+                      <td>
+                        <span class="adm-lens-asset-name" dir="ltr">{{ a.originalFileName || a.storageKey }}</span>
+                        <small class="adm-lens-sub num" dir="ltr">{{ assetSizeLabel(a.sizeBytes) }} · {{ a.contentType || '—' }}</small>
+                        @if (a.metadata) {
+                          <small class="adm-lens-sub">{{ a.metadata }}</small>
+                        }
+                      </td>
+                      <td class="adm-lens-date">{{ formatDate(a.created) }}</td>
+                      <td>
+                        <div class="adm-actions">
+                          @if (!a.isCurrent) {
+                            <button type="button" class="adm-btn ghost sm" (click)="activateAsset(a)" [disabled]="assetBusyId === a.id" title="فعال‌کردن این نسخه به‌عنوان نسخهٔ فعلی">
+                              <i class="fas" [class.fa-spinner]="assetBusyId === a.id" [class.fa-spin]="assetBusyId === a.id" [class.fa-circle-check]="assetBusyId !== a.id"></i> فعال‌سازی
+                            </button>
+                          }
+                          <button type="button" class="adm-btn danger sm" (click)="assetToDelete = a" title="حذف این نسخه"><i class="fas fa-trash"></i> حذف</button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <aside class="adm-panel adm-taxonomy-side adm-lens-form">
+      <div class="adm-publish-head">
+        <h2>
+          <i class="fas" [ngClass]="editingProductId ? 'fa-pen' : 'fa-plus'"></i>
+          {{ editingProductId ? 'ویرایش محصول لنز' : 'افزودن محصول لنز جدید' }}
+        </h2>
+        <button type="button" class="adm-btn ghost sm" *ngIf="editingProductId" (click)="cancelProductEdit()">انصراف</button>
+      </div>
+
+      <form class="adm-taxonomy-form" (ngSubmit)="saveProduct()" novalidate>
+        <div class="adm-field">
+          <label for="lp-name">نام محصول *</label>
+          <input id="lp-name" name="name" class="adm-input" dir="ltr" [(ngModel)]="productForm.name" [ngModelOptions]="{ standalone: true }" placeholder="Sole Hazel 3T" maxlength="120" />
+        </div>
+
+        <div class="adm-field">
+          <label for="lp-slug">نامک (slug) *</label>
+          <div class="adm-lens-slug-row">
+            <input id="lp-slug" name="slug" class="adm-input" dir="ltr" [(ngModel)]="productForm.slug" [ngModelOptions]="{ standalone: true }" placeholder="sole-hazel-3t" maxlength="80" />
+            <button type="button" class="adm-btn ghost sm" (click)="suggestProductSlug()" title="ساخت نامک از نام محصول (برای نام‌های انگلیسی)">ساخت</button>
+          </div>
+          <small class="adm-hint">حروف انگلیسی کوچک، عدد و خط تیره؛ نشانی عمومی مدل: <span dir="ltr">/lenses/{{ productForm.slug || 'slug' }}</span></small>
+        </div>
+
+        <div class="adm-lens-two">
+          <div class="adm-field">
+            <label for="lp-brand">برند *</label>
+            <select id="lp-brand" name="brandId" class="adm-select" [(ngModel)]="productForm.brandId" [ngModelOptions]="{ standalone: true }">
+              <option [ngValue]="0" disabled>انتخاب برند</option>
+              @for (b of brands; track b.id) {
+                <option [ngValue]="b.id">{{ b.name }}</option>
+              }
+            </select>
+          </div>
+          <div class="adm-field">
+            <label for="lp-category">سری / دسته‌بندی *</label>
+            <select id="lp-category" name="categoryId" class="adm-select" [(ngModel)]="productForm.categoryId" [ngModelOptions]="{ standalone: true }">
+              <option [ngValue]="0" disabled>انتخاب دسته‌بندی</option>
+              @for (c of categories; track c.id) {
+                <option [ngValue]="c.id">{{ c.name }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="adm-lens-two">
+          <div class="adm-field">
+            <label for="lp-color-name">نام رنگ *</label>
+            <input id="lp-color-name" name="colorName" class="adm-input" [(ngModel)]="productForm.colorName" [ngModelOptions]="{ standalone: true }" placeholder="قهوه‌ای عسلی" maxlength="80" />
+          </div>
+          <div class="adm-field">
+            <label for="lp-color-family">خانوادهٔ رنگ</label>
+            <input id="lp-color-family" name="colorFamily" class="adm-input" list="lensColorFamilies" [(ngModel)]="productForm.colorFamily" [ngModelOptions]="{ standalone: true }" placeholder="قهوه‌ای" maxlength="60" />
+            <datalist id="lensColorFamilies">
+              @for (f of colorFamilies; track f) {
+                <option [value]="f"></option>
+              }
+            </datalist>
+          </div>
+        </div>
+
+        <div class="adm-field">
+          <label for="lp-color-hex">کد رنگ نمایشی (Hex) *</label>
+          <div class="adm-lens-color-row">
+            <input type="color" class="adm-lens-color-picker" aria-label="انتخاب رنگ" [(ngModel)]="productForm.colorHex" [ngModelOptions]="{ standalone: true }" />
+            <input id="lp-color-hex" name="colorHex" class="adm-input" dir="ltr" [(ngModel)]="productForm.colorHex" [ngModelOptions]="{ standalone: true }" placeholder="#8b7a47" maxlength="7" />
+            <span class="adm-lens-color-preview" [style.background]="productForm.colorHex"></span>
+          </div>
+          <small class="adm-hint">برای سواچ و پیش‌نمایش رنگی استفاده می‌شود؛ قالب <span dir="ltr">#rrggbb</span>.</small>
+        </div>
+
+        <div class="adm-lens-two">
+          <div class="adm-field">
+            <label for="lp-tones">تعداد تن</label>
+            <select id="lp-tones" name="tones" class="adm-select" [(ngModel)]="productForm.tones" [ngModelOptions]="{ standalone: true }">
+              <option value="">بدون پسوند T</option>
+              @for (t of tonesOptions; track t) {
+                @if (t) {
+                  <option [value]="t">{{ t }}</option>
+                }
+              }
+            </select>
+          </div>
+          <div class="adm-field">
+            <label for="lp-model-code">کد / شناسهٔ مدل</label>
+            <input id="lp-model-code" name="modelCode" class="adm-input" dir="ltr" [(ngModel)]="productForm.modelCode" [ngModelOptions]="{ standalone: true }" placeholder="اختیاری — مثلاً RB-SH3T" maxlength="60" />
+          </div>
+        </div>
+
+        <div class="adm-lens-two">
+          <div class="adm-field">
+            <label for="lp-dia">قطر لنز — DIA (میلی‌متر)</label>
+            <input id="lp-dia" name="diameterMm" type="number" step="0.05" min="5" max="25" class="adm-input" dir="ltr" [(ngModel)]="productForm.diameterMm" [ngModelOptions]="{ standalone: true }" placeholder="14.2" />
+          </div>
+          <div class="adm-field">
+            <label for="lp-bc">خمیدگی پایه — BC (میلی‌متر)</label>
+            <input id="lp-bc" name="baseCurveMm" type="number" step="0.05" min="5" max="15" class="adm-input" dir="ltr" [(ngModel)]="productForm.baseCurveMm" [ngModelOptions]="{ standalone: true }" placeholder="8.6" />
+          </div>
+        </div>
+
+        <div class="adm-field">
+          <label for="lp-power">بازهٔ توان — SPH</label>
+          <input id="lp-power" name="powerRange" class="adm-input" [(ngModel)]="productForm.powerRange" [ngModelOptions]="{ standalone: true }" placeholder="مثلاً 0.00 ~ −10.00 (خالی = در کاتالوگ درج نشده)" maxlength="100" />
+        </div>
+
+        <div class="adm-lens-two">
+          <div class="adm-field">
+            <label for="lp-material">جنس ماده</label>
+            <input id="lp-material" name="material" class="adm-input" dir="ltr" [(ngModel)]="productForm.material" [ngModelOptions]="{ standalone: true }" placeholder="2-HEMA" maxlength="60" />
+          </div>
+          <div class="adm-field">
+            <label for="lp-water">درصد آب</label>
+            <input id="lp-water" name="waterContent" type="number" step="0.5" min="0" max="100" class="adm-input" dir="ltr" [(ngModel)]="productForm.waterContent" [ngModelOptions]="{ standalone: true }" placeholder="38" />
+          </div>
+        </div>
+
+        <div class="adm-field">
+          <label for="lp-desc">توضیحات</label>
+          <textarea id="lp-desc" name="description" class="adm-textarea" rows="3" [(ngModel)]="productForm.description" [ngModelOptions]="{ standalone: true }" maxlength="1000" placeholder="توضیح کوتاه محصول برای صفحهٔ جزئیات و کارت کاتالوگ"></textarea>
+        </div>
+
+        <div class="adm-field">
+          <label for="lp-sort">ترتیب نمایش</label>
+          <input id="lp-sort" name="sortOrder" type="number" min="0" max="9999" class="adm-input" dir="ltr" [(ngModel)]="productForm.sortOrder" [ngModelOptions]="{ standalone: true }" />
+        </div>
+
+        <div class="adm-lens-switches">
+          <label class="adm-switch">
+            <input type="checkbox" name="isPublished" [(ngModel)]="productForm.isPublished" [ngModelOptions]="{ standalone: true }" />
+            <span class="adm-switch-track" aria-hidden="true"></span>
+            <span class="adm-switch-label">منتشرشده در کاتالوگ عمومی</span>
+          </label>
+          <label class="adm-switch">
+            <input type="checkbox" name="isNew" [(ngModel)]="productForm.isNew" [ngModelOptions]="{ standalone: true }" />
+            <span class="adm-switch-track" aria-hidden="true"></span>
+            <span class="adm-switch-label">برچسب «جدید»</span>
+          </label>
+        </div>
+
+        <div class="adm-form-actions">
+          <button type="submit" class="adm-btn primary" [disabled]="productSaving">
+            <i class="fas" [ngClass]="productSaving ? 'fa-spinner fa-spin' : (editingProductId ? 'fa-floppy-disk' : 'fa-plus')"></i>
+            {{ productSaving ? 'در حال ذخیره...' : (editingProductId ? 'ذخیرهٔ تغییرات' : 'ایجاد محصول') }}
+          </button>
+        </div>
+      </form>
+    </aside>
+  </div>
+}
+
+<!-- ================= BRANDS ================= -->
+@if (tab === 'brands') {
+  <div class="adm-taxonomy-grid">
+    <div class="adm-panel adm-taxonomy-main">
+      <div class="adm-loading" *ngIf="brandsLoading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری برندها...</div>
+      <div class="adm-empty" *ngIf="!brandsLoading && !brands.length">
+        <i class="fas fa-tags"></i>
+        هنوز برندی ثبت نشده است. از فرم کنار صفحه اولین برند را اضافه کنید.
+      </div>
+      <div class="adm-table-wrap" *ngIf="!brandsLoading && brands.length">
+        <table class="adm-table adm-lens-brands-table">
+          <thead>
+            <tr>
+              <th>برند</th>
+              <th>نامک</th>
+              <th>توضیحات</th>
+              <th>تعداد محصولات</th>
+              <th>وضعیت</th>
+              <th>عملیات</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (b of brands; track b.id) {
+              <tr [class.is-editing]="brandForm.id === b.id">
+                <td>
+                  <strong class="adm-tax-title">{{ b.name }}</strong>
+                  <small class="num adm-lens-sub" dir="ltr">#{{ b.id }}</small>
+                </td>
+                <td class="num" dir="ltr">{{ b.slug }}</td>
+                <td>{{ b.description || '—' }}</td>
+                <td class="num">{{ b.productCount }}</td>
+                <td>
+                  <span class="adm-badge" [ngClass]="b.isActive ? 'ok' : 'off'">{{ b.isActive ? 'فعال' : 'غیرفعال' }}</span>
+                </td>
+                <td>
+                  <div class="adm-actions">
+                    <button type="button" class="adm-btn ghost sm" (click)="editBrand(b)"><i class="fas fa-pen"></i> ویرایش</button>
+                    <button type="button" class="adm-btn danger sm" (click)="brandToDelete = b"><i class="fas fa-trash"></i> حذف</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <aside class="adm-panel adm-taxonomy-side">
+      <div class="adm-publish-head">
+        <h2>
+          <i class="fas" [ngClass]="brandForm.id ? 'fa-pen' : 'fa-plus'"></i>
+          {{ brandForm.id ? 'ویرایش برند' : 'افزودن برند جدید' }}
+        </h2>
+        <button type="button" class="adm-btn ghost sm" *ngIf="brandForm.id" (click)="cancelBrandEdit()">انصراف</button>
+      </div>
+      <form class="adm-taxonomy-form" (ngSubmit)="saveBrand()" novalidate>
+        <div class="adm-field">
+          <label for="lb-name">نام برند *</label>
+          <input id="lb-name" name="brandName" class="adm-input" [(ngModel)]="brandForm.name" [ngModelOptions]="{ standalone: true }" placeholder="مثلاً Rainbow" maxlength="100" />
+        </div>
+        <div class="adm-field">
+          <label for="lb-slug">نامک (slug) *</label>
+          <input id="lb-slug" name="brandSlug" class="adm-input" dir="ltr" [(ngModel)]="brandForm.slug" [ngModelOptions]="{ standalone: true }" placeholder="rainbow" maxlength="60" />
+          <small class="adm-hint">خالی بگذارید تا از نام انگلیسی ساخته شود؛ در فیلترهای کاتالوگ عمومی استفاده می‌شود.</small>
+        </div>
+        <div class="adm-field">
+          <label for="lb-desc">توضیحات</label>
+          <textarea id="lb-desc" name="brandDescription" class="adm-textarea" rows="3" [(ngModel)]="brandForm.description" [ngModelOptions]="{ standalone: true }" maxlength="500" placeholder="اختیاری"></textarea>
+        </div>
+        <label class="adm-switch">
+          <input type="checkbox" name="brandActive" [(ngModel)]="brandForm.isActive" [ngModelOptions]="{ standalone: true }" />
+          <span class="adm-switch-track" aria-hidden="true"></span>
+          <span class="adm-switch-label">فعال (نمایش برند و محصولاتش در کاتالوگ عمومی)</span>
+        </label>
+        <div class="adm-publish-actions">
+          <button type="submit" class="adm-btn primary" [disabled]="brandSaving">
+            <i class="fas" [ngClass]="brandSaving ? 'fa-spinner fa-spin' : (brandForm.id ? 'fa-floppy-disk' : 'fa-plus')"></i>
+            {{ brandSaving ? 'در حال ذخیره...' : (brandForm.id ? 'ذخیرهٔ تغییرات' : 'افزودن برند') }}
+          </button>
+        </div>
+      </form>
+    </aside>
+  </div>
+}
+
+<!-- ================= CATEGORIES ================= -->
+@if (tab === 'categories') {
+  <div class="adm-taxonomy-grid">
+    <div class="adm-panel adm-taxonomy-main">
+      <div class="adm-loading" *ngIf="categoriesLoading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری دسته‌بندی‌ها...</div>
+      <div class="adm-empty" *ngIf="!categoriesLoading && !categories.length">
+        <i class="fas fa-layer-group"></i>
+        هنوز دسته‌بندی ثبت نشده است. از فرم کنار صفحه اولین سری/دسته‌بندی را اضافه کنید.
+      </div>
+      <div class="adm-table-wrap" *ngIf="!categoriesLoading && categories.length">
+        <table class="adm-table">
+          <thead>
+            <tr>
+              <th>دسته‌بندی</th>
+              <th>نامک</th>
+              <th>والد</th>
+              <th>ترتیب</th>
+              <th>تعداد محصولات</th>
+              <th>وضعیت</th>
+              <th>عملیات</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of categories; track c.id) {
+              <tr [class.is-editing]="categoryForm.id === c.id">
+                <td>
+                  <strong class="adm-tax-title">{{ c.name }}</strong>
+                  <small class="num adm-lens-sub" dir="ltr">#{{ c.id }}</small>
+                </td>
+                <td class="num" dir="ltr">{{ c.slug }}</td>
+                <td>{{ parentName(c.parentId) }}</td>
+                <td class="num">{{ c.sortOrder }}</td>
+                <td class="num">{{ c.productCount }}</td>
+                <td>
+                  <span class="adm-badge" [ngClass]="c.isActive ? 'ok' : 'off'">{{ c.isActive ? 'فعال' : 'غیرفعال' }}</span>
+                </td>
+                <td>
+                  <div class="adm-actions">
+                    <button type="button" class="adm-btn ghost sm" (click)="editCategory(c)"><i class="fas fa-pen"></i> ویرایش</button>
+                    <button type="button" class="adm-btn danger sm" (click)="categoryToDelete = c"><i class="fas fa-trash"></i> حذف</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <aside class="adm-panel adm-taxonomy-side">
+      <div class="adm-publish-head">
+        <h2>
+          <i class="fas" [ngClass]="categoryForm.id ? 'fa-pen' : 'fa-plus'"></i>
+          {{ categoryForm.id ? 'ویرایش دسته‌بندی' : 'افزودن دسته‌بندی جدید' }}
+        </h2>
+        <button type="button" class="adm-btn ghost sm" *ngIf="categoryForm.id" (click)="cancelCategoryEdit()">انصراف</button>
+      </div>
+      <form class="adm-taxonomy-form" (ngSubmit)="saveCategory()" novalidate>
+        <div class="adm-field">
+          <label for="lc-name">نام دسته‌بندی / سری *</label>
+          <input id="lc-name" name="categoryName" class="adm-input" [(ngModel)]="categoryForm.name" [ngModelOptions]="{ standalone: true }" placeholder="مثلاً P-Con Series" maxlength="100" />
+        </div>
+        <div class="adm-field">
+          <label for="lc-slug">نامک (slug) *</label>
+          <input id="lc-slug" name="categorySlug" class="adm-input" dir="ltr" [(ngModel)]="categoryForm.slug" [ngModelOptions]="{ standalone: true }" placeholder="p-con" maxlength="60" />
+          <small class="adm-hint">خالی بگذارید تا از نام انگلیسی ساخته شود؛ در نشانی کاتالوگ عمومی <span dir="ltr">/lenses?category=slug</span> استفاده می‌شود.</small>
+        </div>
+        <div class="adm-field">
+          <label for="lc-parent">دسته‌بندی والد (اختیاری)</label>
+          <select id="lc-parent" name="categoryParent" class="adm-select" [(ngModel)]="categoryForm.parentId" [ngModelOptions]="{ standalone: true }">
+            <option [ngValue]="null">بدون والد (سطح اول)</option>
+            @for (p of categoryParentOptions; track p.id) {
+              <option [ngValue]="p.id">{{ p.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="adm-field">
+          <label for="lc-sort">ترتیب نمایش</label>
+          <input id="lc-sort" name="categorySort" type="number" min="0" max="9999" class="adm-input" dir="ltr" [(ngModel)]="categoryForm.sortOrder" [ngModelOptions]="{ standalone: true }" />
+        </div>
+        <div class="adm-field">
+          <label for="lc-desc">توضیحات</label>
+          <textarea id="lc-desc" name="categoryDescription" class="adm-textarea" rows="3" [(ngModel)]="categoryForm.description" [ngModelOptions]="{ standalone: true }" maxlength="500" placeholder="اختیاری"></textarea>
+        </div>
+        <label class="adm-switch">
+          <input type="checkbox" name="categoryActive" [(ngModel)]="categoryForm.isActive" [ngModelOptions]="{ standalone: true }" />
+          <span class="adm-switch-track" aria-hidden="true"></span>
+          <span class="adm-switch-label">فعال (نمایش دسته‌بندی و محصولاتش در کاتالوگ عمومی)</span>
+        </label>
+        <div class="adm-publish-actions">
+          <button type="submit" class="adm-btn primary" [disabled]="categorySaving">
+            <i class="fas" [ngClass]="categorySaving ? 'fa-spinner fa-spin' : (categoryForm.id ? 'fa-floppy-disk' : 'fa-plus')"></i>
+            {{ categorySaving ? 'در حال ذخیره...' : (categoryForm.id ? 'ذخیرهٔ تغییرات' : 'افزودن دسته‌بندی') }}
+          </button>
+        </div>
+      </form>
+    </aside>
+  </div>
+}
+
+<!-- ================= AUDIT LOG ================= -->
+@if (tab === 'audit') {
+  <div class="adm-panel">
+    <div class="adm-list-top">
+      <label class="adm-search">
+        <i class="fas fa-magnifying-glass"></i>
+        <input
+          type="search"
+          id="lensAuditSearch"
+          [ngModel]="auditSearch"
+          (ngModelChange)="onAuditSearchChange($event)"
+          [ngModelOptions]="{ standalone: true }"
+          placeholder="جستجو در شرح تغییرات، عملیات یا نام مدیر…"
+          autocomplete="off"
+        />
+      </label>
+      <select class="adm-select adm-filter-select" aria-label="فیلتر نوع موجودیت" [ngModel]="auditEntityType" (ngModelChange)="auditEntityType = $event; onAuditFilterChange()" [ngModelOptions]="{ standalone: true }">
+        <option value="all">همهٔ موجودیت‌ها</option>
+        <option value="product">محصولات</option>
+        <option value="brand">برندها</option>
+        <option value="category">دسته‌بندی‌ها</option>
+        <option value="asset">دارایی‌ها</option>
+      </select>
+      <button type="button" class="adm-btn ghost sm" (click)="loadAudit()" [disabled]="auditLoading"><i class="fas fa-rotate" [class.fa-spin]="auditLoading"></i> بازخوانی</button>
+    </div>
+    <p class="adm-hint adm-lens-audit-hint">هر تغییر مدیریتی (ایجاد، ویرایش، انتشار/لغو انتشار، حذف، بارگذاری/فعال‌سازی/حذف دارایی) به‌صورت خودکار اینجا ثبت می‌شود — مجموع {{ auditTotal }} رویداد.</p>
+
+    <div class="adm-loading" *ngIf="auditLoading"><i class="fas fa-spinner fa-spin"></i> در حال بارگذاری گزارش تغییرات...</div>
+    <div class="adm-empty" *ngIf="!auditLoading && !audit.length">
+      <i class="fas fa-clock-rotate-left"></i>
+      هنوز رویدادی ثبت نشده است. تغییرات مدیریتی در کاتالوگ لنز به‌صورت خودکار اینجا نمایش داده می‌شوند.
+    </div>
+
+    <div class="adm-table-wrap" *ngIf="!auditLoading && audit.length">
+      <table class="adm-table adm-lens-audit-table">
+        <thead>
+          <tr>
+            <th>زمان</th>
+            <th>مدیر</th>
+            <th>عملیات</th>
+            <th>موجودیت</th>
+            <th>شرح تغییر</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of audit; track entry.id) {
+            <tr>
+              <td class="adm-lens-date">{{ formatDate(entry.createdAt) }}</td>
+              <td>{{ entry.adminUserName || '—' }}</td>
+              <td><span class="adm-badge" [ngClass]="actionBadgeClass(entry.action)">{{ actionLabel(entry.action) }}</span></td>
+              <td>{{ entityLabel(entry.entityType) }}@if (entry.entityId) { <span class="num adm-lens-sub" dir="ltr">#{{ entry.entityId }}</span> }</td>
+              <td>{{ entry.details || '—' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+
+<!-- ================= MODALS ================= -->
+@if (productToDelete) {
+  <div class="adm-modal" role="dialog" aria-modal="true" (click)="productToDelete = null">
+    <div class="adm-modal-card adm-modal-sm" (click)="$event.stopPropagation()">
+      <div class="adm-modal-head">
+        <h2><i class="fas fa-triangle-exclamation"></i> حذف محصول لنز</h2>
+        <button type="button" class="adm-close" (click)="productToDelete = null" aria-label="بستن"><i class="fas fa-xmark"></i></button>
+      </div>
+      <p class="adm-confirm-text">محصول «{{ productToDelete.name }}» حذف شود؟ این محصول از کاتالوگ عمومی و فهرست پنل پنهان می‌شود (حذف نرم) و دارایی‌های آن دیگر در کاتالوگ نمایش داده نمی‌شوند.</p>
+      <div class="adm-form-actions">
+        <button type="button" class="adm-btn danger-solid" (click)="deleteProduct(productToDelete)"><i class="fas fa-trash"></i> حذف محصول</button>
+        <button type="button" class="adm-btn ghost" (click)="productToDelete = null">انصراف</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (brandToDelete) {
+  <div class="adm-modal" role="dialog" aria-modal="true" (click)="brandToDelete = null">
+    <div class="adm-modal-card adm-modal-sm" (click)="$event.stopPropagation()">
+      <div class="adm-modal-head">
+        <h2><i class="fas fa-triangle-exclamation"></i> حذف برند</h2>
+        <button type="button" class="adm-close" (click)="brandToDelete = null" aria-label="بستن"><i class="fas fa-xmark"></i></button>
+      </div>
+      <p class="adm-confirm-text">
+        برند «{{ brandToDelete.name }}» حذف شود؟
+        @if (brandToDelete.productCount > 0) {
+          <br /><small class="adm-error"><i class="fas fa-circle-exclamation"></i> این برند به {{ brandToDelete.productCount }} محصول متصل است؛ تا زمانی که محصولات آن حذف یا جابه‌جا نشوند، حذف ممکن نیست.</small>
+        }
+      </p>
+      <div class="adm-form-actions">
+        <button type="button" class="adm-btn danger-solid" (click)="deleteBrand(brandToDelete)"><i class="fas fa-trash"></i> حذف برند</button>
+        <button type="button" class="adm-btn ghost" (click)="brandToDelete = null">انصراف</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (categoryToDelete) {
+  <div class="adm-modal" role="dialog" aria-modal="true" (click)="categoryToDelete = null">
+    <div class="adm-modal-card adm-modal-sm" (click)="$event.stopPropagation()">
+      <div class="adm-modal-head">
+        <h2><i class="fas fa-triangle-exclamation"></i> حذف دسته‌بندی</h2>
+        <button type="button" class="adm-close" (click)="categoryToDelete = null" aria-label="بستن"><i class="fas fa-xmark"></i></button>
+      </div>
+      <p class="adm-confirm-text">
+        دسته‌بندی «{{ categoryToDelete.name }}» حذف شود؟
+        @if (categoryToDelete.productCount > 0) {
+          <br /><small class="adm-error"><i class="fas fa-circle-exclamation"></i> این دسته‌بندی به {{ categoryToDelete.productCount }} محصول متصل است؛ تا زمانی که محصولات آن حذف یا جابه‌جا نشوند، حذف ممکن نیست.</small>
+        }
+      </p>
+      <div class="adm-form-actions">
+        <button type="button" class="adm-btn danger-solid" (click)="deleteCategory(categoryToDelete)"><i class="fas fa-trash"></i> حذف دسته‌بندی</button>
+        <button type="button" class="adm-btn ghost" (click)="categoryToDelete = null">انصراف</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (assetToDelete) {
+  <div class="adm-modal" role="dialog" aria-modal="true" (click)="assetToDelete = null">
+    <div class="adm-modal-card adm-modal-sm" (click)="$event.stopPropagation()">
+      <div class="adm-modal-head">
+        <h2><i class="fas fa-triangle-exclamation"></i> حذف نسخهٔ دارایی</h2>
+        <button type="button" class="adm-close" (click)="assetToDelete = null" aria-label="بستن"><i class="fas fa-xmark"></i></button>
+      </div>
+      <p class="adm-confirm-text">
+        {{ assetTypeLabel(assetToDelete.assetType) }} — نسخهٔ {{ assetToDelete.version }} حذف شود؟
+        @if (assetToDelete.isCurrent) {
+          <br /><small class="adm-hint"><i class="fas fa-circle-info"></i> این نسخه در حال حاضر فعلی است؛ پس از حذف، بالاترین نسخهٔ باقی‌مانده به‌صورت خودکار فعلی می‌شود.</small>
+        }
+        <br /><small class="adm-hint">فایل این نسخه از سرور حذف می‌شود و قابل بازگشت نیست.</small>
+      </p>
+      <div class="adm-form-actions">
+        <button type="button" class="adm-btn danger-solid" (click)="deleteAsset(assetToDelete)"><i class="fas fa-trash"></i> حذف نسخه</button>
+        <button type="button" class="adm-btn ghost" (click)="assetToDelete = null">انصراف</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (previewAsset) {
+  <div class="adm-modal" role="dialog" aria-modal="true" (click)="closePreview()">
+    <div class="adm-modal-card adm-lens-preview-card" (click)="$event.stopPropagation()">
+      <div class="adm-modal-head">
+        <h2><i class="fas fa-image"></i> پیش‌نمایش {{ assetTypeLabel(previewAsset.assetType) }} — نسخهٔ {{ previewAsset.version }}</h2>
+        <button type="button" class="adm-close" (click)="closePreview()" aria-label="بستن"><i class="fas fa-xmark"></i></button>
+      </div>
+      <div class="adm-lens-preview-stage">
+        <img [src]="previewAsset.url" [alt]="assetTypeLabel(previewAsset.assetType) + ' — نسخهٔ ' + previewAsset.version" />
+      </div>
+      <p class="adm-hint adm-lens-preview-meta" dir="ltr">
+        {{ previewAsset.originalFileName || previewAsset.storageKey }} · {{ previewAsset.contentType || '—' }} · {{ assetSizeLabel(previewAsset.sizeBytes) }}
+      </p>
+      @if (previewAsset.metadata) {
+        <p class="adm-hint">توضیح / منبع: {{ previewAsset.metadata }}</p>
+      }
+      @if (previewAsset.isCurrent) {
+        <span class="adm-badge ok">نسخهٔ فعلی</span>
+      }
+    </div>
+  </div>
+}

@@ -34,6 +34,8 @@ uniform vec2 uRadii[2];
 uniform float uPupil[2];
 uniform vec2 uLid[2];
 uniform float uEnabled[2];
+uniform float uIrisLuma[2];
+uniform float uAdaptive;
 
 vec3 applySat(vec3 c, float s) {
   float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -83,14 +85,36 @@ void main() {
         vec4 tex = texture2D(uLens, tuv);
         vec3 lensCol = applySat(clamp(tex.rgb * uBrightness, 0.0, 1.0), uSaturation);
 
+        // Iris-adaptive optics (scientific model):
+        // rho = linear reflectance of the wearer's natural iris (irisRho inside the loop).
+        // A dark iris absorbs most of the
+        // light that passes through the clear gaps of a printed lens, so the pigment needs slightly
+        // more density and reads deeper; a light iris returns more light through those gaps, so
+        // the same lens looks lighter and more pastel.
+        float dark = 0.0;
+        if (uAdaptive > 0.5) {
+          float irisRho = clamp(uIrisLuma[i], 0.015, 0.8);
+          float refRho = 0.16;
+          dark = clamp((refRho - irisRho) / refRho, -0.85, 1.0);
+          float toneGain = 1.0 + 0.14 * dark;
+          float satGain = 1.0 + 0.10 * clamp(dark, -1.0, 0.6);
+          lensCol = applySat(clamp(lensCol * toneGain, 0.0, 1.0), satGain);
+        }
+
         // Preserve natural specular highlights and reflections on the cornea.
         float hl = smoothstep(0.62, 0.92, baseLuma);
         float cover = tex.a * edge * pupilMask * lidMask * uOpacity;
+        if (uAdaptive > 0.5) cover *= 1.0 + 0.26 * dark;
         cover *= (1.0 - clamp(uHighlight, 0.0, 1.0) * hl);
         cover = clamp(cover, 0.0, 1.0);
 
-        vec3 blended = blendPix(col, lensCol, uBlendMode);
-        col = mix(col, blended, cover);
+        // Light returning from the iris travels through the clear lens twice (~T^2 = 0.90).
+        float lensMask = edge * pupilMask * lidMask;
+        vec3 baseCol = col;
+        if (uAdaptive > 0.5) baseCol = col * mix(1.0, 0.90, lensMask);
+
+        vec3 blended = blendPix(baseCol, lensCol, uBlendMode);
+        col = mix(baseCol, blended, cover);
 
         // Additional limbal ring defined by the calibration profile.
         float ring = smoothstep(0.85, 0.975, rho) * edge * lidMask;
@@ -115,6 +139,7 @@ function buildEyeUniforms(eyes: EyeGeometry[]): {
   pupil: Float32Array;
   lid: Float32Array;
   enabled: Float32Array;
+  irisLuma: Float32Array;
 } {
   const centers = new Float32Array(4);
   const axisU = new Float32Array(4);
@@ -123,9 +148,13 @@ function buildEyeUniforms(eyes: EyeGeometry[]): {
   const pupil = new Float32Array(2);
   const lid = new Float32Array(4);
   const enabled = new Float32Array(2);
+  const irisLuma = new Float32Array(2);
   for (let i = 0; i < 2; i++) {
     const eye = eyes[i];
-    if (!eye) continue;
+    if (!eye) {
+      irisLuma[i] = 0.16;
+      continue;
+    }
     const cos = Math.cos(eye.rotation);
     const sin = Math.sin(eye.rotation);
     centers[i * 2] = eye.center.x;
@@ -140,8 +169,22 @@ function buildEyeUniforms(eyes: EyeGeometry[]): {
     lid[i * 2] = eye.lidTop;
     lid[i * 2 + 1] = eye.lidBottom;
     enabled[i] = 1;
+    irisLuma[i] = typeof eye.irisLuminance === 'number' ? eye.irisLuminance : 0.16;
   }
-  return { centers, axisU, axisV, radii, pupil, lid, enabled };
+  return { centers, axisU, axisV, radii, pupil, lid, enabled, irisLuma };
+}
+
+/** Lens response to the natural iris reflectance, mirrored between the WebGL and 2D backends. */
+function irisAdaptation(eye: EyeGeometry, adaptive: boolean): { dark: number; toneGain: number; satGain: number; coverGain: number } {
+  if (!adaptive) return { dark: 0, toneGain: 1, satGain: 1, coverGain: 1 };
+  const rho = Math.min(0.8, Math.max(0.015, typeof eye.irisLuminance === 'number' ? eye.irisLuminance : 0.16));
+  const dark = Math.min(1, Math.max(-0.85, (0.16 - rho) / 0.16));
+  return {
+    dark,
+    toneGain: 1 + 0.14 * dark,
+    satGain: 1 + 0.1 * Math.min(0.6, Math.max(-1, dark)),
+    coverGain: 1 + 0.26 * dark
+  };
 }
 
 /**
@@ -264,7 +307,9 @@ export class LensRenderer {
       'uRadii[0]',
       'uPupil[0]',
       'uLid[0]',
-      'uEnabled[0]'
+      'uEnabled[0]',
+      'uIrisLuma[0]',
+      'uAdaptive'
     ];
     for (const name of names) {
       this.uniforms[name] = gl.getUniformLocation(program, name);
@@ -338,7 +383,7 @@ export class LensRenderer {
     this.resize(width, height);
     if (this.backend === 'webgl' && this.gl && this.program) {
       try {
-        this.renderWebGL(source, eyes, lensTexture, options.calibration);
+        this.renderWebGL(source, eyes, lensTexture, options);
         return;
       } catch (err) {
         // Runtime GL failure: permanently downgrade for this session.
@@ -350,7 +395,7 @@ export class LensRenderer {
         if (this.onCanvasReplaced) this.onCanvasReplaced(this.canvas);
       }
     }
-    this.render2D(source, eyes, lensTexture, options.calibration);
+    this.render2D(source, eyes, lensTexture, options);
   }
 
   private teardownWebGL(): void {
@@ -377,8 +422,9 @@ export class LensRenderer {
     source: FrameSource,
     eyes: EyeGeometry[],
     lensTexture: LensTextureSource | null,
-    cal: LensCalibration
+    options: RenderOptions
   ): void {
+    const cal = options.calibration;
     const gl = this.gl;
     const program = this.program;
     if (!gl || !program || !this.sourceTexture || !this.lensTexture) return;
@@ -415,6 +461,8 @@ export class LensRenderer {
     gl.uniform1fv(u['uPupil[0]'], eye.pupil);
     gl.uniform2fv(u['uLid[0]'], eye.lid);
     gl.uniform1fv(u['uEnabled[0]'], eye.enabled);
+    gl.uniform1fv(u['uIrisLuma[0]'], eye.irisLuma);
+    gl.uniform1f(u['uAdaptive'], options.adaptiveIris === false ? 0 : 1);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
@@ -423,8 +471,10 @@ export class LensRenderer {
     source: FrameSource,
     eyes: EyeGeometry[],
     lensTexture: LensTextureSource | null,
-    cal: LensCalibration
+    options: RenderOptions
   ): void {
+    const cal = options.calibration;
+    const adaptive = options.adaptiveIris !== false;
     const ctx = this.ctx2d;
     if (!ctx) return;
     ctx.save();
@@ -439,6 +489,7 @@ export class LensRenderer {
       cal.blendMode === 'normal' ? 'source-over' : (cal.blendMode as GlobalCompositeOperation);
 
     for (const eye of eyes) {
+      const adapt = irisAdaptation(eye, adaptive);
       ctx.save();
       ctx.translate(eye.center.x, eye.center.y);
       ctx.rotate(eye.rotation);
@@ -459,8 +510,11 @@ export class LensRenderer {
       // The lens texture covers the [-1, 1] square around the limbus.
       // A radial gradient approximates the soft limbus edge inside the clip.
       ctx.save();
-      ctx.globalAlpha = Math.max(0, Math.min(1, cal.opacity));
+      ctx.globalAlpha = Math.max(0, Math.min(1, cal.opacity * adapt.coverGain));
       ctx.globalCompositeOperation = blend;
+      if (adapt.dark !== 0) {
+        ctx.filter = `brightness(${adapt.toneGain.toFixed(3)}) saturate(${adapt.satGain.toFixed(3)})`;
+      }
       ctx.drawImage(lensTexture, -1, -1, 2, 2);
       ctx.restore();
 

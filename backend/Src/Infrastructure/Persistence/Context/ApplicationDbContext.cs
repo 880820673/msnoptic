@@ -1,4 +1,5 @@
 ﻿using Domain.Entities.Identity;
+using Domain.Entities.LensCatalog;
 using Domain.Entities.Marketing;
 using Domain.Entities.Cms;
 using Domain.Entities.Order;
@@ -46,6 +47,13 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, string, Identi
     public DbSet<SiteSetting> SiteSetting => Set<SiteSetting>();
     public DbSet<HeroSlide> HeroSlide => Set<HeroSlide>();
 
+    //colored lens catalog
+    public DbSet<LensBrand> LensBrand => Set<LensBrand>();
+    public DbSet<LensCategory> LensCategory => Set<LensCategory>();
+    public DbSet<LensProduct> LensProduct => Set<LensProduct>();
+    public DbSet<LensAsset> LensAsset => Set<LensAsset>();
+    public DbSet<LensAuditLog> LensAuditLog => Set<LensAuditLog>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -63,5 +71,9 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, string, Identi
         modelBuilder.Entity<BrandPartnership>().HasQueryFilter(x => x.IsDelete == false);
         modelBuilder.Entity<SiteSetting>().HasQueryFilter(x => x.IsDelete == false);
         modelBuilder.Entity<HeroSlide>().HasQueryFilter(x => x.IsDelete == false);
+        modelBuilder.Entity<LensBrand>().HasQueryFilter(x => x.IsDelete == false);
+        modelBuilder.Entity<LensCategory>().HasQueryFilter(x => x.IsDelete == false);
+        modelBuilder.Entity<LensProduct>().HasQueryFilter(x => x.IsDelete == false);
+        modelBuilder.Entity<LensAsset>().HasQueryFilter(x => x.IsDelete == false);
     }
 }

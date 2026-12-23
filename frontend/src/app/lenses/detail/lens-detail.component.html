@@ -1,0 +1,164 @@
+<div class="page-shell ld-page">
+  <nav class="ld-crumbs" aria-label="مسیر صفحه">
+    <a routerLink="/lenses"><i class="fas fa-arrow-right"></i> کاتالوگ لنزهای رنگی</a>
+    @if (model) {
+      <span>/</span>
+      <span aria-current="page">{{ model.name }}</span>
+    }
+  </nav>
+
+  @if (loading) {
+    <div class="ld-skeleton" aria-busy="true" aria-label="در حال بارگذاری مشخصات لنز">
+      <div class="ld-sk-visual"></div>
+      <div class="ld-sk-info">
+        <div class="ld-sk-line w30"></div>
+        <div class="ld-sk-line w70 tall"></div>
+        <div class="ld-sk-line w50"></div>
+        <div class="ld-sk-line w90"></div>
+        <div class="ld-sk-line w80"></div>
+        <div class="ld-sk-line w60"></div>
+      </div>
+    </div>
+  } @else if (notFound) {
+    <div class="ld-state" role="alert">
+      <i class="fas fa-eye-slash"></i>
+      <strong>این مدل لنز پیدا نشد</strong>
+      <span>مدل مورد نظر حذف شده، هنوز منتشر نشده است یا نشانی آن درست نیست.</span>
+      <a routerLink="/lenses" class="ld-cta"><i class="fas fa-layer-group"></i> مشاهدهٔ همهٔ لنزهای رنگی</a>
+    </div>
+  } @else if (error) {
+    <div class="ld-state" role="alert">
+      <i class="fas fa-triangle-exclamation"></i>
+      <strong>مشخصات این مدل دریافت نشد</strong>
+      <span>{{ error }}</span>
+      <div class="ld-state-actions">
+        <button type="button" class="ld-cta" (click)="retry()"><i class="fas fa-rotate-right"></i> تلاش دوباره</button>
+        <a routerLink="/lenses" class="ld-btn"><i class="fas fa-layer-group"></i> بازگشت به کاتالوگ</a>
+      </div>
+    </div>
+  } @else if (model; as m) {
+    <article class="ld-card">
+      <div class="ld-visual-col">
+        <div class="ld-visual" [class.ld-visual-cover]="!!coverUrl" [attr.aria-label]="'نمای رنگی لنز ' + m.name">
+          @if (coverUrl) {
+            <img class="ld-cover" [src]="coverUrl" [alt]="'نمای لنز ' + m.name + ' روی چشم'" />
+          } @else {
+            <span class="ld-iris" [style.background]="swatchGradient(m.colorHex)"></span>
+            @if (textureUrl) {
+              <img class="ld-texture" [src]="textureUrl" [alt]="'بافت لنز ' + m.name" />
+            }
+          }
+          <span class="ld-visual-member">{{ m.brand.name }} · {{ m.category.name }}</span>
+          @if (m.isNew) {
+            <span class="ld-new">جدید</span>
+          }
+        </div>
+        <p class="ld-visual-note">
+          <i class="fas fa-circle-info"></i>
+          @if (coverUrl) {
+            این تصویر نمای تقریبی لنز روی چشم است و برای نمایش رنگ و طرح مدل آماده شده؛ رنگ واقعی به نور، رنگ عنبیه و نمایشگر بستگی دارد.
+          } @else {
+            این نمای رنگی از کد رنگ مدل ({{ m.colorHex }}) و بافت نمایشی ساخته شده است؛ رنگ چاپی واقعی ممکن است کمی متفاوت باشد.
+          }
+        </p>
+
+        @if (galleryAssets.length > 1) {
+          <div class="ld-gallery" aria-label="دارایی‌های تصویری این مدل">
+            @for (asset of galleryAssets; track asset.type) {
+              <figure class="ld-gallery-item">
+                <img [src]="asset.url" [alt]="asset.label + ' — ' + m.name" loading="lazy" />
+                <figcaption>{{ asset.label }}</figcaption>
+              </figure>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="ld-info-col">
+        <div class="ld-badges">
+          <span class="ld-badge">{{ m.category.name }}</span>
+          @if (m.isNew) {
+            <span class="ld-badge dark">جدید</span>
+          }
+          @if (m.modelCode) {
+            <span class="ld-badge" dir="ltr">{{ m.modelCode }}</span>
+          }
+        </div>
+
+        <h1>{{ m.name }}</h1>
+        <p class="ld-color-line">
+          <span class="ld-color-dot" [style.background]="m.colorHex"></span>
+          <span>{{ m.colorName }}</span>
+          @if (m.colorFamily) {
+            <span class="ld-color-family">· خانوادهٔ {{ m.colorFamily }}</span>
+          }
+        </p>
+        @if (m.description) {
+          <p class="ld-desc">{{ m.description }}</p>
+        }
+
+        <div class="ld-actions">
+          <a class="ld-cta" [routerLink]="['/lenses/try-on']" [queryParams]="{ model: m.slug }">
+            <i class="fas fa-wand-magic-sparkles"></i> تست مجازی با این لنز
+          </a>
+          <a class="ld-btn" routerLink="/lenses"><i class="fas fa-layer-group"></i> بازگشت به کاتالوگ</a>
+        </div>
+
+        <section class="ld-specs" aria-label="مشخصات ثبت‌شدهٔ مدل">
+          <h2>مشخصات مدل</h2>
+          <dl>
+            @for (row of specRows; track row.label) {
+              <div>
+                <dt>{{ row.label }}</dt>
+                <dd [dir]="row.ltr ? 'ltr' : null">{{ row.value }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+
+        <section class="ld-notices" aria-label="سلب مسئولیت و حریم خصوصی">
+          <p class="ld-disclaimer">
+            <i class="fas fa-circle-info"></i>
+            <span>
+              <b>فقط شبیه‌سازی بصری:</b> تست مجازی برای مشاهدهٔ تقریبی رنگ روی چهره است و رنگ واقعی به نور، رنگ عنبیه و نمایشگر بستگی دارد؛
+              نتیجه جایگزین معاینهٔ تخصصی، نسخهٔ پزشک یا تضمین تطابق پزشکی نیست. مشخصات این صفحه از کاتالوگ سازنده و پنل مدیریت آمده است.
+            </span>
+          </p>
+          <p class="ld-privacy">
+            <i class="fas fa-shield-halved"></i>
+            <span><b>حریم خصوصی:</b> عکس شما فقط روی دستگاه خودتان (مرورگر) پردازش می‌شود و بدون اجازهٔ شما ذخیره یا ارسال نمی‌شود.</span>
+          </p>
+        </section>
+      </div>
+    </article>
+
+    @if (similar.length) {
+      <section class="ld-similar" aria-label="مدل‌های دیگر این سری">
+        <div class="ld-similar-head">
+          <h2>مدل‌های دیگر سری {{ m.category.name }}</h2>
+          <a routerLink="/lenses" [queryParams]="{ category: m.category.slug }">دیدن همه <i class="fas fa-arrow-left"></i></a>
+        </div>
+        <div class="ld-similar-grid">
+          @for (item of similar; track item.id) {
+            <a class="ld-similar-card" [routerLink]="['/lenses', item.slug]">
+              <span class="ld-similar-visual" [class.has-cover]="!!imageOf(item)">
+                @if (imageOf(item); as cover) {
+                  <img class="ld-similar-cover" [src]="cover" [alt]="'نمای لنز ' + item.name + ' روی چشم'" loading="lazy" />
+                } @else {
+                  <span class="ld-similar-iris" [style.background]="swatchGradient(item.colorHex)"></span>
+                  @if (textureOf(item); as tex) {
+                    <img [src]="tex" [alt]="'بافت لنز ' + item.name" loading="lazy" />
+                  }
+                }
+              </span>
+              <span class="ld-similar-body">
+                <strong>{{ item.name }}</strong>
+                <small>{{ item.colorName }} · DIA {{ diaLabel(item) }}</small>
+              </span>
+            </a>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>

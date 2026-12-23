@@ -13,16 +13,21 @@ export class ErrorHandlingInterceptor implements HttpInterceptor {
       catchError((error: HttpErrorResponse) => {
         if (error) {
           const base = error.error;
-          switch (base.statusCode) {
+          const statusCode = base?.statusCode ?? error.status;
+          // Lens catalog endpoints (public detail + admin panel) render their own 404/error states.
+          const isLensCatalog = /\/lens-catalog(\/|$)/i.test(request.url || '');
+          switch (statusCode) {
             case 401:
               this.toast.error(base?.message);
               break;
             case 404:
-              this.router.navigateByUrl('/notFound');
-              this.toast.error(base?.message);
+              if (!isLensCatalog) {
+                this.router.navigateByUrl('/notFound');
+                this.toast.error(base?.message);
+              }
               break;
             case 500:
-              this.router.navigateByUrl('/serverError');
+              if (!isLensCatalog) this.router.navigateByUrl('/serverError');
               this.toast.error(base?.message);
               break;
             default:

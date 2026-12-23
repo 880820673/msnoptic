@@ -32,6 +32,33 @@ export interface LensCalibration {
   pupilSoftness: number;
 }
 
+export type CatalogCollection = 'pcon' | 'fuzzy';
+
+/** Product data transcribed from the Rainbow 2020 color-lens catalog (P-Con / Fuzzy pages). */
+export interface LensCatalogModel {
+  id: string;
+  /** Latin model name printed in the catalog (e.g. "Sole Hazel 3T"). */
+  name: string;
+  colorLabel: string;
+  /** Representative hex colour sampled from the catalog eye photo (used for picker swatch and procedural texture). */
+  swatch: string;
+  /** Number of tones (1T / 2T / 3T); null when the catalog does not suffix the model. */
+  tones: 1 | 2 | 3 | null;
+  /** Total diameter in mm, when stated on the model page. */
+  dia: number | null;
+  /** Base curve in mm, when stated on the model page. */
+  bc: number | null;
+  /** Sphere power range as printed on the model page. */
+  sph: string;
+  collection: CatalogCollection;
+  isNew?: boolean;
+  /** Optional catalog metadata filled when the model comes from the backend catalog API. */
+  categoryName?: string;
+  brandName?: string;
+  material?: string | null;
+  waterContent?: number | null;
+}
+
 export interface LensPreset {
   id: string;
   name: string;
@@ -39,6 +66,7 @@ export interface LensPreset {
   swatch: string;
   textureUrl: string;
   calibration: LensCalibration;
+  catalog?: LensCatalogModel;
 }
 
 export interface EyeGeometry {
@@ -69,6 +97,10 @@ export interface EyeGeometry {
   lowerLid: Vec2;
   innerCorner: Vec2;
   outerCorner: Vec2;
+  /** Estimated linear relative luminance (reflectance proxy, 0..1) of the natural iris. */
+  irisLuminance?: number;
+  /** Estimated mean linear RGB reflectance (0..1) of the natural iris. */
+  irisColor?: [number, number, number];
 }
 
 export interface QualityIssue {
@@ -114,6 +146,11 @@ export interface LensFrameAnalysis {
 export interface RenderOptions {
   calibration: LensCalibration;
   showDebug?: boolean;
+  /**
+   * When true (default), lens pigment coverage/brightness/saturation are adapted to the
+   * estimated natural iris reflectance of each eye (scientific iris-adaptive model).
+   */
+  adaptiveIris?: boolean;
 }
 
 export interface EyeEllipseDebug {

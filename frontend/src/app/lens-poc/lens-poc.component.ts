@@ -12,11 +12,15 @@ import {
   ViewChildren
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { LensEngine } from '../shared/lens-engine/lens-engine';
 import { LensRenderer } from '../shared/lens-engine/lens-renderer';
-import { BLEND_MODES, cloneCalibration, LENS_PRESETS } from '../shared/lens-engine/lens-presets';
+import { BLEND_MODES, cloneCalibration, DEFAULT_LENS_PRESET, LENS_PRESETS } from '../shared/lens-engine/lens-presets';
+import { RAINBOW_CATALOG } from '../shared/lens-engine/lens-catalog';
 import { DEFAULT_QUALITY_THRESHOLDS } from '../shared/lens-engine/quality-gate';
 import { BlendMode, EyeGeometry, LensCalibration, LensFrameAnalysis, LensPreset, QualityIssue } from '../shared/lens-engine/lens-types';
+import { faDigits, LensCatalogApiService } from '../shared/lens-catalog/lens-catalog.service';
 
 interface SampleItem {
   id: string;
@@ -35,6 +39,51 @@ type NumericCalibrationKey =
   | 'brightness'
   | 'pupilSoftness';
 
+interface SpecForm {
+  orderNo: string;
+  date: string;
+  brand: string;
+  productName: string;
+  sku: string;
+  targetMarket: string;
+  quantity: string;
+  replacement: string;
+  packType: string;
+  shelfLife: string;
+  material: string;
+  waterContent: string;
+  dkt: string;
+  modulus: string;
+  uvBlock: string;
+  baseCurve: string;
+  diameter: string;
+  centerThickness: string;
+  powerRange: string;
+  cylAxis: string;
+  addPower: string;
+  colorName: string;
+  colorRef: string;
+  colorTolerance: string;
+  tintType: string;
+  printedIrisDiameter: string;
+  pupilHole: string;
+  limbusWidth: string;
+  pigmentCoverage: string;
+  pigmentType: string;
+  encapsulation: string;
+  artworkRev: string;
+  printMethod: string;
+  sterilization: string;
+  standards: string;
+  docs: string;
+  goldenSample: string;
+  notes: string;
+}
+
+type SpecFormKey = keyof SpecForm;
+
+const SPEC_STORAGE_KEY = 'msn-optic-lens-spec-v1';
+
 interface UiMetrics {
   detectMs: number;
   geometryMs: number;
@@ -49,11 +98,15 @@ interface UiMetrics {
 type EngineState = 'idle' | 'loading' | 'ready' | 'error';
 type CameraState = 'off' | 'starting' | 'on' | 'error';
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] as string);
+}
+
 @Component({
   selector: 'app-lens-poc',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Default,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink],
   templateUrl: './lens-poc.component.html',
   styleUrls: ['./lens-poc.component.scss']
 })
@@ -102,20 +155,48 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   ];
 
-  readonly presets: LensPreset[] = LENS_PRESETS;
+  readonly rainbowCatalog = RAINBOW_CATALOG;
+  presets: LensPreset[] = LENS_PRESETS;
   readonly blendModes = BLEND_MODES;
   readonly minIrisRequiredPx = DEFAULT_QUALITY_THRESHOLDS.minIrisDiameterPx;
+  readonly faDigits = faDigits;
+
+  // Catalog source state
+  isPublicPage = false;
+  catalogSource: 'static' | 'api' = 'static';
+  catalogLoading = true;
+  catalogFallbackNote = '';
+  catalogCountLabel = '۲۴ مدل · Rainbow';
+  private catalogPromise: Promise<void> | null = null;
 
   // Selection / mode state
   selectedSampleId: string | null = null;
-  selectedPreset: LensPreset = LENS_PRESETS[0];
-  calibration: LensCalibration = cloneCalibration(LENS_PRESETS[0].calibration);
+  selectedPreset: LensPreset = DEFAULT_LENS_PRESET;
+  calibration: LensCalibration = cloneCalibration(DEFAULT_LENS_PRESET.calibration);
   showDebug = false;
+  showDebugOverlay = false;
+  adaptiveIris = true;
+  zoom = 1;
+  panX = 0;
+  panY = 0;
+  readonly zoomMax = 4;
+  panningZoom = false;
   splitPercent = 50;
   mode: 'photo' | 'live' = 'photo';
   readonly zoomLevels = [1, 2, 3, 4];
   eyeZoomLevel = 2;
   eyeZoomOpen = false;
+  samplePickerOpen = false;
+  specSheetOpen = false;
+  specPrintError = '';
+  specForm: SpecForm = this.defaultSpecForm();
+  readonly replacementOptions = ['روزانه', 'ماهانه', 'فصلی', 'سالانه'];
+  readonly packOptions = ['بلیستر ۲ عددی', 'بلیستر ۶ عددی', 'بلیستر ۳۰ عددی', 'ویال'];
+  readonly tintOptions = ['پوشاننده (Opaque)', 'تقویتی (Enhancement)', 'حلقه‌ای (Circle)'];
+  readonly pigmentOptions = ['اکسید آهن', 'تیتانیوم دی‌اکسید (TiO₂)', 'پیگمنت آلی', 'ترکیبی'];
+  readonly encapsulationOptions = ['کپسوله‌شده (Sandwich)', 'چاپ سطحی (Surface print)'];
+  readonly sterilizationOptions = ['حرارت مرطوب (Autoclave)', 'اشعهٔ گاما (Gamma)', 'اتیلن‌اکساید (EtO)'];
+  techTab: 'calibration' | 'quality' | 'perf' = 'calibration';
 
   // Photo state
   hasPhoto = false;
@@ -166,11 +247,21 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
   private fpsSmoothed = 0;
   private resizeObserver: ResizeObserver | null = null;
   private draggingSplit = false;
+  private panStart = { x: 0, y: 0, panX: 0, panY: 0 };
 
-  constructor(private readonly zone: NgZone) {}
+  constructor(
+    private readonly zone: NgZone,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
+    private readonly lensCatalogApi: LensCatalogApiService
+  ) {}
 
   ngOnInit(): void {
+    const routeData = this.route.snapshot.data || {};
+    this.isPublicPage = routeData['publicTryOn'] === true || this.router.url.split('?')[0].startsWith('/lenses/try-on');
     this.engineState = this.engine.initialized ? 'ready' : 'idle';
+    this.loadSpecForm();
+    this.catalogPromise = this.loadCatalog();
   }
 
   ngAfterViewInit(): void {
@@ -182,7 +273,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
 
     if (typeof ResizeObserver !== 'undefined' && this.compareBox) {
       this.resizeObserver = new ResizeObserver(() => {
-        if (this.showDebug) this.drawDebugOverlay();
+        if (this.showDebugOverlay) this.drawDebugOverlay();
         this.drawEyeZooms();
       });
       this.resizeObserver.observe(this.compareBox.nativeElement);
@@ -213,7 +304,8 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
 
   @HostListener('window:resize')
   onWindowResize(): void {
-    if (this.showDebug) this.drawDebugOverlay();
+    if (this.showDebugOverlay) this.drawDebugOverlay();
+    this.clampStagePan();
     this.drawEyeZooms();
   }
 
@@ -221,6 +313,15 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
 
   get quality() {
     return this.currentAnalysis ? this.currentAnalysis.quality : null;
+  }
+
+  get stageTransform(): string {
+    if (this.zoom === 1 && this.panX === 0 && this.panY === 0) return 'none';
+    return `translate(${this.panX}px, ${this.panY}px) scale(${this.zoom})`;
+  }
+
+  get zoomPercent(): number {
+    return Math.round(this.zoom * 100);
   }
 
   get stageStyle(): { [key: string]: string } {
@@ -293,14 +394,25 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
   // ---------------------------------------------------------------- init
 
   private async initialize(): Promise<void> {
+    if (this.catalogPromise) await this.catalogPromise;
+    if (this.destroyed) return;
     try {
-      const img = await this.loadTexture(this.selectedPreset.textureUrl);
-      if (this.destroyed) return;
-      this.textureImage = img;
-      this.textureReady = true;
+      if (this.selectedPreset.textureUrl) {
+        const img = await this.loadTexture(this.selectedPreset.textureUrl);
+        if (this.destroyed) return;
+        this.textureImage = img;
+        this.textureReady = true;
+      } else {
+        this.textureImage = null;
+        this.textureReady = false;
+      }
       this.renderCurrent();
     } catch {
-      if (!this.destroyed) this.photoError = 'بارگذاری بافت لنز ناموفق بود.';
+      if (!this.destroyed) {
+        this.textureImage = null;
+        this.textureReady = false;
+        this.photoError = 'بارگذاری بافت لنز ناموفق بود.';
+      }
     }
     if (this.destroyed) return;
     this.selectSample(this.samples[0]);
@@ -334,6 +446,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
 
   selectSample(sample: SampleItem): void {
     this.stopCamera();
+    this.resetStageZoom();
     this.selectedSampleId = sample.id;
     this.photoName = sample.name;
     this.photoError = '';
@@ -362,6 +475,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     this.stopCamera();
+    this.resetStageZoom();
     this.selectedSampleId = null;
     this.photoName = file.name;
     this.photoError = '';
@@ -466,22 +580,105 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
 
   // ---------------------------------------------------------------- lens presets & calibration
 
+  private async loadCatalog(): Promise<void> {
+    const requested = (this.route.snapshot.queryParamMap.get('model') || '').trim().toLowerCase();
+    this.catalogLoading = true;
+    try {
+      const response = await firstValueFrom(this.lensCatalogApi.getModels());
+      const items = response && Array.isArray(response.items) ? response.items : [];
+      if (!items.length) throw new Error('empty-catalog');
+      const mapped = items.map((dto) => this.lensCatalogApi.toPreset(dto));
+      if (this.destroyed) return;
+      const requestedPreset = requested ? this.findPreset(mapped, requested) : null;
+      const chosen = requestedPreset || this.findPreset(mapped, DEFAULT_LENS_PRESET.id) || mapped[0];
+      this.presets = mapped;
+      this.catalogSource = 'api';
+      this.catalogFallbackNote = '';
+      const brandName = items[0].brand?.name || RAINBOW_CATALOG.brand;
+      this.catalogCountLabel = `${faDigits(mapped.length)} مدل · ${brandName}`;
+      if (requested && !requestedPreset) {
+        this.catalogFallbackNote = `مدل درخواستی «${requested}» در کاتالوگ منتشرشده پیدا نشد؛ مدل «${chosen.name}» نمایش داده می‌شود.`;
+      }
+      this.selectedPreset = chosen;
+      this.calibration = cloneCalibration(chosen.calibration);
+    } catch {
+      if (this.destroyed) return;
+      const fallback = requested ? this.findPreset(LENS_PRESETS, requested) : null;
+      const chosen = fallback || DEFAULT_LENS_PRESET;
+      this.presets = LENS_PRESETS;
+      this.catalogSource = 'static';
+      this.catalogCountLabel = `${faDigits(LENS_PRESETS.length)} مدل · Rainbow`;
+      this.catalogFallbackNote =
+        'کاتالوگ آنلاین در دسترس نبود؛ مدل‌ها از فهرست محلی نمایش داده می‌شوند و ممکن است آخرین تغییرات پنل مدیریت را نداشته باشند.';
+      if (requested && !fallback) {
+        this.catalogFallbackNote += ` مدل درخواستی «${requested}» پیدا نشد.`;
+      }
+      this.selectedPreset = chosen;
+      this.calibration = cloneCalibration(chosen.calibration);
+    } finally {
+      this.catalogLoading = false;
+    }
+  }
+
+  private findPreset(list: LensPreset[], idOrSlug: string): LensPreset | null {
+    const key = (idOrSlug || '').trim().toLowerCase();
+    if (!key) return null;
+    return list.find((preset) => preset.id.toLowerCase() === key) || null;
+  }
+
   selectPreset(preset: LensPreset): void {
     this.selectedPreset = preset;
     this.calibration = cloneCalibration(preset.calibration);
+    if (this.isPublicPage) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { model: preset.id },
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      });
+    }
     void this.applyPresetTexture(preset);
   }
 
   private async applyPresetTexture(preset: LensPreset): Promise<void> {
     try {
+      if (!preset.textureUrl) {
+        if (this.destroyed || this.selectedPreset.id !== preset.id) return;
+        this.textureImage = null;
+        this.textureReady = false;
+        this.renderCurrent();
+        return;
+      }
       const img = await this.loadTexture(preset.textureUrl);
       if (this.destroyed || this.selectedPreset.id !== preset.id) return;
       this.textureImage = img;
       this.textureReady = true;
       this.renderCurrent();
     } catch {
+      if (this.destroyed || this.selectedPreset.id !== preset.id) return;
+      this.textureImage = null;
+      this.textureReady = false;
+      this.renderCurrent();
       this.photoError = 'بارگذاری بافت لنز ناموفق بود.';
     }
+  }
+
+  get modelBrandName(): string {
+    return this.selectedPreset.catalog?.brandName || RAINBOW_CATALOG.brand;
+  }
+
+  get modelCategoryName(): string {
+    const m = this.selectedPreset.catalog;
+    return m?.categoryName || (m?.collection === 'fuzzy' ? 'Fuzzy' : RAINBOW_CATALOG.series);
+  }
+
+  get modelMaterial(): string {
+    return this.selectedPreset.catalog?.material || RAINBOW_CATALOG.material;
+  }
+
+  get modelWaterPercent(): string {
+    const water = this.selectedPreset.catalog?.waterContent;
+    return `${faDigits(water != null ? water : RAINBOW_CATALOG.waterContent)}٪`;
   }
 
   private loadTexture(url: string): Promise<HTMLImageElement> {
@@ -537,7 +734,42 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
 
   toggleDebug(): void {
     this.showDebug = !this.showDebug;
+    if (!this.showDebug) this.showDebugOverlay = false;
     this.drawDebugOverlay();
+  }
+
+  setAdaptiveIris(ev: Event): void {
+    this.adaptiveIris = (ev.target as HTMLInputElement).checked;
+    if (this.mode === 'live') {
+      this.renderCurrent(true);
+      return;
+    }
+    this.renderCurrent();
+  }
+
+  irisToneLabel(eye: EyeGeometry): string {
+    const l = eye.irisLuminance;
+    if (typeof l !== 'number' || !Number.isFinite(l)) return 'نامشخص';
+    if (l < 0.05) return 'تیره';
+    if (l < 0.11) return 'قهوه‌ای';
+    if (l < 0.2) return 'فندقی';
+    if (l < 0.32) return 'روشن';
+    return 'خیلی روشن';
+  }
+
+  irisLuminanceText(eye: EyeGeometry): string {
+    const l = eye.irisLuminance;
+    if (typeof l !== 'number' || !Number.isFinite(l)) return '—';
+    return `${(l * 100).toFixed(1)}٪`;
+  }
+
+  toggleDebugOverlay(ev?: Event): void {
+    this.showDebugOverlay = ev ? (ev.target as HTMLInputElement).checked : !this.showDebugOverlay;
+    this.drawDebugOverlay();
+  }
+
+  setTechTab(tab: 'calibration' | 'quality' | 'perf'): void {
+    this.techTab = tab;
   }
 
   setEyeZoom(level: number): void {
@@ -554,9 +786,43 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
     this.eyeZoomOpen = false;
   }
 
+  openSamplePicker(): void {
+    this.samplePickerOpen = true;
+  }
+
+  closeSamplePicker(): void {
+    this.samplePickerOpen = false;
+  }
+
+  chooseSample(sample: SampleItem): void {
+    this.samplePickerOpen = false;
+    this.selectSample(sample);
+  }
+
+  uploadFromPicker(): void {
+    this.samplePickerOpen = false;
+    this.openFilePicker();
+  }
+
+  toggleCamera(): void {
+    if (this.mode === 'live') {
+      this.stopCamera();
+    } else if (this.cameraState !== 'starting') {
+      void this.startCamera();
+    }
+  }
+
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
-    if (this.eyeZoomOpen) this.closeEyeZoom();
+    if (this.specSheetOpen) {
+      this.closeSpecSheet();
+    } else if (this.eyeZoomOpen) {
+      this.closeEyeZoom();
+    } else if (this.samplePickerOpen) {
+      this.closeSamplePicker();
+    } else if (this.showDebug) {
+      this.toggleDebug();
+    }
   }
 
   onSplitInput(ev: Event): void {
@@ -587,7 +853,8 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
       if (!video || video.readyState < 2 || !video.videoWidth) return;
       renderer.render(video, video.videoWidth, video.videoHeight, this.currentAnalysis ? this.currentAnalysis.eyes : [], this.textureImage, {
         calibration: this.calibration,
-        showDebug: this.showDebug
+        showDebug: this.showDebugOverlay,
+        adaptiveIris: this.adaptiveIris
       });
       this.drawDebugOverlay();
       return;
@@ -600,7 +867,8 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
     const eyes = this.currentAnalysis ? this.currentAnalysis.eyes : [];
     renderer.render(this.sourceImage, this.sourceImage.naturalWidth, this.sourceImage.naturalHeight, eyes, this.textureImage, {
       calibration: this.calibration,
-      showDebug: this.showDebug
+      showDebug: this.showDebugOverlay,
+      adaptiveIris: this.adaptiveIris
     });
     this.drawDebugOverlay();
     this.drawEyeZooms();
@@ -658,6 +926,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
         return;
       }
       this.cameraStream = stream;
+      this.resetStageZoom();
       this.mode = 'live';
       this.currentAnalysis = null;
       this.metrics = { ...this.metrics, fps: 0, frameCount: 0 };
@@ -682,7 +951,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
       this.scheduleLiveTick(0);
     } catch (err) {
       if (token !== this.cameraToken || this.destroyed) return;
-      const name = err instanceof Error ? err.message : '';
+      const name = err instanceof Error ? (err.name && err.name !== 'Error' ? err.name : err.message) : '';
       if (name === 'insecure-context') {
         this.cameraError = 'دسترسی به دوربین فقط روی HTTPS یا localhost امکان‌پذیر است.';
       } else if (name === 'NotAllowedError' || name === 'SecurityError') {
@@ -734,6 +1003,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     this.liveBusy = false;
     this.stopStream();
+    this.resetStageZoom();
     const video = this.videoEl ? this.videoEl.nativeElement : null;
     if (video) video.srcObject = null;
     if (!wasLive && silent) return;
@@ -870,7 +1140,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!ctx) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
-    if (!this.showDebug) return;
+    if (!this.showDebugOverlay) return;
 
     const frame = this.currentFrameSize();
     if (!frame.width || !frame.height) return;
@@ -1011,8 +1281,84 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
 
   // ---------------------------------------------------------------- before/after slider
 
+  // ---------------------------------------------------------------- image zoom & pan
+
+  setStageZoom(next: number, anchorClientX?: number, anchorClientY?: number): void {
+    if (this.mode !== 'photo' || !this.hasPhoto) return;
+    const z = Math.min(this.zoomMax, Math.max(1, next));
+    if (z === this.zoom) return;
+    const box = this.compareBox ? this.compareBox.nativeElement : null;
+    let ax = 0;
+    let ay = 0;
+    if (box && anchorClientX !== undefined && anchorClientY !== undefined) {
+      const rect = box.getBoundingClientRect();
+      ax = anchorClientX - (rect.left + rect.width / 2);
+      ay = anchorClientY - (rect.top + rect.height / 2);
+    }
+    const k = z / this.zoom;
+    this.panX = ax - (ax - this.panX) * k;
+    this.panY = ay - (ay - this.panY) * k;
+    this.zoom = z;
+    if (z === 1) {
+      this.panX = 0;
+      this.panY = 0;
+      this.panningZoom = false;
+    }
+    this.clampStagePan();
+  }
+
+  zoomInStage(): void {
+    this.setStageZoom(this.zoom * 1.25);
+  }
+
+  zoomOutStage(): void {
+    this.setStageZoom(this.zoom / 1.25);
+  }
+
+  resetStageZoom(): void {
+    this.zoom = 1;
+    this.panX = 0;
+    this.panY = 0;
+    this.panningZoom = false;
+  }
+
+  onStageWheel(ev: WheelEvent): void {
+    if (this.mode !== 'photo' || !this.hasPhoto || ev.ctrlKey) return;
+    ev.preventDefault();
+    const factor = ev.deltaY < 0 ? 1.15 : 1 / 1.15;
+    this.setStageZoom(this.zoom * factor, ev.clientX, ev.clientY);
+  }
+
+  onStageDoubleClick(ev: MouseEvent): void {
+    if (this.mode !== 'photo' || !this.hasPhoto) return;
+    if (this.zoom > 1) {
+      this.resetStageZoom();
+      return;
+    }
+    this.setStageZoom(2, ev.clientX, ev.clientY);
+  }
+
+  private clampStagePan(): void {
+    const box = this.compareBox ? this.compareBox.nativeElement : null;
+    if (!box) return;
+    const rect = box.getBoundingClientRect();
+    const maxX = ((this.zoom - 1) * rect.width) / 2;
+    const maxY = ((this.zoom - 1) * rect.height) / 2;
+    this.panX = Math.min(maxX, Math.max(-maxX, this.panX));
+    this.panY = Math.min(maxY, Math.max(-maxY, this.panY));
+  }
+
   onStagePointerDown(ev: PointerEvent): void {
     if (this.mode !== 'photo' || !this.hasPhoto) return;
+    if (this.zoom > 1) {
+      this.panningZoom = true;
+      this.panStart = { x: ev.clientX, y: ev.clientY, panX: this.panX, panY: this.panY };
+      window.addEventListener('pointermove', this.onSplitPointerMove);
+      window.addEventListener('pointerup', this.onSplitPointerUp);
+      window.addEventListener('pointercancel', this.onSplitPointerUp);
+      ev.preventDefault();
+      return;
+    }
     this.draggingSplit = true;
     this.updateSplitFromEvent(ev);
     window.addEventListener('pointermove', this.onSplitPointerMove);
@@ -1022,6 +1368,12 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private readonly onSplitPointerMove = (ev: PointerEvent): void => {
+    if (this.panningZoom) {
+      this.panX = this.panStart.panX + (ev.clientX - this.panStart.x);
+      this.panY = this.panStart.panY + (ev.clientY - this.panStart.y);
+      this.clampStagePan();
+      return;
+    }
     if (this.draggingSplit) this.updateSplitFromEvent(ev);
   };
 
@@ -1031,6 +1383,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private stopSplitDrag(): void {
     this.draggingSplit = false;
+    this.panningZoom = false;
     window.removeEventListener('pointermove', this.onSplitPointerMove);
     window.removeEventListener('pointerup', this.onSplitPointerUp);
     window.removeEventListener('pointercancel', this.onSplitPointerUp);
@@ -1046,6 +1399,363 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
     this.drawEyeZooms();
   }
 
+  // ---------------------------------------------------------------- manufacturer spec sheet
+
+  private todayIso(): string {
+    const d = new Date();
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  private defaultSpecForm(): SpecForm {
+    return {
+      orderNo: '',
+      date: this.todayIso(),
+      brand: '',
+      productName: '',
+      sku: '',
+      targetMarket: '',
+      quantity: '',
+      replacement: 'ماهانه',
+      packType: 'بلیستر ۲ عددی',
+      shelfLife: '۳ سال',
+      material: '',
+      waterContent: '',
+      dkt: '',
+      modulus: '',
+      uvBlock: '',
+      baseCurve: '',
+      diameter: '',
+      centerThickness: '',
+      powerRange: '',
+      cylAxis: '',
+      addPower: '',
+      colorName: '',
+      colorRef: '',
+      colorTolerance: 'ΔE ≤ 1.5',
+      tintType: 'پوشاننده (Opaque)',
+      printedIrisDiameter: '',
+      pupilHole: '',
+      limbusWidth: '',
+      pigmentCoverage: '',
+      pigmentType: 'اکسید آهن',
+      encapsulation: 'کپسوله‌شده (Sandwich)',
+      artworkRev: '',
+      printMethod: '',
+      sterilization: 'حرارت مرطوب (Autoclave)',
+      standards: 'ISO 18369-1/-2/-3/-4 · ISO 11978 · ISO 13485 · ISO 14971 · ISO 10993 · ISO 11607',
+      docs: 'گواهی ISO 13485 · گزارش تست ابعاد/توان/درصد آب هر بچ · ISO 10993 · CE (MDR 2017/745) یا FDA 510(k) یا ثبت IMED طبق بازار هدف',
+      goldenSample: 'پیش از تولید انبوه، نمونهٔ فیزیکی (Golden Sample) به تأیید خریدار برسد',
+      notes: ''
+    };
+  }
+
+  private loadSpecForm(): void {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SPEC_STORAGE_KEY) : null;
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<SpecForm> | null;
+      if (!parsed || typeof parsed !== 'object') return;
+      const merged = this.defaultSpecForm();
+      for (const key of Object.keys(merged) as SpecFormKey[]) {
+        const value = parsed[key];
+        if (typeof value === 'string') merged[key] = value;
+      }
+      this.specForm = merged;
+    } catch {
+      // Corrupt or unavailable storage: keep defaults.
+    }
+  }
+
+  private persistSpecForm(): void {
+    try {
+      localStorage.setItem(SPEC_STORAGE_KEY, JSON.stringify(this.specForm));
+    } catch {
+      // Storage may be unavailable (private mode / quota); the form still works in memory.
+    }
+  }
+
+  openSpecSheet(): void {
+    this.specPrintError = '';
+    this.specSheetOpen = true;
+  }
+
+  closeSpecSheet(): void {
+    this.specSheetOpen = false;
+  }
+
+  setSpecField(key: SpecFormKey, ev: Event): void {
+    const target = ev.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+    this.specForm[key] = target.value;
+    this.persistSpecForm();
+  }
+
+  applyCatalogToSpec(): void {
+    const m = this.selectedPreset.catalog;
+    if (!m) return;
+    const c = RAINBOW_CATALOG;
+    const currentName = this.specForm.productName.trim();
+    const autoName = !currentName || this.presets.some((p) => p.catalog && `${p.catalog.name} — ${p.catalog.colorLabel}` === currentName);
+    this.specForm = {
+      ...this.specForm,
+      brand: `${m.brandName || c.brand} — ${c.manufacturer}`,
+      productName: autoName ? `${m.name} — ${m.colorLabel}` : currentName,
+      colorName: `${m.name} — ${m.colorLabel}`,
+      material: m.material || c.material,
+      waterContent: m.waterContent != null ? String(m.waterContent) : String(c.waterContent),
+      baseCurve: String(m.bc ?? c.baseCurve),
+      diameter: m.dia != null ? String(m.dia) : this.specForm.diameter,
+      powerRange: m.sph === 'در کاتالوگ درج نشده' ? this.specForm.powerRange : m.sph,
+      standards: `ISO 18369-1/-2/-3/-4 · ISO 11978 · ISO 13485 · ISO 14971 · ISO 10993 · ISO 11607 · ${c.certifications.join(' · ')} (سازنده: ${c.manufacturer})`,
+      docs: `گواهی ISO 13485 · ${c.certifications.join(' · ')} · گزارش تست ابعاد/توان/درصد آب هر بچ · ISO 10993 · کاتالوگ Rainbow ${c.edition} (${c.website}) · نمونهٔ فیزیکی تأییدشده`,
+      notes: this.specForm.notes.trim() || `مشخصات ثابت از کاتالوگ ${c.brand} ${c.edition} — ${m.categoryName || c.series}؛ سازنده ${c.manufacturer} (${c.country}).`
+    };
+    this.persistSpecForm();
+  }
+
+  resetSpecForm(): void {
+    this.specForm = this.defaultSpecForm();
+    this.specPrintError = '';
+    this.persistSpecForm();
+  }
+
+  get specBlendLabel(): string {
+    const found = BLEND_MODES.find((b) => b.id === this.calibration.blendMode);
+    return found ? found.label : this.calibration.blendMode;
+  }
+
+  get specCoverageRange(): string {
+    const eyes = this.eyeZoomEyes;
+    if (!eyes.length) return `${Math.min(100, Math.round(this.calibration.opacity * 100))}٪`;
+    const values = eyes.map((eye) => {
+      const rho = Math.min(0.8, Math.max(0.015, typeof eye.irisLuminance === 'number' ? eye.irisLuminance : 0.16));
+      const dark = this.adaptiveIris ? Math.min(1, Math.max(-0.85, (0.16 - rho) / 0.16)) : 0;
+      const gain = 1 + 0.26 * dark;
+      return Math.min(100, Math.max(0, Math.round(this.calibration.opacity * gain * 100)));
+    });
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    return lo === hi ? `${lo}٪` : `${lo}٪ تا ${hi}٪`;
+  }
+
+  private specSnapshotRows(): Array<{ label: string; value: string }> {
+    const c = this.calibration;
+    const m = this.selectedPreset.catalog;
+    const rows: Array<{ label: string; value: string }> = [
+      {
+        label: 'مدل کاتالوگ Rainbow (منبع رنگ/مدل)',
+        value: m
+          ? `${m.name} — ${m.colorLabel} · ${m.tones ? `${m.tones}T` : 'تک‌رنگ/بدون پسوند'} · DIA ${m.dia != null ? `${m.dia} mm` : '—'} · BC ${m.bc != null ? `${m.bc} mm` : '—'} · SPH ${m.sph}`
+          : '—'
+      },
+      { label: 'رنگ/پریست انتخاب‌شده در رندر', value: `${this.selectedPreset.name} — ${this.selectedPreset.colorLabel} (${this.selectedPreset.swatch})` },
+      { label: 'شدت رنگ لنز (opacity)', value: c.opacity.toFixed(2) },
+      { label: 'حالت ترکیب رنگ', value: this.specBlendLabel },
+      { label: 'حلقهٔ لیمبال', value: `شدت ${c.limbusStrength.toFixed(2)} · رنگ ${this.limbusColorHex} · نرمی ${c.limbusFeather.toFixed(3)}` },
+      { label: 'حفظ بازتاب‌های طبیعی چشم', value: c.highlightPreserve.toFixed(2) },
+      { label: 'اشباع / روشنایی رنگ لنز', value: `${c.saturation.toFixed(2)} / ${c.brightness.toFixed(2)}` },
+      { label: 'نرمی مرز مردمک', value: c.pupilSoftness.toFixed(3) },
+      { label: 'تطبیق علمی با عنبیه', value: this.adaptiveIris ? 'روشن' : 'خاموش' }
+    ];
+    for (const eye of this.eyeZoomEyes) {
+      const side = eye.side === 'image-left' ? 'چپ تصویر' : 'راست تصویر';
+      rows.push({
+        label: `بازتاب عنبیهٔ طبیعی (${side})`,
+        value: `${this.irisToneLabel(eye)} · ${this.irisLuminanceText(eye)}`
+      });
+    }
+    rows.push({ label: 'پوشش مؤثر تخمینی رنگ لنز', value: this.specCoverageRange });
+    return rows;
+  }
+
+  private buildSpecSheetHtml(): string {
+    const f = this.specForm;
+    const row = (label: string, value: string): string =>
+      value.trim() ? `<tr><th>${label}</th><td>${escapeHtml(value.trim())}</td></tr>` : '';
+    const rowLtr = (label: string, value: string): string =>
+      value.trim() ? `<tr><th>${label}</th><td><span dir="ltr">${escapeHtml(value.trim())}</span></td></tr>` : '';
+    const section = (title: string, rows: string): string =>
+      rows ? `<section><h2>${title}</h2><table><tbody>${rows}</tbody></table></section>` : '';
+
+    const m = this.selectedPreset.catalog;
+    const catalogBrand = m?.brandName || RAINBOW_CATALOG.brand;
+    const catalogSeries = m?.categoryName || RAINBOW_CATALOG.series;
+    const catalogMaterial = m?.material || RAINBOW_CATALOG.material;
+    const catalogWater = m?.waterContent != null ? m.waterContent : RAINBOW_CATALOG.waterContent;
+    const sCatalog = m
+      ? `<section><h2>۰. مرجع محصول در کاتالوگ سازنده (${escapeHtml(catalogBrand)} ${escapeHtml(RAINBOW_CATALOG.edition)} — ${escapeHtml(catalogSeries)})</h2><table><tbody>` +
+        row('سازنده', `${RAINBOW_CATALOG.manufacturer} (${RAINBOW_CATALOG.country}) · ${RAINBOW_CATALOG.website}`) +
+        row('مدل کاتالوگ', `${m.name} — ${m.colorLabel}`) +
+        row('تعداد تن / مجموعه', `${m.tones ? `${m.tones}T (${m.tones === 1 ? 'تک‌رنگ' : m.tones === 2 ? 'دورنگ' : 'سه‌رنگ'})` : 'بدون پسوند T در کاتالوگ'} · ${escapeHtml(m.categoryName || (m.collection === 'fuzzy' ? 'Fuzzy (صفحات جدید)' : 'P-Con Series'))}`) +
+        (m.dia != null && m.bc != null
+          ? rowLtr('قطر کل DIA / خمیدگی پایه BC', `${m.dia} mm / ${m.bc} mm`)
+          : row('قطر کل DIA / خمیدگی پایه BC', `${m.dia != null ? `${m.dia} mm` : 'در کاتالوگ درج نشده'} / ${m.bc != null ? `${m.bc} mm` : 'در کاتالوگ درج نشده'}`)) +
+        rowLtr('بازهٔ توان SPH', m.sph) +
+        rowLtr('ماده / درصد آب', `${catalogMaterial} / ${catalogWater}٪`) +
+        row('گواهی‌های سازنده', RAINBOW_CATALOG.certifications.join(' · ')) +
+        `</tbody></table></section>`
+      : '';
+    const s1 = section(
+      '۱. سفارش و شناسهٔ محصول',
+      row('شمارهٔ سفارش / PO', f.orderNo) +
+        row('تاریخ', f.date) +
+        row('برند / خریدار', f.brand) +
+        row('نام محصول', f.productName) +
+        row('کد SKU', f.sku) +
+        row('بازار هدف', f.targetMarket) +
+        row('تعداد سفارش', f.quantity) +
+        row('دورهٔ تعویض', f.replacement) +
+        row('بسته‌بندی', f.packType) +
+        row('عمر مفید', f.shelfLife)
+    );
+    const s2 = section(
+      '۲. مواد و مشخصات چشم‌پزشکی',
+      row('جنس ماده', f.material) +
+        row('درصد آب', f.waterContent ? `${f.waterContent}٪` : '') +
+        row('Dk/t', f.dkt) +
+        row('مدول الاستیسیته (MPa)', f.modulus) +
+        row('فیلتر UV', f.uvBlock) +
+        row('شعاع خمیدگی پایه BC (mm)', f.baseCurve) +
+        row('قطر کل DIA (mm)', f.diameter) +
+        row('ضخامت مرکز (mm)', f.centerThickness) +
+        row('بازهٔ توان SPH', f.powerRange) +
+        row('CYL / AXIS', f.cylAxis) +
+        row('ADD (برای چندکانونه)', f.addPower)
+    );
+    const s3 = section(
+      '۳. رنگ، طرح و چاپ',
+      row('نام / کد رنگ', f.colorName) +
+        row('مرجع رنگ (CIELAB / Pantone)', f.colorRef) +
+        row('تلورانس رنگ', f.colorTolerance) +
+        row('نوع تینت', f.tintType) +
+        row('قطر چاپی عنبیه (mm)', f.printedIrisDiameter) +
+        row('قطر سوراخ مردمک (mm)', f.pupilHole) +
+        row('پهنای حلقهٔ لیمبال (mm)', f.limbusWidth) +
+        row('درصد پوشش پیگمنت', f.pigmentCoverage ? `${f.pigmentCoverage}٪` : '') +
+        row('نوع پیگمنت', f.pigmentType) +
+        row('کپسوله‌سازی پیگمنت', f.encapsulation) +
+        row('نسخهٔ فایل آرت‌ورک', f.artworkRev) +
+        row('روش چاپ', f.printMethod)
+    );
+    const s4 = section(
+      '۴. کیفیت، بسته‌بندی و انطباق',
+      row('روش استریلیزاسیون', f.sterilization) +
+        row('استانداردهای مرجع', f.standards) +
+        row('مدارک موردنیاز', f.docs) +
+        row('نمونهٔ تأییدشده', f.goldenSample) +
+        row('یادداشت', f.notes)
+    );
+
+    const snapshotRows = this.specSnapshotRows()
+      .map((r) => `<tr><th>${r.label}</th><td>${escapeHtml(r.value)}</td></tr>`)
+      .join('');
+    const title = f.productName.trim() || `${this.selectedPreset.name} — ${this.selectedPreset.colorLabel}`;
+    const poLabel = f.orderNo.trim() ? `PO: ${escapeHtml(f.orderNo.trim())}` : 'پیش‌نویس';
+    const swatch = escapeHtml(this.selectedPreset.swatch);
+
+    return `<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>برگهٔ مشخصات محصول — ${escapeHtml(title)}</title>
+<style>
+  @page { size: A4; margin: 14mm 13mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: Tahoma, "Segoe UI", Arial, sans-serif; color: #1c1917; font-size: 11.5px; line-height: 1.8; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sheet { max-width: 820px; margin: 0 auto; padding: 22px 24px 30px; }
+  .doc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; border-bottom: 2px solid #1c1917; padding-bottom: 10px; margin-bottom: 16px; }
+  .doc-head h1 { margin: 0 0 2px; font-size: 17px; font-weight: 700; }
+  .doc-head .sub { font-size: 10.5px; color: #57534e; }
+  .doc-meta { text-align: left; font-size: 10.5px; color: #57534e; white-space: nowrap; }
+  .doc-meta b { color: #1c1917; }
+  .product-line { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; }
+  .swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #d6d3d1; flex: 0 0 auto; }
+  section { margin: 0 0 14px; break-inside: avoid; }
+  h2 { font-size: 12px; font-weight: 700; margin: 0 0 6px; padding: 5px 9px; background: #f4efe7; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #d6d3d1; padding: 5px 8px; vertical-align: top; text-align: right; font-weight: 400; }
+  th { width: 34%; background: #faf8f4; color: #57534e; font-weight: 600; }
+  td { word-break: break-word; }
+  .appendix { margin-top: 18px; padding-top: 10px; border-top: 1px dashed #a8a29e; }
+  .appendix h2 { background: #efeae1; }
+  .note { font-size: 10px; color: #57534e; margin: 8px 0 0; }
+  .sign { display: flex; justify-content: space-between; gap: 24px; margin-top: 26px; font-size: 10.5px; color: #57534e; }
+  .sign div { flex: 1; border-top: 1px solid #a8a29e; padding-top: 5px; }
+  @media print { .sheet { padding: 0; max-width: none; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="doc-head">
+    <div>
+      <h1>برگهٔ مشخصات محصول لنز تماسی رنگی — سفارش به سازنده (OEM)</h1>
+      <div class="sub">فرم پیش‌نویس سفارش · مرجع استانداردها: ISO 18369 · ISO 11978 · ISO 13485</div>
+    </div>
+    <div class="doc-meta"><b>${poLabel}</b><br />تاریخ: ${escapeHtml(f.date || '—')}</div>
+  </div>
+  <div class="product-line"><span class="swatch" style="background:${swatch}"></span><span>${escapeHtml(title)}</span></div>
+  ${sCatalog}${s1}${s2}${s3}${s4}
+  <div class="appendix">
+    <h2>پیوست: خلاصهٔ شبیه‌سازی مرجع PoC (مشخصهٔ تولیدی نیست)</h2>
+    <table><tbody>${snapshotRows}</tbody></table>
+    <p class="note">اعداد این پیوست خروجی مدل شبیه‌سازی بصری سایت هستند و باید با نمونهٔ فیزیکی سازنده روی مرجع عنبیهٔ تیره و روشن کالیبره و به درصد پوشش و مختصات رنگ واقعی تبدیل شوند.</p>
+  </div>
+  <div class="sign"><div>امضای خریدار / تاریخ</div><div>امضای سازنده / تاریخ</div></div>
+</div>
+<script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });</script>
+</body>
+</html>`;
+  }
+
+  printSpecSheet(): void {
+    this.specPrintError = '';
+    const html = this.buildSpecSheetHtml();
+    let win: Window | null = null;
+    try {
+      win = window.open('', '_blank', 'width=900,height=1100');
+    } catch {
+      win = null;
+    }
+    if (!win) {
+      this.specPrintError = 'مرورگر اجازهٔ بازکردن پنجرهٔ چاپ را نداد. پاپ‌آپ را برای این صفحه مجاز کنید و دوباره تلاش کنید.';
+      return;
+    }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  }
+
+  downloadSpecJson(): void {
+    const payload = {
+      kind: 'lens-product-spec-draft',
+      generatedAt: new Date().toISOString(),
+      form: this.specForm,
+      catalog: {
+        source: `${RAINBOW_CATALOG.brand} ${RAINBOW_CATALOG.edition} — ${RAINBOW_CATALOG.series} (${RAINBOW_CATALOG.manufacturer}, ${RAINBOW_CATALOG.website})`,
+        model: this.selectedPreset.catalog ?? null
+      },
+      pocSnapshot: {
+        presetId: this.selectedPreset.id,
+        presetName: this.selectedPreset.name,
+        colorLabel: this.selectedPreset.colorLabel,
+        swatch: this.selectedPreset.swatch,
+        calibration: cloneCalibration(this.calibration),
+        adaptiveIris: this.adaptiveIris,
+        estimatedCoverageRange: this.specCoverageRange,
+        eyes: this.eyeZoomEyes.map((eye) => ({
+          side: eye.side,
+          irisLuminance: typeof eye.irisLuminance === 'number' ? eye.irisLuminance : null,
+          tone: this.irisToneLabel(eye)
+        }))
+      }
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const base = (this.specForm.sku || this.selectedPreset.id || 'lens').replace(/[^a-z0-9\-_]+/gi, '-').toLowerCase() || 'lens';
+    this.saveBlob(blob, `lens-spec-${base}.json`);
+  }
+
   // ---------------------------------------------------------------- export
 
   downloadResult(includeDebug: boolean): void {
@@ -1056,7 +1766,7 @@ export class LensPocComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!hasContent || base.width < 4 || base.height < 4) return;
     const filename = `lens-tryon-${this.selectedPreset.id}${includeDebug ? '-debug' : ''}.png`;
 
-    if (!includeDebug || !this.showDebug) {
+    if (!includeDebug || !this.showDebugOverlay) {
       base.toBlob((blob) => this.saveBlob(blob, filename), 'image/png');
       return;
     }

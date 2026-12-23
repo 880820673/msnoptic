@@ -1,0 +1,191 @@
+<div class="page-shell lc-page">
+  <header class="lc-head">
+    <div class="lc-head-copy">
+      <span class="lc-eyebrow"><span class="dot"></span> Rainbow Color Lens Catalog · کاتالوگ عمومی لنز رنگی</span>
+      <h1>کاتالوگ <span class="hl-marker">لنزهای رنگی</span></h1>
+      <p>
+        مدل‌های لنز رنگی Rainbow را بر اساس برند، سری و خانوادهٔ رنگ مرور کنید؛ مشخصات هر مدل را ببینید و همان‌جا روی عکس خودتان تست مجازی بگیرید.
+        بدون نیاز به ثبت‌نام و ورود.
+      </p>
+    </div>
+    <div class="lc-head-side">
+      <a routerLink="/lenses/try-on" class="lc-cta"><i class="fas fa-wand-magic-sparkles"></i> تست مجازی روی عکس</a>
+      <span class="lc-head-stat" *ngIf="!loading && !error">
+        {{ faDigits(total) }} مدل · {{ faDigits(filters.brands.length) }} برند · {{ faDigits(filters.categories.length) }} دسته‌بندی
+      </span>
+    </div>
+  </header>
+
+  <section class="lc-notice" aria-label="راهنما و حریم خصوصی">
+    <p class="lc-disclaimer">
+      <i class="fas fa-circle-info"></i>
+      <span>
+        <b>فقط شبیه‌سازی بصری:</b> تست مجازی برای مشاهدهٔ تقریبی رنگ روی چهره است؛ رنگ واقعی به نور، رنگ عنبیه و نمایشگر بستگی دارد و جایگزین معاینهٔ تخصصی،
+        نسخهٔ پزشک یا تضمین تطابق پزشکی نیست. مشخصات ثبت‌شده (DIA، BC، توان و…) از کاتالوگ سازنده آمده است.
+      </span>
+    </p>
+    <p class="lc-privacy">
+      <i class="fas fa-shield-halved"></i>
+      <span><b>حریم خصوصی:</b> عکس شما فقط روی دستگاه خودتان (مرورگر) پردازش می‌شود و بدون اجازهٔ شما ذخیره یا ارسال نمی‌شود.</span>
+    </p>
+  </section>
+
+  <section class="lc-filters" aria-label="فیلتر و جستجوی مدل‌ها">
+    <form class="lc-search" (submit)="submitSearch($event)" role="search">
+      <i class="fas fa-magnifying-glass"></i>
+      <input
+        type="search"
+        name="search"
+        [value]="search"
+        (input)="onSearchInput($event)"
+        placeholder="جستجوی نام مدل، رنگ یا کد مدل… مثلاً Vega یا قهوه‌ای"
+        aria-label="جستجوی مدل لنز"
+        autocomplete="off"
+      />
+    </form>
+
+    <div class="lc-filter-rows">
+      @if (filters.brands.length > 1) {
+        <div class="lc-filter-row" role="group" aria-label="فیلتر برند">
+          <span class="lc-filter-label">برند</span>
+          <div class="lc-chips">
+            <button type="button" class="lc-chip" [class.active]="!brand" (click)="selectBrand('')">همه</button>
+            @for (b of filters.brands; track b.id) {
+              <button type="button" class="lc-chip" [class.active]="brand === b.slug" (click)="selectBrand(b.slug)">
+                {{ b.name }} <small>{{ faDigits(b.count) }}</small>
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      @if (filters.categories.length) {
+        <div class="lc-filter-row" role="group" aria-label="فیلتر دسته‌بندی">
+          <span class="lc-filter-label">سری</span>
+          <div class="lc-chips">
+            <button type="button" class="lc-chip" [class.active]="!category" (click)="selectCategory('')">همه</button>
+            @for (c of filters.categories; track c.id) {
+              <button type="button" class="lc-chip" [class.active]="category === c.slug" (click)="selectCategory(c.slug)">
+                {{ c.name }} <small>{{ faDigits(c.count) }}</small>
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      @if (filters.colorFamilies.length) {
+        <div class="lc-filter-row" role="group" aria-label="فیلتر خانوادهٔ رنگ">
+          <span class="lc-filter-label">رنگ</span>
+          <div class="lc-chips">
+            <button type="button" class="lc-chip" [class.active]="!colorFamily" (click)="selectColorFamily('')">همه</button>
+            @for (f of filters.colorFamilies; track f.name) {
+              <button type="button" class="lc-chip" [class.active]="colorFamily === f.name" (click)="selectColorFamily(f.name)">
+                {{ f.name }} <small>{{ faDigits(f.count) }}</small>
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="lc-result-bar">
+      <span class="lc-result-count" aria-live="polite">{{ resultLabel }}</span>
+      @if (activeSummary && !loading) {
+        <span class="lc-active-summary">{{ activeSummary }}</span>
+      }
+      @if (hasActiveFilters) {
+        <button type="button" class="lc-clear" (click)="clearFilters()"><i class="fas fa-xmark"></i> حذف فیلترها</button>
+      }
+    </div>
+  </section>
+
+  @if (error) {
+    <div class="lc-state lc-state-error" role="alert">
+      <i class="fas fa-triangle-exclamation"></i>
+      <strong>کاتالوگ در دسترس نیست</strong>
+      <span>{{ error }}</span>
+      <button type="button" class="lc-cta" (click)="retry()"><i class="fas fa-rotate-right"></i> تلاش دوباره</button>
+    </div>
+  } @else if (loading) {
+    <div class="lc-grid" aria-busy="true" aria-label="در حال بارگذاری کاتالوگ">
+      @for (s of skeletons; track s) {
+        <div class="lc-card lc-skeleton">
+          <div class="lc-sk-visual"></div>
+          <div class="lc-sk-line w60"></div>
+          <div class="lc-sk-line w40"></div>
+          <div class="lc-sk-line w90"></div>
+        </div>
+      }
+    </div>
+  } @else if (!items.length) {
+    <div class="lc-state lc-state-empty">
+      <i class="fas fa-eye-slash"></i>
+      <strong>مدلی با این فیلترها پیدا نشد</strong>
+      <span>عبارت جستجو را کوتاه‌تر کنید یا فیلترها را حذف کنید تا همهٔ {{ faDigits(total) }} مدل کاتالوگ نمایش داده شوند.</span>
+      <button type="button" class="lc-cta" (click)="clearFilters()"><i class="fas fa-rotate-left"></i> نمایش همهٔ مدل‌ها</button>
+    </div>
+  } @else {
+    <div class="lc-grid">
+      @for (item of items; track item.id) {
+        <article class="lc-card">
+          <a class="lc-visual" [class.lc-visual-cover]="!!coverOf(item)" [routerLink]="['/lenses', item.slug]" [attr.aria-label]="'جزئیات ' + item.name">
+            @if (coverOf(item); as cover) {
+              <span class="lc-cover-frame">
+                <img class="lc-cover" [src]="cover" [alt]="'نمای لنز ' + item.name + ' روی چشم'" loading="lazy" />
+              </span>
+              <span class="lc-cover-code">{{ coverCode(item) }}</span>
+            } @else {
+              <span class="lc-iris" [style.background]="swatchGradient(item.colorHex)"></span>
+              @if (textureOf(item); as tex) {
+                <img class="lc-texture" [src]="tex" [alt]="'بافت لنز ' + item.name" loading="lazy" />
+              }
+            }
+            <span class="lc-member">{{ item.brand.name }} · {{ item.category.name }}</span>
+            @if (item.isNew) {
+              <span class="lc-new">جدید</span>
+            }
+          </a>
+
+          <div class="lc-card-body">
+            <div class="lc-title-row">
+              <h2>{{ item.name }}</h2>
+              <span class="lc-color-dot" [style.background]="item.colorHex" [title]="item.colorHex"></span>
+            </div>
+            <p class="lc-color-line">
+              {{ item.colorName }}
+              @if (item.colorFamily) {
+                <span>· {{ item.colorFamily }}</span>
+              }
+            </p>
+            @if (item.description) {
+              <p class="lc-desc">{{ item.description }}</p>
+            }
+
+            <dl class="lc-specs">
+              <div><dt>DIA</dt><dd dir="ltr">{{ diaLabel(item) }}</dd></div>
+              <div><dt>BC</dt><dd dir="ltr">{{ bcLabel(item) }}</dd></div>
+              <div><dt>تن</dt><dd>{{ tonesLabel(item) }}</dd></div>
+            </dl>
+
+            <div class="lc-card-actions">
+              <a class="lc-btn primary" [routerLink]="['/lenses/try-on']" [queryParams]="{ model: item.slug }" [attr.aria-label]="'تست مجازی ' + item.name">
+                <i class="fas fa-wand-magic-sparkles"></i> تست مجازی
+              </a>
+              <a class="lc-btn" [routerLink]="['/lenses', item.slug]" [attr.aria-label]="'جزئیات ' + item.name">
+                جزئیات <i class="fas fa-arrow-left"></i>
+              </a>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  <footer class="lc-foot">
+    <p>
+      <i class="fas fa-circle-info"></i>
+      مشخصات مدل‌ها از کاتالوگ چاپی Rainbow 2020 (سازندهٔ EOS Co., Ltd، کره جنوبی) و اطلاعات ثبت‌شده در پنل مدیریت است. تصویر روی چشم ترکیبی نمایشی از یک عکس نمونه (CC0) و
+      بافت رویه‌ای لنز است و نتیجهٔ تست مجازی فقط شبیه‌سازی بصری رنگ است — نه تضمین رنگ دقیق یا تطابق پزشکی.
+    </p>
+  </footer>
+</div>

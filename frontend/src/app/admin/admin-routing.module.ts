@@ -15,6 +15,7 @@ import { PartnershipsComponent } from './partnerships/partnerships.component';
 import { SettingsComponent } from './settings/settings.component';
 import { ReportsComponent } from './reports/reports.component';
 import { HeroComponent } from './hero/hero.component';
+import { LensCatalogComponent } from './lens-catalog/lens-catalog.component';
 
 const routes: Routes = [
   {
@@ -38,7 +39,8 @@ const routes: Routes = [
       { path: 'settings', component: SettingsComponent, title: 'تنظیمات سایت | عینک مهندس' },
       { path: 'reports', component: ReportsComponent, title: 'گزارش‌های مالی | عینک مهندس' }
       ,
-      { path: 'hero', component: HeroComponent, title: 'مدیریت اسلایدشو | عینک مهندس' }
+      { path: 'hero', component: HeroComponent, title: 'مدیریت اسلایدشو | عینک مهندس' },
+      { path: 'lens-catalog', component: LensCatalogComponent, title: 'مدیریت لنزهای رنگی | عینک مهندس' }
     ]
   }
 ];

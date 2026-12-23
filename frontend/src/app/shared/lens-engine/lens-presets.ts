@@ -1,4 +1,5 @@
-import { BlendMode, LensCalibration, LensPreset } from './lens-types';
+import { RAINBOW_CATALOG_MODELS } from './lens-catalog';
+import { BlendMode, LensCalibration, LensCatalogModel, LensPreset } from './lens-types';
 
 export const BLEND_MODES: Array<{ id: BlendMode; label: string }> = [
   { id: 'normal', label: 'معمولی (Normal)' },
@@ -20,70 +21,52 @@ export const DEFAULT_CALIBRATION: LensCalibration = {
   pupilSoftness: 0.045
 };
 
-function preset(
-  id: string,
-  name: string,
-  colorLabel: string,
-  swatch: string,
-  overrides: Partial<LensCalibration>
-): LensPreset {
+function hexToRgb01(hex: string): [number, number, number] {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return [0.5, 0.5, 0.5];
+  return [parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255];
+}
+
+/**
+ * Derives render calibration for a catalog model from its swatch colour: light / pastel
+ * tints use a softer blend so the natural iris shows through, deeper colours use direct
+ * pigment coverage; the limbal ring is always a darkened version of the lens colour.
+ */
+export function calibrationForModel(model: LensCatalogModel): LensCalibration {
+  const [r, g, b] = hexToRgb01(model.swatch);
+  const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const light = luma > 0.42;
   return {
-    id,
-    name,
-    colorLabel,
-    swatch,
-    textureUrl: `assets/lens-poc/lenses/${id}.png`,
-    calibration: { ...DEFAULT_CALIBRATION, ...overrides }
+    ...DEFAULT_CALIBRATION,
+    opacity: light ? 0.8 : 0.87,
+    blendMode: light ? 'soft-light' : 'normal',
+    limbusStrength: 0.56,
+    limbusColor: [r * 0.3, g * 0.3, b * 0.28],
+    limbusFeather: 0.07,
+    highlightPreserve: 0.7,
+    saturation: 1.06,
+    brightness: 1
   };
 }
 
 /**
- * Curated placeholder designs for the Phase 1 PoC. Textures are procedurally
- * generated (see scripts in the project history); in later phases these will be
- * replaced by licensed product scans / print masters stored via the admin panel.
+ * Lens presets are built from the Rainbow 2020 catalog models. Textures are
+ * still procedural placeholders (generated from each model's swatch colour by
+ * tools/lens-poc/gen-lens-textures.mjs); later phases can swap in licensed print scans.
  */
-export const LENS_PRESETS: LensPreset[] = [
-  preset('emerald', 'زمردی', 'سبز زمردی', '#1c7a5a', {
-    opacity: 0.86,
-    blendMode: 'normal',
-    limbusStrength: 0.62,
-    limbusColor: [0.03, 0.13, 0.1],
-    saturation: 1.08,
-    brightness: 0.98
-  }),
-  preset('honey', 'عسلی', 'قهوه‌ای روشن', '#a56a2c', {
-    opacity: 0.8,
-    blendMode: 'soft-light',
-    limbusStrength: 0.5,
-    limbusColor: [0.13, 0.07, 0.03],
-    saturation: 1.12,
-    brightness: 1.12
-  }),
-  preset('ocean', 'اقیانوسی', 'آبی اقیانوسی', '#1e5f96', {
-    opacity: 0.86,
-    blendMode: 'normal',
-    limbusStrength: 0.6,
-    limbusColor: [0.03, 0.08, 0.17],
-    saturation: 1.08,
-    brightness: 1
-  }),
-  preset('smoke', 'دودی', 'خاکستری دودی', '#6b737a', {
-    opacity: 0.82,
-    blendMode: 'normal',
-    limbusStrength: 0.58,
-    limbusColor: [0.07, 0.08, 0.09],
-    saturation: 0.72,
-    brightness: 0.98
-  }),
-  preset('hazel', 'فندقی', 'سبز-قهوه‌ای فندقی', '#7d6a2f', {
-    opacity: 0.84,
-    blendMode: 'overlay',
-    limbusStrength: 0.55,
-    limbusColor: [0.1, 0.09, 0.04],
-    saturation: 1.12,
-    brightness: 1.04
-  })
-];
+export const LENS_PRESETS: LensPreset[] = RAINBOW_CATALOG_MODELS.map((model) => ({
+  id: model.id,
+  name: model.name,
+  colorLabel: model.colorLabel,
+  swatch: model.swatch,
+  textureUrl: `assets/lens-poc/lenses/${model.id}.png`,
+  calibration: calibrationForModel(model),
+  catalog: model
+}));
+
+/** Default model highlighted on load (a natural hazel that reads well on the default portrait). */
+export const DEFAULT_LENS_PRESET: LensPreset =
+  LENS_PRESETS.find((preset) => preset.id === 'sole-hazel-3t') ?? LENS_PRESETS[0];
 
 export function cloneCalibration(calibration: LensCalibration): LensCalibration {
   return {

@@ -18,6 +18,7 @@ import { PartnershipsComponent } from './partnerships/partnerships.component';
 import { SettingsComponent } from './settings/settings.component';
 import { ReportsComponent } from './reports/reports.component';
 import { HeroComponent } from './hero/hero.component';
+import { LensCatalogComponent } from './lens-catalog/lens-catalog.component';
 import { ShamsiPipe } from '../shared/pipes/shamsi.pipe';
 
 @NgModule({
@@ -36,7 +37,8 @@ import { ShamsiPipe } from '../shared/pipes/shamsi.pipe';
     PartnershipsComponent,
     SettingsComponent,
     ReportsComponent,
-    HeroComponent
+    HeroComponent,
+    LensCatalogComponent
   ],
   imports: [
     CommonModule,

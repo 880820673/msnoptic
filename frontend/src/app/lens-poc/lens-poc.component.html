@@ -1,18 +1,37 @@
-<div class="page-shell lens-poc-page">
+<div class="page-shell lens-poc-page" [class.is-public]="isPublicPage">
   <header class="poc-head">
-    <span class="poc-eyebrow"><span class="dot"></span> آزمایشگاه مجازی لنز — فاز ۱ (PoC)</span>
     <h1>تست مجازی <span class="hl-marker">لنز رنگی</span> روی عکس</h1>
-    <p>
-      نمونهٔ اولیه و مستقل برای ارزیابی تشخیص عنبیه، برازش مرز لیمبال و مردمک، کنترل کیفیت تصویر و رندر لایه‌ای لنز.
-      این صفحه به فروشگاه، سبد خرید، پنل مدیریت یا بانک اطلاعاتی متصل نیست و همهٔ پردازش‌ها داخل مرورگر شما انجام می‌شود.
-    </p>
-    <div class="poc-chips">
-      <span><i class="fas fa-shield-halved"></i> بدون ارسال عکس به سرور</span>
-      <span><i class="fas fa-eye"></i> کنترل کیفیت پیش از رندر</span>
-      <span><i class="fas fa-layer-group"></i> {{ backendLabel }} · MediaPipe FaceMesh</span>
-      <span><i class="fas fa-flask"></i> مسیر آزمایشی <code>/dev/lens-poc</code></span>
-    </div>
+    <span class="poc-eyebrow">
+      <span class="dot"></span>
+      @if (isPublicPage) {
+        تست آنلاین لنز رنگی · پردازش کاملاً داخل مرورگر شما، بدون ارسال یا ذخیرهٔ عکس
+      } @else {
+        آزمایشگاه مجازی لنز — فاز ۱ (PoC) · پردازش داخل مرورگر، بدون ارسال عکس
+      }
+    </span>
   </header>
+
+  @if (isPublicPage) {
+    <section class="public-bar" aria-label="راهنما، سلب مسئولیت و حریم خصوصی">
+      <div class="public-notices">
+        <p class="public-disclaimer">
+          <i class="fas fa-circle-info"></i>
+          <span>
+            <b>فقط شبیه‌سازی بصری:</b> نتیجه تقریبی رنگ روی چهره است و به نور، رنگ عنبیه و نمایشگر بستگی دارد؛ جایگزین معاینهٔ تخصصی، نسخهٔ پزشک یا تضمین
+            تطابق پزشکی نیست.
+          </span>
+        </p>
+        <p class="public-privacy">
+          <i class="fas fa-shield-halved"></i>
+          <span><b>حریم خصوصی:</b> عکس و تصویر دوربین شما فقط روی همین دستگاه (مرورگر) پردازش می‌شود و بدون اجازهٔ شما ذخیره یا ارسال نمی‌شود.</span>
+        </p>
+      </div>
+      <div class="public-links">
+        <a routerLink="/lenses" class="public-link"><i class="fas fa-layer-group"></i> کاتالوگ لنزهای رنگی</a>
+        <a [routerLink]="['/lenses', selectedPreset.id]" class="public-link primary"><i class="fas fa-file-lines"></i> مشخصات {{ selectedPreset.name }}</a>
+      </div>
+    </section>
+  }
 
   <div class="poc-layout">
     <!-- ================= STAGE ================= -->
@@ -28,10 +47,273 @@
             ></span>
             <span>{{ statusText }}</span>
           </div>
+          <div class="split-control" [class.disabled]="mode !== 'photo' || !hasPhoto">
+            <label for="splitRange">قبل / بعد</label>
+            <input
+              id="splitRange"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              [value]="splitPercent"
+              [disabled]="mode !== 'photo' || !hasPhoto"
+              (input)="onSplitInput($event)"
+            />
+            <span class="split-value">{{ splitPercent }}٪ قبل</span>
+          </div>
           @if (showDebug) {
             <span class="backend-chip" [title]="backendDetail">{{ backendLabel }}</span>
           }
         </div>
+
+        <div class="stage-main">
+      @if (showDebug) {
+        <aside class="tech-drawer" role="dialog" aria-label="جزئیات فنی و کالیبراسیون">
+          <div class="tech-drawer-head">
+            <div class="tech-drawer-title">
+              <span class="tech-drawer-icon"><i class="fas fa-sliders"></i></span>
+              <span class="tech-drawer-heading">
+                <strong>جزئیات فنی</strong>
+                <small>هر تغییر همان‌لحظه روی تصویر اعمال می‌شود</small>
+              </span>
+            </div>
+            <button type="button" class="tech-drawer-close" (click)="toggleDebug()" aria-label="بستن جزئیات فنی" title="بستن">
+              <i class="fas fa-xmark"></i>
+            </button>
+          </div>
+
+          <div class="tech-tabs" role="tablist" aria-label="بخش‌های جزئیات فنی">
+            <button
+              type="button"
+              role="tab"
+              class="tech-tab"
+              [class.active]="techTab === 'calibration'"
+              [attr.aria-selected]="techTab === 'calibration'"
+              (click)="setTechTab('calibration')"
+            >
+              <i class="fas fa-sliders"></i> کالیبراسیون
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="tech-tab"
+              [class.active]="techTab === 'quality'"
+              [attr.aria-selected]="techTab === 'quality'"
+              (click)="setTechTab('quality')"
+            >
+              <i class="fas fa-clipboard-check"></i> کیفیت تصویر
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="tech-tab"
+              [class.active]="techTab === 'perf'"
+              [attr.aria-selected]="techTab === 'perf'"
+              (click)="setTechTab('perf')"
+            >
+              <i class="fas fa-gauge-high"></i> عملکرد و راهنما
+            </button>
+          </div>
+
+          <div class="tech-drawer-body">
+            @if (techTab === 'calibration') {
+              <div class="tech-section-head">
+                <span>کالیبراسیون رندر</span>
+                <button type="button" class="link-btn" (click)="resetCalibration()"><i class="fas fa-rotate-left"></i> بازنشانی</button>
+              </div>
+
+              <label class="tech-switch">
+                <input type="checkbox" [checked]="adaptiveIris" (change)="setAdaptiveIris($event)" />
+                <span class="tech-switch-ui" aria-hidden="true"></span>
+                <span class="tech-switch-text">
+                  تطبیق علمی با تیرگی عنبیه (خودکار)
+                  <small>پوشش و روشنایی رنگ لنز بر اساس بازتاب طبیعی عنبیهٔ هر چشم تنظیم می‌شود</small>
+                </span>
+              </label>
+
+              <div class="iris-readout" aria-label="بازتاب تخمین‌زدهٔ عنبیه">
+                <span class="iris-readout-title">بازتاب عنبیهٔ طبیعی</span>
+                @if (eyeZoomEyes.length) {
+                  @for (eye of eyeZoomEyes; track eye.side) {
+                    <span class="iris-chip">
+                      <b>{{ eye.side === 'image-left' ? 'چپ تصویر' : 'راست تصویر' }}</b>
+                      <span>{{ irisToneLabel(eye) }}</span>
+                      <code>{{ irisLuminanceText(eye) }}</code>
+                    </span>
+                  }
+                } @else {
+                  <span class="poc-note">پس از تحلیل تصویر، بازتاب عنبیهٔ هر چشم اینجا نمایش داده می‌شود.</span>
+                }
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-head"><label for="calOpacity">شدت رنگ لنز</label><b>{{ calibration.opacity | number: '1.2-2' }}</b></div>
+                <input id="calOpacity" type="range" min="0" max="1.2" step="0.01" [value]="calibration.opacity" (input)="setCalibrationNumber('opacity', $event)" />
+              </div>
+
+              <div class="field-row">
+                <label for="calBlend">حالت ترکیب رنگ</label>
+                <select id="calBlend" [value]="calibration.blendMode" (change)="onBlendModeChange($event)">
+                  @for (m of blendModes; track m.id) {
+                    <option [value]="m.id">{{ m.label }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-head"><label for="calLimbus">شدت حلقهٔ لیمبال</label><b>{{ calibration.limbusStrength | number: '1.2-2' }}</b></div>
+                <input id="calLimbus" type="range" min="0" max="1" step="0.01" [value]="calibration.limbusStrength" (input)="setCalibrationNumber('limbusStrength', $event)" />
+              </div>
+
+              <div class="field-row color-row">
+                <label for="calLimbusColor">رنگ حلقهٔ لیمبال</label>
+                <span class="color-pair">
+                  <code>{{ limbusColorHex }}</code>
+                  <input id="calLimbusColor" type="color" [value]="limbusColorHex" (input)="onLimbusColorInput($event)" />
+                </span>
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-head"><label for="calFeather">نرمی لبهٔ عنبیه (ضد هاله)</label><b>{{ calibration.limbusFeather | number: '1.3-3' }}</b></div>
+                <input id="calFeather" type="range" min="0.02" max="0.2" step="0.005" [value]="calibration.limbusFeather" (input)="setCalibrationNumber('limbusFeather', $event)" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-head"><label for="calHighlight">حفظ بازتاب‌های طبیعی چشم</label><b>{{ calibration.highlightPreserve | number: '1.2-2' }}</b></div>
+                <input id="calHighlight" type="range" min="0" max="1" step="0.01" [value]="calibration.highlightPreserve" (input)="setCalibrationNumber('highlightPreserve', $event)" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-head"><label for="calSaturation">اشباع رنگ لنز</label><b>{{ calibration.saturation | number: '1.2-2' }}</b></div>
+                <input id="calSaturation" type="range" min="0.4" max="1.6" step="0.01" [value]="calibration.saturation" (input)="setCalibrationNumber('saturation', $event)" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-head"><label for="calBrightness">روشنایی رنگ لنز</label><b>{{ calibration.brightness | number: '1.2-2' }}</b></div>
+                <input id="calBrightness" type="range" min="0.6" max="1.4" step="0.01" [value]="calibration.brightness" (input)="setCalibrationNumber('brightness', $event)" />
+              </div>
+
+              <div class="slider-row last">
+                <div class="slider-head"><label for="calPupil">نرمی مرز مردمک</label><b>{{ calibration.pupilSoftness | number: '1.3-3' }}</b></div>
+                <input id="calPupil" type="range" min="0.01" max="0.12" step="0.005" [value]="calibration.pupilSoftness" (input)="setCalibrationNumber('pupilSoftness', $event)" />
+              </div>
+            }
+
+            @if (techTab === 'quality') {
+              <div class="tech-section-head">
+                <span>کنترل کیفیت تصویر</span>
+                @if (quality) {
+                  <span class="q-badge" [class.pass]="quality.pass" [class.fail]="!quality.pass">
+                    {{ quality.pass ? 'قابل قبول' : 'نیازمند تصویر بهتر' }}
+                  </span>
+                }
+              </div>
+
+              @if (!quality) {
+                <p class="poc-note">پس از تحلیل تصویر، نتیجهٔ کنترل کیفیت در این بخش نمایش داده می‌شود.</p>
+              } @else {
+                @if (quality.issues.length) {
+                  <ul class="issue-list">
+                    @for (issue of quality.issues; track issue.code) {
+                      <li
+                        class="issue"
+                        [class.error]="issue.severity === 'error'"
+                        [class.warn]="issue.severity === 'warn'"
+                        [class.info]="issue.severity === 'info'"
+                      >
+                        <i class="fas" [ngClass]="issueIcon(issue)"></i>
+                        <span>{{ issue.message }}</span>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="q-pass-note"><i class="fas fa-circle-check"></i> نور، کنتراست، وضو و وضعیت چشم‌ها برای تحلیل مناسب است.</p>
+                }
+
+                <div class="q-metrics">
+                  <div class="q-metric">
+                    <div class="q-metric-head"><span>روشنایی</span><b>{{ quality.brightness * 100 | number: '1.0-0' }}٪</b></div>
+                    <div class="bar"><span [style.width.%]="barBrightness(quality.brightness)"></span></div>
+                  </div>
+                  <div class="q-metric">
+                    <div class="q-metric-head"><span>کنتراست</span><b>{{ quality.contrast * 100 | number: '1.0-0' }}٪</b></div>
+                    <div class="bar"><span [style.width.%]="barContrast(quality.contrast)"></span></div>
+                  </div>
+                  <div class="q-metric">
+                    <div class="q-metric-head"><span>وضو (واریانس لاپلاسین)</span><b>{{ quality.sharpness | number: '1.4-4' }}</b></div>
+                    <div class="bar"><span [style.width.%]="barSharpness(quality.sharpness)"></span></div>
+                  </div>
+                  <div class="q-metric">
+                    <div class="q-metric-head"><span>قطر عنبیه</span><b>{{ quality.irisDiameterPx | number: '1.0-0' }} px</b></div>
+                    <div class="q-metric-sub">کوچک‌تر از: {{ quality.minIrisDiameterPx | number: '1.0-0' }} px · حداقل موردنیاز: {{ minIrisRequiredPx | number: '1.0-0' }} px</div>
+                  </div>
+                  <div class="q-metric">
+                    <div class="q-metric-head"><span>چرخش سر (Yaw)</span><b>{{ quality.yawDeg | number: '1.1-1' }}°</b></div>
+                  </div>
+                  <div class="q-metric">
+                    <div class="q-metric-head"><span>باز بودن چشم (EAR)</span><b>{{ quality.eyeOpenness | number: '1.2-2' }}</b></div>
+                    <div class="bar"><span [style.width.%]="barOpenness(quality.eyeOpenness)"></span></div>
+                  </div>
+                </div>
+
+                <p class="poc-note quality-foot">
+                  حالت موتور: {{ quality.refineAvailable ? 'نقاط داخلی عنبیه در دسترس است (۴۷۸ نقطه)' : 'بدون نقاط داخلی عنبیه؛ برازش تصویری روی تخمین لندمارک' }}
+                </p>
+              }
+            }
+
+            @if (techTab === 'perf') {
+              <div class="metrics-grid">
+                <div class="metric">
+                  <span class="metric-label">زمان تشخیص</span>
+                  <strong class="metric-value">{{ metrics.detectMs | number: '1.0-0' }} ms</strong>
+                </div>
+                <div class="metric">
+                  <span class="metric-label">هندسه و برازش</span>
+                  <strong class="metric-value">{{ metrics.geometryMs | number: '1.0-0' }} ms</strong>
+                </div>
+                <div class="metric">
+                  <span class="metric-label">کنترل کیفیت</span>
+                  <strong class="metric-value">{{ metrics.qualityMs | number: '1.0-0' }} ms</strong>
+                </div>
+                <div class="metric">
+                  <span class="metric-label">کل فریم</span>
+                  <strong class="metric-value">{{ metrics.totalMs | number: '1.0-0' }} ms</strong>
+                </div>
+                <div class="metric">
+                  <span class="metric-label">نرخ فریم زنده</span>
+                  <strong class="metric-value">{{ mode === 'live' ? (metrics.fps | number: '1.1-1') + ' fps' : '—' }}</strong>
+                </div>
+                <div class="metric">
+                  <span class="metric-label">نقاط چهره</span>
+                  <strong class="metric-value small">{{ refineLabel }}</strong>
+                </div>
+              </div>
+
+              <label class="tech-switch">
+                <input type="checkbox" [checked]="showDebugOverlay" (change)="toggleDebugOverlay($event)" />
+                <span class="tech-switch-ui" aria-hidden="true"></span>
+                <span class="tech-switch-text">
+                  نمایش راهنمای تشخیص (دایره‌ها و برچسب‌ها) روی تصویر
+                  <small>پیش‌فرض مخفی است و فقط برای بررسی فنی روشن می‌شود</small>
+                </span>
+              </label>
+
+              <div class="tech-section-head"><span>راهنمای لایهٔ دیباگ</span></div>
+              <ul class="legend">
+                <li><span class="swatch-line green"></span> بیضی لیمبال برازش‌شده (خط‌چین = تخمین لندمارک بدون برازش مطمئن)</li>
+                <li><span class="swatch-line blue dashed"></span> بیضی اولیهٔ لندمارک‌های عنبیه</li>
+                <li><span class="swatch-line yellow"></span> مرز مردمک (نسبت به شعاع عنبیه)</li>
+                <li><span class="swatch-line orange"></span> محدودهٔ پلک بالا و پایین (برش رندر)</li>
+                <li><span class="swatch-dot pink"></span> نقاط لبهٔ یافته‌شده از گرادیان تصویر</li>
+              </ul>
+              <p class="poc-note">
+                اعداد کنار هر چشم: <code>fit</code> درصد اطمینان برازش لیمبال از روی گرادیان تصویر است؛ مقدار پایین یعنی مرز عنبیه با اطمینان کم پیدا شده است.
+              </p>
+            }
+          </div>
+        </aside>
+      }
 
         <div
           class="compare"
@@ -39,21 +321,25 @@
           [ngStyle]="stageStyle"
           [class.is-live]="mode === 'live'"
           [class.is-dragging]="draggingSplit"
+          [class.is-zoomed]="zoom > 1"
+          [class.is-panning]="panningZoom"
           [class.drag-over]="dragActive"
           (pointerdown)="onStagePointerDown($event)"
+          (wheel)="onStageWheel($event)"
+          (dblclick)="onStageDoubleClick($event)"
           (dragover)="onDragOver($event)"
           (dragleave)="onDragLeave($event)"
           (drop)="onDrop($event)"
         >
-          <div class="after-layer"></div>
+          <div class="after-layer" [style.transform]="stageTransform"></div>
 
           @if (mode === 'photo' && hasPhoto && currentSourceUrl) {
             <div class="before-layer" [style.clip-path]="beforeClipPath">
-              <img [src]="currentSourceUrl" alt="تصویر اصلی قبل از لنز" draggable="false" />
+              <img [src]="currentSourceUrl" alt="تصویر اصلی قبل از لنز" draggable="false" [style.transform]="stageTransform" />
             </div>
           }
 
-          <canvas #overlayCanvas class="debug-overlay" aria-hidden="true"></canvas>
+          <canvas #overlayCanvas class="debug-overlay" aria-hidden="true" [style.transform]="stageTransform"></canvas>
 
           @if (mode === 'photo' && hasPhoto && !showLoadingOverlay) {
             <div class="divider" [style.left.%]="splitPercent">
@@ -61,6 +347,24 @@
             </div>
             <span class="compare-tag tag-before" [style.opacity]="splitPercent > 8 ? 1 : 0">قبل</span>
             <span class="compare-tag tag-after" [style.opacity]="splitPercent < 92 ? 1 : 0">بعد</span>
+            <div
+              class="stage-zoom-controls"
+              role="group"
+              aria-label="بزرگ‌نمایی تصویر"
+              (pointerdown)="$event.stopPropagation()"
+              (dblclick)="$event.stopPropagation()"
+              (wheel)="$event.stopPropagation()"
+            >
+              <button type="button" class="szc-btn" (click)="zoomOutStage()" [disabled]="zoom <= 1" title="کوچک‌نمایی" aria-label="کوچک‌نمایی">
+                <i class="fas fa-minus"></i>
+              </button>
+              <button type="button" class="szc-value" (click)="resetStageZoom()" [disabled]="zoom <= 1" title="بازنشانی بزرگ‌نمایی" aria-label="بازنشانی بزرگ‌نمایی">
+                {{ zoomPercent }}٪
+              </button>
+              <button type="button" class="szc-btn" (click)="zoomInStage()" [disabled]="zoom >= zoomMax" title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی">
+                <i class="fas fa-plus"></i>
+              </button>
+            </div>
           }
 
           @if (mode === 'live' && cameraState === 'on' && !showLoadingOverlay) {
@@ -87,19 +391,83 @@
               <strong>{{ loadingOverlayText }}</strong>
             </div>
           }
+        </div>
 
-          @if (mode === 'photo' && hasPhoto && eyeZoomEyes.length > 0 && !showLoadingOverlay) {
+          <div class="stage-rail" role="toolbar" aria-orientation="vertical" aria-label="ابزارها">
             <button
               type="button"
-              class="stage-zoom-btn"
-              (pointerdown)="$event.stopPropagation()"
+              class="rail-btn"
+              (click)="openSamplePicker()"
+              title="انتخاب عکس از نمونه‌های آماده"
+            >
+              <i class="fas fa-images"></i>
+              <span>انتخاب عکس</span>
+            </button>
+            <button
+              type="button"
+              class="rail-btn"
+              (click)="openFilePicker()"
+              title="آپلود عکس خودتان (JPG، PNG یا WebP تا ۱۲ مگابایت)"
+            >
+              <i class="fas fa-arrow-up-from-bracket"></i>
+              <span>آپلود عکس</span>
+            </button>
+            <button
+              type="button"
+              class="rail-btn"
+              [class.active]="mode === 'live'"
+              (click)="toggleCamera()"
+              [disabled]="cameraState === 'starting'"
+              [attr.aria-pressed]="mode === 'live'"
+              [title]="mode === 'live' ? 'توقف دوربین و بازگشت به عکس' : 'تست با دوربین (آزمایشی)'"
+            >
+              <i class="fas" [class.fa-video]="mode !== 'live'" [class.fa-stop]="mode === 'live'"></i>
+              <span>{{ mode === 'live' ? 'توقف دوربین' : 'دوربین' }}</span>
+            </button>
+            <button
+              type="button"
+              class="rail-btn rail-btn-zoom"
               (click)="openEyeZoom()"
+              [disabled]="!(mode === 'photo' && hasPhoto && eyeZoomEyes.length > 0 && !showLoadingOverlay)"
               title="بزرگ‌نمایی چشم‌ها"
-              aria-label="بزرگ‌نمایی چشم‌ها"
             >
               <i class="fas fa-magnifying-glass-plus"></i>
+              <span>بزرگ‌نمایی</span>
             </button>
-          }
+            <button
+              type="button"
+              class="rail-btn"
+              [class.active]="showDebug"
+              (click)="toggleDebug()"
+              [attr.aria-pressed]="showDebug"
+              title="نمایش یا بستن جزئیات فنی: راهنمای تشخیص، اعداد و کالیبراسیون"
+            >
+              <i class="fas fa-sliders"></i>
+              <span>{{ showDebug ? 'بستن جزئیات' : 'جزئیات فنی' }}</span>
+            </button>
+            <button
+              type="button"
+              class="rail-btn"
+              (click)="downloadResult(false)"
+              [disabled]="mode === 'photo' ? !hasPhoto : cameraState !== 'on'"
+              title="دانلود خروجی"
+            >
+              <i class="fas fa-download"></i>
+              <span>دانلود</span>
+            </button>
+            @if (showDebug && showDebugOverlay) {
+              <button
+                type="button"
+                class="rail-btn"
+                (click)="downloadResult(true)"
+                [disabled]="mode === 'photo' ? !hasPhoto : cameraState !== 'on'"
+                title="دانلود تصویر همراه با لایهٔ راهنمای تشخیص"
+              >
+                <i class="fas fa-bug"></i>
+                <span>نسخهٔ دیباگ</span>
+              </button>
+            }
+          </div>
         </div>
 
         @if (photoError) {
@@ -109,163 +477,103 @@
           <div class="inline-error"><i class="fas fa-circle-exclamation"></i> {{ cameraError }}</div>
         }
 
-        <div class="stage-toolbar">
-          <div class="split-control" [class.disabled]="mode !== 'photo' || !hasPhoto">
-            <label for="splitRange">مقایسهٔ قبل / بعد</label>
-            <input
-              id="splitRange"
-              type="range"
-              min="0"
-              max="100"
-              step="1"
-              [value]="splitPercent"
-              [disabled]="mode !== 'photo' || !hasPhoto"
-              (input)="onSplitInput($event)"
-            />
-            <span class="split-value">{{ splitPercent }}٪ قبل</span>
-          </div>
-          <div class="toolbar-actions">
-            <button
-              type="button"
-              class="btn btn-ghost"
-              (click)="toggleDebug()"
-              [attr.aria-pressed]="showDebug"
-              title="نمایش یا بستن جزئیات فنی: راهنمای تشخیص، اعداد و کالیبراسیون"
-            >
-              <i class="fas fa-sliders"></i>
-              {{ showDebug ? 'بستن جزئیات فنی' : 'جزئیات فنی' }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-dark"
-              (click)="downloadResult(false)"
-              [disabled]="mode === 'photo' ? !hasPhoto : cameraState !== 'on'"
-            >
-              <i class="fas fa-download"></i> دانلود خروجی
-            </button>
-            @if (showDebug) {
-              <button
-                type="button"
-                class="btn btn-ghost"
-                (click)="downloadResult(true)"
-                [disabled]="mode === 'photo' ? !hasPhoto : cameraState !== 'on'"
-                title="دانلود تصویر همراه با لایهٔ راهنمای تشخیص"
-              >
-                <i class="fas fa-bug"></i> نسخهٔ دیباگ
-              </button>
-            }
-          </div>
-        </div>
-
-        @if (showDebug) {
-          <div class="metrics-grid">
-            <div class="metric">
-              <span class="metric-label">زمان تشخیص</span>
-              <strong class="metric-value">{{ metrics.detectMs | number: '1.0-0' }} ms</strong>
-            </div>
-            <div class="metric">
-              <span class="metric-label">هندسه و برازش</span>
-              <strong class="metric-value">{{ metrics.geometryMs | number: '1.0-0' }} ms</strong>
-            </div>
-            <div class="metric">
-              <span class="metric-label">کنترل کیفیت</span>
-              <strong class="metric-value">{{ metrics.qualityMs | number: '1.0-0' }} ms</strong>
-            </div>
-            <div class="metric">
-              <span class="metric-label">کل فریم</span>
-              <strong class="metric-value">{{ metrics.totalMs | number: '1.0-0' }} ms</strong>
-            </div>
-            <div class="metric">
-              <span class="metric-label">نرخ فریم زنده</span>
-              <strong class="metric-value">{{ mode === 'live' ? (metrics.fps | number: '1.1-1') + ' fps' : '—' }}</strong>
-            </div>
-            <div class="metric">
-              <span class="metric-label">نقاط چهره</span>
-              <strong class="metric-value small">{{ refineLabel }}</strong>
-            </div>
-          </div>
-        }
       </div>
-
-      <!-- ================= QUALITY ================= -->
-      @if (showDebug) {
-      <div class="panel quality-panel">
-        <div class="panel-head">
-          <h2 class="panel-title"><span class="step-num"><i class="fas fa-clipboard-check"></i></span> کنترل کیفیت تصویر</h2>
-          @if (quality) {
-            <span class="q-badge" [class.pass]="quality.pass" [class.fail]="!quality.pass">
-              {{ quality.pass ? 'قابل قبول' : 'نیازمند تصویر بهتر' }}
-            </span>
-          }
-        </div>
-
-        @if (!quality) {
-          <p class="poc-note">پس از تحلیل تصویر، نتیجهٔ کنترل کیفیت در این بخش نمایش داده می‌شود.</p>
-        } @else {
-          @if (quality.issues.length) {
-            <ul class="issue-list">
-              @for (issue of quality.issues; track issue.code) {
-                <li
-                  class="issue"
-                  [class.error]="issue.severity === 'error'"
-                  [class.warn]="issue.severity === 'warn'"
-                  [class.info]="issue.severity === 'info'"
-                >
-                  <i class="fas" [ngClass]="issueIcon(issue)"></i>
-                  <span>{{ issue.message }}</span>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="q-pass-note"><i class="fas fa-circle-check"></i> نور، کنتراست، وضو و وضعیت چشم‌ها برای تحلیل مناسب است.</p>
-          }
-
-          <div class="q-metrics">
-            <div class="q-metric">
-              <div class="q-metric-head"><span>روشنایی</span><b>{{ quality.brightness * 100 | number: '1.0-0' }}٪</b></div>
-              <div class="bar"><span [style.width.%]="barBrightness(quality.brightness)"></span></div>
-            </div>
-            <div class="q-metric">
-              <div class="q-metric-head"><span>کنتراست</span><b>{{ quality.contrast * 100 | number: '1.0-0' }}٪</b></div>
-              <div class="bar"><span [style.width.%]="barContrast(quality.contrast)"></span></div>
-            </div>
-            <div class="q-metric">
-              <div class="q-metric-head"><span>وضو (واریانس لاپلاسین)</span><b>{{ quality.sharpness | number: '1.4-4' }}</b></div>
-              <div class="bar"><span [style.width.%]="barSharpness(quality.sharpness)"></span></div>
-            </div>
-            <div class="q-metric">
-              <div class="q-metric-head"><span>قطر عنبیه</span><b>{{ quality.irisDiameterPx | number: '1.0-0' }} px</b></div>
-              <div class="q-metric-sub">کوچک‌تر از: {{ quality.minIrisDiameterPx | number: '1.0-0' }} px · حداقل موردنیاز: {{ minIrisRequiredPx | number: '1.0-0' }} px</div>
-            </div>
-            <div class="q-metric">
-              <div class="q-metric-head"><span>چرخش سر (Yaw)</span><b>{{ quality.yawDeg | number: '1.1-1' }}°</b></div>
-            </div>
-            <div class="q-metric">
-              <div class="q-metric-head"><span>باز بودن چشم (EAR)</span><b>{{ quality.eyeOpenness | number: '1.2-2' }}</b></div>
-              <div class="bar"><span [style.width.%]="barOpenness(quality.eyeOpenness)"></span></div>
-            </div>
-          </div>
-
-          <p class="poc-note quality-foot">
-            حالت موتور: {{ quality.refineAvailable ? 'نقاط داخلی عنبیه در دسترس است (۴۷۸ نقطه)' : 'بدون نقاط داخلی عنبیه؛ برازش تصویری روی تخمین لندمارک' }}
-          </p>
-        }
-      </div>
-      }
     </section>
 
     <!-- ================= CONTROLS ================= -->
     <aside class="controls">
-      <!-- 1. photo -->
+      <!-- lens colour -->
       <div class="panel">
-        <h2 class="panel-title"><span class="step-num">۱</span> انتخاب عکس</h2>
-        <div class="samples-grid">
+        <h2 class="panel-title">
+          <span class="step-num">۱</span> انتخاب رنگ لنز
+          <span class="lens-count">{{ catalogLoading ? 'در حال بارگذاری…' : catalogCountLabel }}</span>
+        </h2>
+        <div class="lens-grid" role="listbox" aria-label="مدل‌های لنز Rainbow P-Con و Fuzzy">
+          @for (preset of presets; track preset.id) {
+            <button
+              type="button"
+              class="lens-btn"
+              [class.active]="selectedPreset.id === preset.id"
+              (click)="selectPreset(preset)"
+              [attr.aria-pressed]="selectedPreset.id === preset.id"
+              [attr.aria-label]="preset.name + ' — ' + preset.colorLabel"
+              [title]="preset.name + ' — ' + preset.colorLabel + (preset.catalog?.dia ? ' · DIA ' + preset.catalog?.dia + ' mm' : '')"
+            >
+              <span class="lens-swatch" [style.background]="swatchGradient(preset.swatch)"><span class="lens-pupil"></span></span>
+              <strong>{{ preset.name }}</strong>
+              <small>
+                @if (preset.catalog?.tones) {
+                  {{ preset.catalog?.tones }}T ·
+                }
+                {{ preset.colorLabel }}
+              </small>
+              @if (preset.catalog?.isNew) {
+                <span class="lens-new">جدید</span>
+              }
+            </button>
+          }
+        </div>
+        @if (selectedPreset.catalog; as model) {
+          <div class="lens-specs" aria-label="مشخصات مدل انتخاب‌شده از کاتالوگ">
+            <span><i class="fas fa-circle-info"></i> <b>{{ model.name }}</b></span>
+            <span>تن: <b>{{ model.tones ? model.tones + 'T' : '—' }}</b></span>
+            <span>DIA: <b>{{ model.dia != null ? model.dia + ' mm' : '—' }}</b></span>
+            <span>BC: <b>{{ model.bc != null ? model.bc : '—' }}</b></span>
+            <span>SPH: <b dir="ltr">{{ model.sph }}</b></span>
+          </div>
+        }
+        <p class="poc-note atlas-note">
+          @if (catalogSource === 'api') {
+            مدل‌ها و مشخصات (DIA، BC، توان) از کاتالوگ منتشرشدهٔ {{ modelBrandName }} خوانده می‌شوند؛ بافت لنزها در این فاز نسخهٔ نمایشی (رویه‌ای) است و
+            نتیجه فقط شبیه‌سازی بصری رنگ است.
+          } @else {
+            مدل‌ها و مشخصات (DIA، BC، توان) از کاتالوگ Rainbow 2020 — P-Con Series (سازندهٔ EOS، کره جنوبی) گرفته شده‌اند؛ بافت لنزها در این فاز
+            به‌صورت رویه‌ای (Procedural) از رنگ هر مدل ساخته می‌شود و در فاز بعد با اسکن چاپ واقعی جایگزین می‌شود.
+          }
+        </p>
+        @if (catalogFallbackNote) {
+          <p class="poc-note catalog-fallback-note"><i class="fas fa-triangle-exclamation"></i> {{ catalogFallbackNote }}</p>
+        }
+      </div>
+
+      @if (!isPublicPage) {
+        <div class="panel spec-entry">
+          <button type="button" class="spec-open-btn" (click)="openSpecSheet()" title="فرم مشخصات محصول برای سفارش به سازندهٔ لنز (قابل چاپ / PDF)">
+            <span class="spec-open-icon"><i class="fas fa-file-lines"></i></span>
+            <span class="spec-open-text">
+              <strong>برگهٔ مشخصات محصول — فرم سازنده</strong>
+              <small>پیش‌نویس استاندارد ISO · نگاشت خودکار از شبیه‌سازی · خروجی چاپ / PDF</small>
+            </span>
+          </button>
+        </div>
+      }
+
+    </aside>
+  </div>
+
+  @if (samplePickerOpen) {
+    <div class="eye-zoom-modal" role="dialog" aria-modal="true" aria-label="انتخاب عکس" (click)="closeSamplePicker()">
+      <div class="eye-zoom-dialog sample-picker-dialog" (click)="$event.stopPropagation()">
+        <div class="eye-zoom-head">
+          <span class="eye-zoom-title">
+            <i class="fas fa-images"></i>
+            انتخاب عکس
+            <small>از نمونه‌های آماده انتخاب کنید یا عکس خودتان را آپلود کنید</small>
+          </span>
+          <div class="eye-zoom-head-actions">
+            <button type="button" class="eye-zoom-close" (click)="closeSamplePicker()" aria-label="بستن" title="بستن">
+              <i class="fas fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="samples-grid sample-picker-grid">
           @for (sample of samples; track sample.id) {
             <button
               type="button"
               class="sample-btn"
               [class.active]="selectedSampleId === sample.id"
-              (click)="selectSample(sample)"
+              (click)="chooseSample(sample)"
               [attr.aria-pressed]="selectedSampleId === sample.id"
               [title]="sample.name + ' — ' + sample.hint"
             >
@@ -281,136 +589,16 @@
           }
         </div>
 
-        <input #fileInput type="file" accept="image/jpeg,image/png,image/webp" hidden (change)="onFileInput($event)" />
-        <button type="button" class="upload-btn" (click)="openFilePicker()">
+        <button type="button" class="upload-btn" (click)="uploadFromPicker()">
           <i class="fas fa-arrow-up-from-bracket"></i>
           <span>
             <strong>بارگذاری عکس خودتان</strong>
-            <small>JPG، PNG یا WebP تا ۱۲ مگابایت — یا عکس را روی کادر بکشید و رها کنید</small>
+            <small>JPG، PNG یا WebP تا ۱۲ مگابایت — یا عکس را روی کادر تصویر بکشید و رها کنید</small>
           </span>
         </button>
       </div>
-
-      <!-- 2. lens -->
-      <div class="panel">
-        <h2 class="panel-title"><span class="step-num">۲</span> انتخاب رنگ لنز</h2>
-        <div class="lens-grid">
-          @for (preset of presets; track preset.id) {
-            <button
-              type="button"
-              class="lens-btn"
-              [class.active]="selectedPreset.id === preset.id"
-              (click)="selectPreset(preset)"
-              [attr.aria-pressed]="selectedPreset.id === preset.id"
-            >
-              <span class="lens-swatch" [style.background]="swatchGradient(preset.swatch)"><span class="lens-pupil"></span></span>
-              <strong>{{ preset.name }}</strong>
-              <small>{{ preset.colorLabel }}</small>
-            </button>
-          }
-        </div>
-        <p class="poc-note atlas-note">بافت لنزها در این فاز به‌صورت رویه‌ای (Procedural) ساخته شده‌اند؛ در فازهای بعد با اسکن یا فایل چاپ محصولات واقعی جایگزین می‌شوند.</p>
-      </div>
-
-      <!-- 3. calibration -->
-      @if (showDebug) {
-      <div class="panel">
-        <div class="panel-head">
-          <h2 class="panel-title"><span class="step-num">۳</span> کالیبراسیون رندر</h2>
-          <button type="button" class="link-btn" (click)="resetCalibration()"><i class="fas fa-rotate-left"></i> بازنشانی</button>
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head"><label for="calOpacity">شدت رنگ لنز</label><b>{{ calibration.opacity | number: '1.2-2' }}</b></div>
-          <input id="calOpacity" type="range" min="0" max="1.2" step="0.01" [value]="calibration.opacity" (input)="setCalibrationNumber('opacity', $event)" />
-        </div>
-
-        <div class="field-row">
-          <label for="calBlend">حالت ترکیب رنگ</label>
-          <select id="calBlend" [value]="calibration.blendMode" (change)="onBlendModeChange($event)">
-            @for (m of blendModes; track m.id) {
-              <option [value]="m.id">{{ m.label }}</option>
-            }
-          </select>
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head"><label for="calLimbus">شدت حلقهٔ لیمبال</label><b>{{ calibration.limbusStrength | number: '1.2-2' }}</b></div>
-          <input id="calLimbus" type="range" min="0" max="1" step="0.01" [value]="calibration.limbusStrength" (input)="setCalibrationNumber('limbusStrength', $event)" />
-        </div>
-
-        <div class="field-row color-row">
-          <label for="calLimbusColor">رنگ حلقهٔ لیمبال</label>
-          <span class="color-pair">
-            <code>{{ limbusColorHex }}</code>
-            <input id="calLimbusColor" type="color" [value]="limbusColorHex" (input)="onLimbusColorInput($event)" />
-          </span>
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head"><label for="calFeather">نرمی لبهٔ عنبیه (ضد هاله)</label><b>{{ calibration.limbusFeather | number: '1.3-3' }}</b></div>
-          <input id="calFeather" type="range" min="0.02" max="0.2" step="0.005" [value]="calibration.limbusFeather" (input)="setCalibrationNumber('limbusFeather', $event)" />
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head"><label for="calHighlight">حفظ بازتاب‌های طبیعی چشم</label><b>{{ calibration.highlightPreserve | number: '1.2-2' }}</b></div>
-          <input id="calHighlight" type="range" min="0" max="1" step="0.01" [value]="calibration.highlightPreserve" (input)="setCalibrationNumber('highlightPreserve', $event)" />
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head"><label for="calSaturation">اشباع رنگ لنز</label><b>{{ calibration.saturation | number: '1.2-2' }}</b></div>
-          <input id="calSaturation" type="range" min="0.4" max="1.6" step="0.01" [value]="calibration.saturation" (input)="setCalibrationNumber('saturation', $event)" />
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head"><label for="calBrightness">روشنایی رنگ لنز</label><b>{{ calibration.brightness | number: '1.2-2' }}</b></div>
-          <input id="calBrightness" type="range" min="0.6" max="1.4" step="0.01" [value]="calibration.brightness" (input)="setCalibrationNumber('brightness', $event)" />
-        </div>
-
-        <div class="slider-row last">
-          <div class="slider-head"><label for="calPupil">نرمی مرز مردمک</label><b>{{ calibration.pupilSoftness | number: '1.3-3' }}</b></div>
-          <input id="calPupil" type="range" min="0.01" max="0.12" step="0.005" [value]="calibration.pupilSoftness" (input)="setCalibrationNumber('pupilSoftness', $event)" />
-        </div>
-      </div>
-      }
-      <!-- 4. live camera -->
-      <div class="panel">
-        <h2 class="panel-title"><span class="step-num"><i class="fas fa-video"></i></span> تست با دوربین (آزمایشی)</h2>
-        <p class="poc-note">
-          حالت زنده با فیلتر پایداری زمانی برای کاهش لرزش. این قابلیت فقط روی HTTPS یا localhost فعال است و در فاز ۱ فقط برای ارزیابی سرعت و پایداری است.
-        </p>
-        @if (mode !== 'live') {
-          <button type="button" class="btn btn-outline full" (click)="startCamera()" [disabled]="cameraState === 'starting'">
-            <i class="fas fa-video"></i>
-            {{ cameraState === 'starting' ? 'در حال روشن‌کردن دوربین...' : 'روشن‌کردن دوربین' }}
-          </button>
-        } @else {
-          <button type="button" class="btn btn-danger full" (click)="stopCamera()">
-            <i class="fas fa-stop"></i> توقف دوربین و بازگشت به عکس
-          </button>
-        }
-      </div>
-
-      <!-- 5. debug legend -->
-      @if (showDebug) {
-      <div class="panel">
-        <div class="panel-head">
-          <h2 class="panel-title"><span class="step-num"><i class="fas fa-bug"></i></span> راهنمای لایهٔ دیباگ</h2>
-        </div>
-        <ul class="legend">
-          <li><span class="swatch-line green"></span> بیضی لیمبال برازش‌شده (خط‌چین = تخمین لندمارک بدون برازش مطمئن)</li>
-          <li><span class="swatch-line blue dashed"></span> بیضی اولیهٔ لندمارک‌های عنبیه</li>
-          <li><span class="swatch-line yellow"></span> مرز مردمک (نسبت به شعاع عنبیه)</li>
-          <li><span class="swatch-line orange"></span> محدودهٔ پلک بالا و پایین (برش رندر)</li>
-          <li><span class="swatch-dot pink"></span> نقاط لبهٔ یافته‌شده از گرادیان تصویر</li>
-        </ul>
-        <p class="poc-note">
-          اعداد کنار هر چشم: <code>fit</code> درصد اطمینان برازش لیمبال از روی گرادیان تصویر است؛ مقدار پایین یعنی مرز عنبیه با اطمینان کم پیدا شده است.
-        </p>
-      </div>
-      }
-    </aside>
-  </div>
+    </div>
+  }
 
   @if (eyeZoomOpen) {
     <div class="eye-zoom-modal" role="dialog" aria-modal="true" aria-label="بزرگ‌نمایی چشم‌ها" (click)="closeEyeZoom()">
@@ -458,5 +646,321 @@
     </div>
   }
 
+  @if (specSheetOpen) {
+    <div
+      class="eye-zoom-modal spec-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="برگهٔ مشخصات محصول برای سازنده"
+      (click)="closeSpecSheet()"
+    >
+      <div class="eye-zoom-dialog spec-dialog" (click)="$event.stopPropagation()">
+        <div class="eye-zoom-head spec-head">
+          <span class="eye-zoom-title">
+            <i class="fas fa-file-lines"></i>
+            برگهٔ مشخصات محصول — سفارش به سازنده
+            <small>پیش‌نویس فرم استاندارد؛ فیلدها را تکمیل کنید و چاپ یا PDF بگیرید</small>
+          </span>
+          <div class="eye-zoom-head-actions spec-head-actions">
+            <button type="button" class="spec-btn primary" (click)="printSpecSheet()">
+              <i class="fas fa-print"></i> چاپ / ذخیرهٔ PDF
+            </button>
+            <button type="button" class="spec-btn" (click)="downloadSpecJson()" title="دریافت فایل JSON">
+              <i class="fas fa-file-code"></i> JSON
+            </button>
+            <button type="button" class="spec-btn" (click)="resetSpecForm()" title="بازنشانی همهٔ فیلدها">
+              <i class="fas fa-rotate-left"></i> بازنشانی
+            </button>
+            <button type="button" class="eye-zoom-close" (click)="closeSpecSheet()" aria-label="بستن" title="بستن">
+              <i class="fas fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        @if (specPrintError) {
+          <div class="inline-error spec-error"><i class="fas fa-circle-exclamation"></i> {{ specPrintError }}</div>
+        }
+
+        <div class="spec-body">
+          <section class="spec-section spec-catalog">
+            <div class="spec-catalog-head">
+              <h3 class="spec-section-title"><i class="fas fa-book-open"></i> مرجع کاتالوگ سازنده — Rainbow 2020 · P-Con Series</h3>
+              <button type="button" class="spec-btn primary" (click)="applyCatalogToSpec()" title="پرکردن فیلدهای ثابت ثبتی از کاتالوگ Rainbow/EOS">
+                <i class="fas fa-wand-magic-sparkles"></i> پرکردن فیلدها از کاتالوگ
+              </button>
+            </div>
+            @if (selectedPreset.catalog; as model) {
+              <div class="spec-catalog-grid">
+                <div><span>مدل انتخاب‌شده</span><b>{{ model.name }} — {{ model.colorLabel }}</b></div>
+                <div><span>تعداد تن / مجموعه</span><b>{{ model.tones ? model.tones + 'T' : 'بدون پسوند T' }} · {{ model.categoryName || (model.collection === 'fuzzy' ? 'Fuzzy (جدید)' : 'P-Con Series') }}</b></div>
+                <div><span>DIA / BC</span><b><span dir="ltr">{{ model.dia != null ? model.dia + ' mm' : '—' }} / {{ model.bc != null ? model.bc + ' mm' : '—' }}</span></b></div>
+                <div><span>SPH</span><b><span dir="ltr">{{ model.sph }}</span></b></div>
+                <div><span>ماده / درصد آب</span><b><span dir="ltr">{{ modelMaterial }} / {{ modelWaterPercent }}</span></b></div>
+                <div><span>سازنده</span><b>EOS Co., Ltd (کره جنوبی) · www.eoscl.co.kr</b></div>
+                <div><span>گواهی‌ها</span><b>CE 1293 · ISO 13485 · GMP</b></div>
+                <div><span>سری / منبع</span><b>{{ modelBrandName }} 2020 — {{ modelCategoryName }} ({{ faDigits(presets.length) }} مدل)</b></div>
+              </div>
+              <p class="spec-hint">
+                این مشخصات عیناً از کاتالوگ چاپی Rainbow 2020 (صفحات P-Con و Fuzzy) خوانده شده‌اند؛ دکمهٔ بالا فیلدهای برند، نام محصول، رنگ، ماده، درصد آب، BC، DIA، توان، استانداردها و مدارک را از همین کاتالوگ پر می‌کند.
+                <br />
+                نکته: {{ rainbowCatalog.sphPrintNote }}
+              </p>
+            }
+          </section>
+
+          <section class="spec-section">
+            <h3 class="spec-section-title"><span class="step-num">۱</span> سفارش و شناسهٔ محصول</h3>
+            <div class="spec-grid">
+              <label class="spec-field">
+                <span>شمارهٔ سفارش / PO</span>
+                <input type="text" [value]="specForm.orderNo" (input)="setSpecField('orderNo', $event)" placeholder="مثلاً PO-1405-001" />
+              </label>
+              <label class="spec-field">
+                <span>تاریخ</span>
+                <input type="date" [value]="specForm.date" (input)="setSpecField('date', $event)" />
+              </label>
+              <label class="spec-field">
+                <span>برند / خریدار</span>
+                <input type="text" [value]="specForm.brand" (input)="setSpecField('brand', $event)" placeholder="نام برند یا شرکت" />
+              </label>
+              <label class="spec-field">
+                <span>نام محصول</span>
+                <input type="text" [value]="specForm.productName" (input)="setSpecField('productName', $event)" [placeholder]="'مثلاً لنز ' + selectedPreset.name + ' — ' + selectedPreset.colorLabel" />
+              </label>
+              <label class="spec-field">
+                <span>کد SKU</span>
+                <input type="text" [value]="specForm.sku" (input)="setSpecField('sku', $event)" placeholder="MSN-EMR-142" />
+              </label>
+              <label class="spec-field">
+                <span>بازار هدف / ثبت</span>
+                <input type="text" [value]="specForm.targetMarket" (input)="setSpecField('targetMarket', $event)" placeholder="اروپا (CE) · آمریکا (FDA 510k) · ایران (IMED)" />
+              </label>
+              <label class="spec-field">
+                <span>تعداد سفارش</span>
+                <input type="text" [value]="specForm.quantity" (input)="setSpecField('quantity', $event)" placeholder="مثلاً ۵۰۰۰ جفت" />
+              </label>
+              <label class="spec-field">
+                <span>دورهٔ تعویض</span>
+                <select [value]="specForm.replacement" (change)="setSpecField('replacement', $event)">
+                  @for (opt of replacementOptions; track opt) {
+                    <option [value]="opt">{{ opt }}</option>
+                  }
+                </select>
+              </label>
+              <label class="spec-field">
+                <span>بسته‌بندی</span>
+                <select [value]="specForm.packType" (change)="setSpecField('packType', $event)">
+                  @for (opt of packOptions; track opt) {
+                    <option [value]="opt">{{ opt }}</option>
+                  }
+                </select>
+              </label>
+              <label class="spec-field">
+                <span>عمر مفید</span>
+                <input type="text" [value]="specForm.shelfLife" (input)="setSpecField('shelfLife', $event)" placeholder="مثلاً ۳ سال" />
+              </label>
+            </div>
+          </section>
+
+          <section class="spec-section">
+            <h3 class="spec-section-title"><span class="step-num">۲</span> مواد و مشخصات چشم‌پزشکی</h3>
+            <div class="spec-grid">
+              <label class="spec-field">
+                <span>جنس ماده</span>
+                <input type="text" [value]="specForm.material" (input)="setSpecField('material', $event)" placeholder="مثلاً هیدروژل HEMA یا سیلیکون‌هیدروژل" />
+              </label>
+              <label class="spec-field">
+                <span>درصد آب</span>
+                <input type="text" inputmode="decimal" [value]="specForm.waterContent" (input)="setSpecField('waterContent', $event)" placeholder="۵۵" />
+              </label>
+              <label class="spec-field">
+                <span>Dk/t</span>
+                <input type="text" inputmode="decimal" [value]="specForm.dkt" (input)="setSpecField('dkt', $event)" placeholder="مثلاً ۲۰" />
+              </label>
+              <label class="spec-field">
+                <span>مدول الاستیسیته (MPa)</span>
+                <input type="text" inputmode="decimal" [value]="specForm.modulus" (input)="setSpecField('modulus', $event)" placeholder="۰٫۴" />
+              </label>
+              <label class="spec-field">
+                <span>فیلتر UV</span>
+                <input type="text" [value]="specForm.uvBlock" (input)="setSpecField('uvBlock', $event)" placeholder="بله / خیر — درصد جذب" />
+              </label>
+              <label class="spec-field">
+                <span>شعاع خمیدگی پایه BC (mm)</span>
+                <input type="text" inputmode="decimal" [value]="specForm.baseCurve" (input)="setSpecField('baseCurve', $event)" placeholder="۸٫۶" />
+              </label>
+              <label class="spec-field">
+                <span>قطر کل DIA (mm)</span>
+                <input type="text" inputmode="decimal" [value]="specForm.diameter" (input)="setSpecField('diameter', $event)" placeholder="۱۴٫۲" />
+              </label>
+              <label class="spec-field">
+                <span>ضخامت مرکز (mm)</span>
+                <input type="text" inputmode="decimal" [value]="specForm.centerThickness" (input)="setSpecField('centerThickness', $event)" placeholder="۰٫۰۸" />
+              </label>
+              <label class="spec-field">
+                <span>بازهٔ توان SPH</span>
+                <input type="text" [value]="specForm.powerRange" (input)="setSpecField('powerRange', $event)" placeholder="۰٫۰۰ تا ‎−۶٫۰۰ دیوپتر" />
+              </label>
+              <label class="spec-field">
+                <span>CYL / AXIS (توریک)</span>
+                <input type="text" [value]="specForm.cylAxis" (input)="setSpecField('cylAxis', $event)" placeholder="در صورت نیاز" />
+              </label>
+              <label class="spec-field">
+                <span>ADD (چندکانونه)</span>
+                <input type="text" [value]="specForm.addPower" (input)="setSpecField('addPower', $event)" placeholder="در صورت نیاز" />
+              </label>
+            </div>
+            <p class="spec-hint">تلورانس‌های ابعادی و توان طبق <code>ISO 18369-2</code> و روش اندازه‌گیری طبق <code>ISO 18369-3</code> در قرارداد کیفیت قید شود.</p>
+          </section>
+
+          <section class="spec-section">
+            <h3 class="spec-section-title"><span class="step-num">۳</span> رنگ، طرح و چاپ</h3>
+            <div class="spec-grid">
+              <label class="spec-field">
+                <span>نام / کد رنگ</span>
+                <input type="text" [value]="specForm.colorName" (input)="setSpecField('colorName', $event)" [placeholder]="selectedPreset.name + ' — ' + selectedPreset.colorLabel" />
+              </label>
+              <label class="spec-field">
+                <span>مرجع رنگ (CIELAB / Pantone)</span>
+                <input type="text" [value]="specForm.colorRef" (input)="setSpecField('colorRef', $event)" placeholder="L* a* b* یا Pantone TCX" />
+              </label>
+              <label class="spec-field">
+                <span>تلورانس رنگ</span>
+                <input type="text" [value]="specForm.colorTolerance" (input)="setSpecField('colorTolerance', $event)" placeholder="ΔE ≤ 1.5" />
+              </label>
+              <label class="spec-field">
+                <span>نوع تینت</span>
+                <select [value]="specForm.tintType" (change)="setSpecField('tintType', $event)">
+                  @for (opt of tintOptions; track opt) {
+                    <option [value]="opt">{{ opt }}</option>
+                  }
+                </select>
+              </label>
+              <label class="spec-field">
+                <span>قطر چاپی عنبیه (mm)</span>
+                <input type="text" inputmode="decimal" [value]="specForm.printedIrisDiameter" (input)="setSpecField('printedIrisDiameter', $event)" placeholder="مثلاً ۱۳٫۲" />
+              </label>
+              <label class="spec-field">
+                <span>قطر سوراخ مردمک (mm)</span>
+                <input type="text" inputmode="decimal" [value]="specForm.pupilHole" (input)="setSpecField('pupilHole', $event)" placeholder="مثلاً ۴٫۰" />
+              </label>
+              <label class="spec-field">
+                <span>پهنای حلقهٔ لیمبال (mm)</span>
+                <input type="text" inputmode="decimal" [value]="specForm.limbusWidth" (input)="setSpecField('limbusWidth', $event)" placeholder="مثلاً ۰٫۵" />
+              </label>
+              <label class="spec-field">
+                <span>درصد پوشش پیگمنت</span>
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  [value]="specForm.pigmentCoverage"
+                  (input)="setSpecField('pigmentCoverage', $event)"
+                  [placeholder]="'پیشنهاد از شبیه‌سازی: ' + specCoverageRange"
+                />
+              </label>
+              <label class="spec-field">
+                <span>نوع پیگمنت</span>
+                <select [value]="specForm.pigmentType" (change)="setSpecField('pigmentType', $event)">
+                  @for (opt of pigmentOptions; track opt) {
+                    <option [value]="opt">{{ opt }}</option>
+                  }
+                </select>
+              </label>
+              <label class="spec-field">
+                <span>کپسوله‌سازی پیگمنت</span>
+                <select [value]="specForm.encapsulation" (change)="setSpecField('encapsulation', $event)">
+                  @for (opt of encapsulationOptions; track opt) {
+                    <option [value]="opt">{{ opt }}</option>
+                  }
+                </select>
+              </label>
+              <label class="spec-field">
+                <span>نسخهٔ فایل آرت‌ورک</span>
+                <input type="text" [value]="specForm.artworkRev" (input)="setSpecField('artworkRev', $event)" placeholder="مثلاً EMERALD-v3.1 (وکتور / ۳۰۰dpi)" />
+              </label>
+              <label class="spec-field">
+                <span>روش چاپ</span>
+                <input type="text" [value]="specForm.printMethod" (input)="setSpecField('printMethod', $event)" placeholder="پد پرینت / اینک‌جت / دات‌ماتریکس" />
+              </label>
+            </div>
+            <p class="spec-hint">
+              نگاشت از شبیه‌سازی فعلی: شدت رنگ <code>{{ calibration.opacity | number: '1.2-2' }}</code> → پیشنهاد درصد پوشش
+              <code>{{ specCoverageRange }}</code> · رنگ لیمبال <code>{{ limbusColorHex }}</code> · شدت لیمبال
+              <code>{{ calibration.limbusStrength | number: '1.2-2' }}</code>
+            </p>
+          </section>
+
+          <section class="spec-section">
+            <h3 class="spec-section-title"><span class="step-num">۴</span> کیفیت، بسته‌بندی و انطباق</h3>
+            <div class="spec-grid">
+              <label class="spec-field">
+                <span>روش استریلیزاسیون</span>
+                <select [value]="specForm.sterilization" (change)="setSpecField('sterilization', $event)">
+                  @for (opt of sterilizationOptions; track opt) {
+                    <option [value]="opt">{{ opt }}</option>
+                  }
+                </select>
+              </label>
+              <label class="spec-field spec-field-wide">
+                <span>استانداردهای مرجع</span>
+                <input type="text" [value]="specForm.standards" (input)="setSpecField('standards', $event)" />
+              </label>
+              <label class="spec-field spec-field-wide">
+                <span>مدارک موردنیاز از سازنده</span>
+                <textarea rows="2" [value]="specForm.docs" (input)="setSpecField('docs', $event)"></textarea>
+              </label>
+              <label class="spec-field spec-field-wide">
+                <span>نمونهٔ تأییدشده (Golden Sample)</span>
+                <input type="text" [value]="specForm.goldenSample" (input)="setSpecField('goldenSample', $event)" />
+              </label>
+              <label class="spec-field spec-field-wide">
+                <span>یادداشت</span>
+                <textarea rows="2" [value]="specForm.notes" (input)="setSpecField('notes', $event)" placeholder="توضیحات تکمیلی برای سازنده"></textarea>
+              </label>
+            </div>
+          </section>
+
+          <section class="spec-section spec-snapshot">
+            <h3 class="spec-section-title"><span class="step-num">۵</span> خلاصهٔ شبیه‌سازی فعلی PoC (مرجع داخلی — مشخصهٔ تولیدی نیست)</h3>
+            <div class="spec-snapshot-grid">
+              @if (selectedPreset.catalog; as model) {
+                <div><span>مدل کاتالوگ Rainbow (منبع رنگ/مدل)</span><b>{{ model.name }} — {{ model.colorLabel }} · {{ model.tones ? model.tones + 'T' : 'بدون پسوند T' }} · DIA {{ model.dia != null ? model.dia + ' mm' : '—' }} · BC {{ model.bc != null ? model.bc + ' mm' : '—' }} · SPH <span dir="ltr">{{ model.sph }}</span></b></div>
+              }
+              <div><span>رنگ/پریست انتخاب‌شده در رندر</span><b>{{ selectedPreset.name }} — {{ selectedPreset.colorLabel }} <code>{{ selectedPreset.swatch }}</code></b></div>
+              <div><span>شدت رنگ لنز (opacity)</span><b>{{ calibration.opacity | number: '1.2-2' }}</b></div>
+              <div><span>حالت ترکیب رنگ</span><b>{{ specBlendLabel }}</b></div>
+              <div><span>حلقهٔ لیمبال</span><b>شدت {{ calibration.limbusStrength | number: '1.2-2' }} · رنگ <code>{{ limbusColorHex }}</code> · نرمی {{ calibration.limbusFeather | number: '1.3-3' }}</b></div>
+              <div><span>حفظ بازتاب‌های طبیعی چشم</span><b>{{ calibration.highlightPreserve | number: '1.2-2' }}</b></div>
+              <div><span>اشباع / روشنایی رنگ لنز</span><b>{{ calibration.saturation | number: '1.2-2' }} / {{ calibration.brightness | number: '1.2-2' }}</b></div>
+              <div><span>نرمی مرز مردمک</span><b>{{ calibration.pupilSoftness | number: '1.3-3' }}</b></div>
+              <div><span>تطبیق علمی با عنبیه</span><b>{{ adaptiveIris ? 'روشن' : 'خاموش' }}</b></div>
+              <div>
+                <span>بازتاب عنبیهٔ طبیعی</span>
+                <b class="spec-iris-chips">
+                  @if (eyeZoomEyes.length) {
+                    @for (eye of eyeZoomEyes; track eye.side) {
+                      <span class="iris-chip">
+                        <b>{{ eye.side === 'image-left' ? 'چپ تصویر' : 'راست تصویر' }}</b>
+                        <span>{{ irisToneLabel(eye) }}</span>
+                        <code>{{ irisLuminanceText(eye) }}</code>
+                      </span>
+                    }
+                  } @else {
+                    <span>—</span>
+                  }
+                </b>
+              </div>
+              <div><span>پوشش مؤثر تخمینی رنگ لنز</span><b>{{ specCoverageRange }}</b></div>
+            </div>
+            <p class="spec-hint">
+              این اعداد خروجی مدل شبیه‌سازی بصری سایت هستند و باید با نمونهٔ فیزیکی سازنده روی عنبیهٔ تیره و روشن کالیبره و به درصد پوشش و مختصات رنگ واقعی تبدیل شوند.
+            </p>
+          </section>
+        </div>
+      </div>
+    </div>
+  }
+
+  <input #fileInput type="file" accept="image/jpeg,image/png,image/webp" hidden (change)="onFileInput($event)" />
   <video #videoEl class="camera-source" playsinline muted autoplay aria-hidden="true"></video>
 </div>
