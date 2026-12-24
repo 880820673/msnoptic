@@ -1,5 +1,5 @@
 import { IProduct } from './../shared/models/product';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Basket, IBasket, IBasketItems, IBasketTotal } from './../shared/models/basket';
 import { IAppliedDiscount } from './../shared/models/discount';
 import { Injectable } from '@angular/core';
@@ -37,7 +37,9 @@ export class BasketService {
     return this.basketItems.getValue();
   }
   setBasket(basket: IBasket) {
-    return this.http.post<IBasket>(`${this.backendUrl}/basket`, basket).pipe(
+    return this.http
+      .post<IBasket>(`${this.backendUrl}/basket`, basket, { headers: new HttpHeaders({ 'X-Skip-Loader': '1' }) })
+      .pipe(
       map((basket) => {
         this.basketItems.next(basket);
         this.discount.next(null);

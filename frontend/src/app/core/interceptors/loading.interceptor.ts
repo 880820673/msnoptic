@@ -8,6 +8,9 @@ export class LoadingInterceptor implements HttpInterceptor {
   constructor(private busyService: BusyService) {}
 
   intercept(request: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
+    if (request.headers.has('X-Skip-Loader')) {
+      return next.handle(request);
+    }
     this.busyService.show();
     return next.handle(request).pipe(
       tap((event: HttpEvent<any>) => {

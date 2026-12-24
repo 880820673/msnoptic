@@ -1,55 +1,80 @@
-<header class="nav-wrap" [class.scrolled]="scrolled" [class.overlay]="isHome" [class.menu-open]="menuOpen">
-  <div class="announce" *ngIf="settings$ | async as settings">
-    <div class="announce-inner">
-      <span class="announce-text">{{ settings.announcementText || 'کد تخفیف MSN20 — ۲۰٪ تخفیف اولین خرید' }}</span>
-      <span class="announce-mid">اورجینال • ضمانت اصالت ۲۴ ماهه • ارسال سراسر کشور</span>
-      <a *ngIf="settings.phone" [href]="'tel:' + settings.phone" class="announce-phone" dir="ltr">{{ settings.phone }}</a>
-    </div>
-  </div>
-
+<header
+  class="nav-wrap"
+  [class.scrolled]="scrolled"
+  [class.overlay]="isHome"
+  [class.menu-open]="menuOpen"
+  [class.search-open]="searchOpen"
+>
   <div class="nav-inner">
-    <a routerLink="/" class="brand" (click)="closeMenu()">
-      <span class="brand-mark">
-        <svg viewBox="0 0 48 26" width="28" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-          <circle cx="12" cy="14" r="8.5" />
-          <circle cx="36" cy="14" r="8.5" />
-          <path d="M20.5 12.5 Q24 9.5 27.5 12.5" />
-          <path d="M3.5 11 L1 7.5" />
-          <path d="M44.5 11 L47 7.5" />
+    <div class="nav-lead">
+      <button type="button" class="search-lead" (click)="openSearch()" aria-label="جست‌وجو در فروشگاه">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="8.6" cy="8.6" r="5.4" />
+          <path d="M12.8 12.8 17 17" />
         </svg>
-      </span>
-      <span class="brand-text">
-        <strong>MSN OPTIC</strong>
-        <small>{{ (settings$ | async)?.brandNameFa || 'عینک مهندس' }}</small>
-      </span>
-    </a>
+        <span>جستجو</span>
+      </button>
+    </div>
 
     <nav class="nav-links" aria-label="ناوبری اصلی">
-      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMenu()"><span class="lnum">۰۱</span> صفحه نخست</a>
-      <a routerLink="/shop" routerLinkActive="active" (click)="closeMenu()"><span class="lnum">۰۲</span> فروشگاه</a>
-      <a routerLink="/try-on" routerLinkActive="active" class="tryon-link" (click)="closeMenu()"><span class="lnum">۰۳</span> تست فریم مجازی</a>
-      <a routerLink="/lenses" routerLinkActive="active" class="tryon-link" (click)="closeMenu()"><span class="lnum">۰۴</span> لنز رنگی</a>
-      <a routerLink="/" fragment="categories" (click)="closeMenu()"><span class="lnum">۰۵</span> کالکشن‌ها</a>
-      <a routerLink="/" fragment="about" (click)="closeMenu()"><span class="lnum">۰۶</span> درباره ما</a>
-      <a routerLink="/" fragment="contact" (click)="closeMenu()"><span class="lnum">۰۷</span> تماس</a>
+      <div class="nav-group nav-group--start">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="drawer-only" (click)="closeMenu()"><span class="lnum">۰۱</span>صفحه نخست</a>
+        <a routerLink="/shop" routerLinkActive="active" (click)="closeMenu()"><span class="lnum">۰۲</span>فروشگاه</a>
+        <a routerLink="/try-on" routerLinkActive="active" (click)="closeMenu()"><span class="lnum">۰۳</span>تست فریم مجازی</a>
+      </div>
+      <a routerLink="/" class="brand" (click)="closeMenu()" aria-label="MSN OPTIC — صفحه نخست">
+        <span class="brand-word">MSN OPTIC</span>
+      </a>
+      <div class="nav-group nav-group--end">
+        <a routerLink="/lenses" routerLinkActive="active" (click)="closeMenu()"><span class="lnum">۰۴</span>لنز رنگی</a>
+        <a routerLink="/" fragment="categories" class="drawer-only" (click)="closeMenu()"><span class="lnum">۰۵</span>کالکشن‌ها</a>
+        <a routerLink="/" fragment="about" class="drawer-only" (click)="closeMenu()"><span class="lnum">۰۶</span>درباره ما</a>
+        <a routerLink="/" fragment="contact" (click)="closeMenu()"><span class="lnum">۰۷</span>تماس</a>
+      </div>
+
+      <div class="drawer-account">
+        <ng-container *ngIf="currentUser$ | async as user; else guestDrawer">
+          <a *ngIf="user.roles?.includes('Admin')" routerLink="/admin" (click)="closeMenu()">پنل مدیریت</a>
+          <a routerLink="/profile" (click)="closeMenu()">حساب من</a>
+          <button type="button" (click)="logout()">خروج</button>
+        </ng-container>
+        <ng-template #guestDrawer>
+          <a routerLink="/account/login" (click)="closeMenu()">ورود</a>
+          <a routerLink="/account/register" (click)="closeMenu()">عضویت</a>
+        </ng-template>
+      </div>
     </nav>
 
-    <div class="nav-actions">
-      <button type="button" routerLink="/basket" class="nav-link-btn basket-btn">
-        سبد خرید
-        <span class="count-badge" *ngIf="basket$ | async as basket">({{ basket?.items?.length || 0 }})</span>
+    <a routerLink="/" class="brand brand-mobile" (click)="closeMenu()" aria-label="MSN OPTIC — صفحه نخست">
+      <span class="brand-word">MSN OPTIC</span>
+    </a>
+
+    <div class="nav-tools">
+      <button type="button" class="icon-btn search-btn" (click)="openSearch()" aria-label="جست‌وجو" title="جست‌وجو">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="8.6" cy="8.6" r="5.4" />
+          <path d="M12.8 12.8 17 17" />
+        </svg>
       </button>
 
+      <a routerLink="/basket" class="icon-btn bag-btn" aria-label="سبد خرید" title="سبد خرید">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M4.2 6.6h11.6l-.9 11.2H5.1z" />
+          <path d="M7 6.6V5.2a3 3 0 0 1 6 0v1.4" />
+        </svg>
+        <span class="bag-count" *ngIf="basket$ | async as basket" [class.on]="(basket?.items?.length || 0) > 0">{{ basket?.items?.length || 0 }}</span>
+      </a>
+
       <ng-container *ngIf="currentUser$ | async as user; else guest">
-        <a *ngIf="user.roles?.includes('Admin')" routerLink="/admin" class="nav-link-btn admin-link" title="پنل مدیریت">مدیریت</a>
-        <a routerLink="/profile" class="nav-link-btn user-chip" title="پروفایل">
+        <a *ngIf="user.roles?.includes('Admin')" routerLink="/admin" class="tool-link admin-link" title="پنل مدیریت">مدیریت</a>
+        <a routerLink="/profile" class="tool-link user-chip" title="پروفایل">
           <span class="user-name">{{ user.displayName || 'حساب من' }}</span>
         </a>
-        <button type="button" class="nav-link-btn logout-btn" (click)="logout()">خروج</button>
+        <button type="button" class="tool-link logout-btn" (click)="logout()">خروج</button>
       </ng-container>
       <ng-template #guest>
-        <a routerLink="/account/login" class="nav-link-btn login-link">ورود</a>
-        <a routerLink="/account/register" class="btn-nav">عضویت</a>
+        <a routerLink="/account/login" class="tool-link login-link">ورود</a>
+        <a routerLink="/account/register" class="tool-link register-link">عضویت</a>
       </ng-template>
 
       <button type="button" class="menu-toggle" (click)="toggleMenu()" [attr.aria-label]="menuOpen ? 'بستن منو' : 'منو'" [attr.aria-expanded]="menuOpen">
@@ -60,3 +85,18 @@
   </div>
 </header>
 <div class="menu-backdrop" *ngIf="menuOpen" (click)="closeMenu()"></div>
+
+<div class="search-box" *ngIf="searchOpen" role="dialog" aria-modal="true" aria-label="جست‌وجو در فروشگاه">
+  <button type="button" class="search-close" (click)="closeSearch()">بستن</button>
+  <form class="search-form" (submit)="submitSearch($event)">
+    <input
+      #searchInput
+      type="search"
+      name="q"
+      placeholder="جست‌وجو در کالکشن..."
+      aria-label="عبارت جست‌وجو"
+      autocomplete="off"
+    />
+  </form>
+  <div class="search-hint">مثلاً «رای‌بن» یا «عینک طبی» را جست‌وجو کن</div>
+</div>

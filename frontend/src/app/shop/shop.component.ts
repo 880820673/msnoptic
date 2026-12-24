@@ -1,6 +1,6 @@
 import { IProduct } from './../shared/models/product';
 import { IPagination } from './../shared/models/pagination';
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { ShopService } from './shop.service';
 import { HostListener } from '@angular/core';
@@ -15,7 +15,7 @@ import { FilterChip, FilterKey, ShopFiltersComponent } from './shop-filters/shop
   templateUrl: './shop.component.html',
   styleUrls: ['./shop.component.scss']
 })
-export class ShopComponent implements OnInit, OnDestroy {
+export class ShopComponent implements OnInit, AfterViewInit, OnDestroy {
   private sub$ = new Subscription();
   public data: IPagination<IProduct>;
   shopParams: ShopParams;
@@ -30,8 +30,13 @@ export class ShopComponent implements OnInit, OnDestroy {
     const params = this.shopService.getShopParams();
     const typeId = Number(this.route.snapshot.queryParamMap.get('typeId'));
     const brandId = Number(this.route.snapshot.queryParamMap.get('brandId'));
+    const search = (this.route.snapshot.queryParamMap.get('search') || '').trim();
     if (typeId > 0) params.typeId = typeId;
     if (brandId > 0) params.brandId = brandId;
+    if (search) {
+      params.search = search;
+      params.pageIndex = 1;
+    }
     this.shopService.updateShopParams(params);
   }
 
@@ -58,7 +63,25 @@ export class ShopComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.onWindowResize();
     this.shopParams = this.shopService.getShopParams();
+    this.sub$.add(
+      this.route.queryParamMap.subscribe((qm) => {
+        const term = (qm.get('search') || '').trim();
+        if (term && term !== this.shopParams.search) {
+          this.shopParams.search = term;
+          this.shopParams.pageIndex = 1;
+          this.shopService.updateShopParams(this.shopParams);
+          if (this.searchTerm) this.searchTerm.nativeElement.value = term;
+          this.filters?.refreshState();
+          this.getProducts();
+        }
+      })
+    );
     this.getProducts();
+  }
+
+  ngAfterViewInit(): void {
+    const term = this.shopService.getShopParams().search;
+    if (this.searchTerm && term) this.searchTerm.nativeElement.value = term;
   }
 
   onPageChange(data: any) {

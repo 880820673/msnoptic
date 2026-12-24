@@ -1,6 +1,6 @@
 import { AccountService } from './../../../account/account.service';
 import { BasketService } from './../../../basket/basket.service';
-import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { Observable, Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -21,7 +21,10 @@ export class NavbarComponent implements OnInit, OnDestroy {
   settings$: Observable<ISiteSettings>;
   scrolled = false;
   menuOpen = false;
+  searchOpen = false;
   isHome = false;
+
+  @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
 
   private routerSub: Subscription;
 
@@ -42,6 +45,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
     this.routerSub = this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e) => {
       this.syncRoute((e as NavigationEnd).urlAfterRedirects || this.router.url);
       this.menuOpen = false;
+      this.searchOpen = false;
     });
   }
 
@@ -59,12 +63,36 @@ export class NavbarComponent implements OnInit, OnDestroy {
     this.scrolled = window.scrollY > 40;
   }
 
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.searchOpen) this.closeSearch();
+    else if (this.menuOpen) this.closeMenu();
+  }
+
   toggleMenu() {
+    this.searchOpen = false;
     this.menuOpen = !this.menuOpen;
   }
 
   closeMenu() {
     this.menuOpen = false;
+  }
+
+  openSearch() {
+    this.menuOpen = false;
+    this.searchOpen = true;
+    setTimeout(() => this.searchInput?.nativeElement?.focus(), 30);
+  }
+
+  closeSearch() {
+    this.searchOpen = false;
+  }
+
+  submitSearch(event: Event) {
+    event.preventDefault();
+    const term = (this.searchInput?.nativeElement?.value || '').trim();
+    this.searchOpen = false;
+    void this.router.navigate(['/shop'], { queryParams: term ? { search: term } : {} });
   }
 
   logout() {

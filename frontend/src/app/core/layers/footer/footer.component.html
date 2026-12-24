@@ -1,5 +1,12 @@
 <footer class="footer" id="contact">
   <div class="container-lux">
+    <div class="footer-announce">
+      <span>{{ settings.announcementText || 'کد تخفیف MSN20 — ۲۰٪ تخفیف اولین خرید' }}</span>
+      <i aria-hidden="true">•</i>
+      <span class="footer-announce-mid">اورجینال • ضمانت اصالت ۲۴ ماهه • ارسال سراسر کشور</span>
+      <a *ngIf="settings.phone" [href]="'tel:' + settings.phone" class="footer-announce-phone" dir="ltr">{{ settings.phone }}</a>
+    </div>
+
     <div class="footer-cta">
       <div class="cta-copy">
         <span class="micro">Newsletter — {{ settings.siteName || 'MSN OPTIC' }}</span>

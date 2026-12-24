@@ -82,7 +82,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
     let attempts = 0;
     let expectedY = -1;
-    const offset = () => (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--nav-h'), 10) || 104) + 8;
+    const offset = () => (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--nav-h'), 10) || 74) + 8;
     const scrollToFragment = (correctAfterLayout = false) => {
       const el = document.getElementById(fragment);
       if (!el) {

@@ -1,80 +1,155 @@
-<!-- ================= EDITORIAL HERO ================= -->
-<section class="ed-hero">
-  <div class="hero-slides" aria-hidden="true">
-    <div class="hero-slide" *ngFor="let s of heroSlides; let i = index" [class.active]="heroIndex === i">
-      <img [src]="siteImg + s.image" [alt]="s.alt" [style.object-position]="s.position || '50% 30%'" />
-    </div>
-  </div>
-  <div class="hero-shade" aria-hidden="true"></div>
+<!-- ================= HERO (VELOUR STAGE) ================= -->
+<section
+  class="ed-hero vh-stage"
+  [class.vh-grid-view]="heroView === 'grid'"
+  (mouseenter)="onHeroEnter()"
+  (mouseleave)="onHeroLeave()"
+  (keydown)="onHeroKeydown($event)"
+  aria-label="ویترین عینک‌های MSN OPTIC"
+>
+  <div class="vh-inner">
+    @if (heroView === 'detail') {
+      <div class="vh-detail" role="region" [attr.aria-label]="'جزئیات ' + detailItem.name + ' — ' + detailItem.sub">
+        <button type="button" class="vh-back" (click)="closeDetail()" aria-label="بازگشت به ویترین">
+          <span class="vh-back-circle" aria-hidden="true">
+            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7.5 2 3.5 6l4 4" /></svg>
+          </span>
+          بازگشت
+        </button>
 
-  <div class="hero-content container-lux">
-    <span class="hero-eyebrow micro reveal">
-      <span class="eb-dot" aria-hidden="true"></span>
-      MSN OPTIC — SS 1405 / EDITORIAL EYEWEAR
-    </span>
-    <h1>
-      <span class="hero-line hero-line-light"><span class="hero-line-in">{{ heroSlides[heroIndex]?.titleLight || 'نگاهت را' }}</span></span>
-      <span class="hero-line hero-line-bold"><span class="hero-line-in"><span class="hero-accent">{{ heroSlides[heroIndex]?.titleAccent || 'قاب بگیر' }}</span><span class="hero-period">.</span></span></span>
-    </h1>
-    <div class="hero-tagline reveal reveal-2">
-      <span class="font-serif" [@heroText]="heroIndex">{{ heroSlides[heroIndex]?.tagline || 'The Editorial Edit' }}</span>
-      <span class="tagline-line"></span>
-    </div>
-    <p class="hero-sub reveal reveal-2">
-      {{ heroSlides[heroIndex]?.subtitle || defaultSubtitle }}
-    </p>
-    <div class="hero-cta reveal reveal-3">
-      <a routerLink="/shop" class="hero-btn hero-btn-solid">
-        مشاهده کالکشن
-        <span class="fas fa-arrow-left"></span>
-      </a>
-      <a routerLink="/try-on" class="hero-btn hero-btn-line">
-        <span class="fas fa-camera-retro"></span>
-        تست فریم مجازی
-      </a>
-    </div>
-  </div>
+        <div class="vh-dfig" [class.is-in]="detailIn" aria-hidden="true">
+          <img class="vh-dblur vh-dblur--left" [src]="detailBlurLeft" alt="" draggable="false" />
+          <img class="vh-dmain" [src]="detailItem.image" alt="" draggable="false" />
+          <img class="vh-dblur vh-dblur--right" [src]="detailBlurRight" alt="" draggable="false" />
+          <div class="vh-dsh"></div>
+        </div>
 
-  <div class="hero-bottom container-lux">
-    <div class="hero-index hero-enter hero-enter-1" *ngIf="heroSlides.length > 1" role="tablist" aria-label="انتخاب اسلاید" [style.--hero-ms]="heroMs + 'ms'">
-      <button
-        type="button"
-        role="tab"
-        *ngFor="let s of heroSlides; let i = index"
-        [class.active]="heroIndex === i"
-        (click)="selectHero(i)"
-        [attr.aria-label]="('0' + (i + 1)) + ' — ' + (s.tagline || s.titleAccent || s.alt)"
-        [attr.aria-selected]="heroIndex === i"
-      >
-        <span class="idx-num">{{ '0' + (i + 1) }}</span>
-        <span class="idx-line"><span class="idx-fill" [class.run]="heroIndex === i"></span></span>
-      </button>
-    </div>
+        <div class="vh-dbottom">
+          <div class="vh-dinfo">
+            <h2 class="vh-dname">{{ detailItem.name }}<span class="vh-doutline">SUNGLASSES</span></h2>
+            <p class="vh-dsub">{{ detailItem.sub }}</p>
+          </div>
 
-    <span class="hero-scroll micro hero-enter hero-enter-2">Scroll — Est. 1394</span>
+          <div class="vh-dright">
+            <div class="vh-dprice">{{ detailItem.price | number }} <small>تومان</small></div>
 
-    <aside class="hero-card" *ngIf="heroProduct as top" [@heroCard]="heroIndex">
-      <span class="hero-card-thumb">
-        <img [src]="top.pictureUrl" [alt]="top.title" />
-      </span>
-      <div class="hero-card-info">
-        <span class="hero-card-kicker">{{ top.productBrand }} — {{ top.productType }}</span>
-        <a class="hero-card-title" [routerLink]="['/shop', top.id]">{{ top.title }}</a>
-        <span class="hero-card-price">{{ top.price | number }} تومان</span>
+            <div class="vh-swatch" role="group" aria-label="انتخاب رنگ فریم">
+              <button
+                type="button"
+                *ngFor="let c of detailItem.swatches; let i = index"
+                [class.on]="detailSwatch === i"
+                [style.background]="c"
+                (click)="selectSwatch(i)"
+                [attr.aria-label]="'رنگ ' + (i + 1)"
+                [attr.aria-pressed]="detailSwatch === i"
+              ></button>
+            </div>
+
+            <div class="vh-dcta">
+              <button type="button" class="vh-add" [class.done]="added" [disabled]="adding" (click)="addDetailToBag()">
+                <span>{{ added ? 'اضافه شد ✓' : 'افزودن به سبد' }}</span>
+                <span class="dot" aria-hidden="true"></span>
+              </button>
+              <a class="vh-dmore" [routerLink]="detailProduct ? ['/shop', detailProduct.id] : ['/shop']">
+                مشاهده محصول
+                <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7.5 2 3.5 6l4 4" /></svg>
+              </a>
+            </div>
+          </div>
+        </div>
       </div>
-      <button
-        type="button"
-        class="hero-card-add"
-        [class.added]="heroAdded"
-        (click)="addHeroToBasket()"
-        [attr.aria-label]="'افزودن ' + top.title + ' به سبد خرید'"
-        title="افزودن به سبد خرید"
-      >
-        <span class="fas" [ngClass]="heroAdded ? 'fa-check' : 'fa-plus'"></span>
-      </button>
+    } @else {
+    <div class="vh-disc" aria-hidden="true"></div>
+
+    <aside class="vh-cats">
+      <h1>
+        {{ activeHeroSlide?.titleLight || 'نگاهت را' }}
+        <span class="vh-h1-accent">{{ activeHeroSlide?.titleAccent || 'قاب بگیر' }}</span>
+      </h1>
+      <nav class="vh-ghosts" aria-label="انتخاب مدل عینک">
+        <button
+          type="button"
+          class="vh-ghost"
+          *ngFor="let item of heroItems; let i = index; trackBy: trackHero"
+          [class.is-active]="heroIndex === i"
+          (click)="selectHero(i)"
+          [attr.aria-pressed]="heroIndex === i"
+        >{{ item.name }}</button>
+      </nav>
+      <div class="vh-dash" aria-hidden="true"></div>
+      <div class="vh-eyewear">{{ activeHeroSlide?.tagline || 'Eyewear' }}</div>
     </aside>
+
+    <div class="vh-views" role="group" aria-label="نمای نمایش عینک‌ها">
+      <button type="button" [class.on]="heroView === 'list'" [attr.aria-pressed]="heroView === 'list'" (click)="setHeroView('list')" aria-label="نمای کاروسل" title="نمای کاروسل">
+        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <rect x="8" y="2" width="4" height="16" rx="1.4" />
+          <rect x="2.5" y="4.5" width="3" height="11" rx="1.2" />
+          <rect x="14.5" y="4.5" width="3" height="11" rx="1.2" />
+        </svg>
+      </button>
+      <button type="button" [class.on]="heroView === 'grid'" [attr.aria-pressed]="heroView === 'grid'" (click)="setHeroView('grid')" aria-label="نمای شبکه‌ای" title="نمای شبکه‌ای">
+        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <rect x="3" y="3" width="5.6" height="5.6" />
+          <rect x="11.4" y="3" width="5.6" height="5.6" />
+          <rect x="3" y="11.4" width="5.6" height="5.6" />
+          <rect x="11.4" y="11.4" width="5.6" height="5.6" />
+        </svg>
+      </button>
+    </div>
+
+    @if (heroView === 'list') {
+      <div class="vh-slot">
+        <button
+          type="button"
+          class="vh-pair"
+          *ngFor="let item of heroItems; let i = index; trackBy: trackHero"
+          [ngClass]="heroSlotClass(i)"
+          [attr.tabindex]="heroSlotClass(i) === 'is-center' ? 0 : -1"
+          (click)="onHeroPairClick(i, $event)"
+          [attr.aria-label]="heroSlotClass(i) === 'is-center' ? 'مشاهده جزئیات ' + item.name : 'نمایش ' + item.name"
+        >
+          <img [src]="heroSlotImage(i)" [alt]="item.name + ' — ' + item.sub" draggable="false" />
+        </button>
+      </div>
+      <div class="vh-ground" aria-hidden="true"></div>
+
+      <button type="button" class="vh-arrow prev" (click)="stepHero(-1)" aria-label="مدل قبلی" title="مدل قبلی">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 4 6 10l6 6" /></svg>
+      </button>
+      <button type="button" class="vh-arrow next" (click)="stepHero(1)" aria-label="مدل بعدی" title="مدل بعدی">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 4l6 6-6 6" /></svg>
+      </button>
+
+      <div class="vh-cap" [@heroText]="heroIndex">
+        <h2>{{ activeHeroItem.name }}</h2>
+        <div class="vh-sub">
+          <span>{{ activeHeroItem.sub }}</span>
+          <i aria-hidden="true">|</i>
+          <span class="vh-price">{{ activeHeroItem.price | number }} تومان</span>
+        </div>
+        <button type="button" class="vh-see" (click)="openDetail(heroIndex)">مشاهده محصول</button>
+      </div>
+    } @else {
+      <div class="vh-grid-stage">
+        <button
+          type="button"
+          class="vh-gitem"
+          *ngFor="let item of heroItems; let i = index; trackBy: trackHero"
+          [class.is-blur]="i === 1"
+          (click)="openDetail(i)"
+          [attr.aria-label]="'مشاهده ' + item.name + ' — ' + item.sub"
+        >
+          <img [src]="item.image" [alt]="item.name" draggable="false" />
+          <span>{{ item.name }}</span>
+        </button>
+      </div>
+    }
+    }
   </div>
 </section>
+
+<div class="vh-toast" [class.on]="toastOn" role="status" aria-live="polite">{{ toastText }}</div>
 
 <!-- ================= TRUST STRIP ================= -->
 <section class="ed-perks" aria-label="مزیت‌های خرید از عینک مهندس">

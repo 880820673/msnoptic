@@ -9,7 +9,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #e6dccd;
+  background: #dadfd4;
 }
 
 .fscan-canvas {
@@ -25,7 +25,7 @@
 }
 
 .fscan-canvas:focus-visible {
-  outline: 2px solid #7a664c;
+  outline: 2px solid #646d59;
   outline-offset: -2px;
 }
 
@@ -38,5 +38,5 @@
   justify-content: center;
   gap: 8px;
   font-size: 12.5px;
-  color: var(--muted, #8a8378);
+  color: var(--muted, #81857d);
 }
