@@ -1,9 +1,10 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ShopService } from '../shop/shop.service';
 import { BasketService } from '../basket/basket.service';
+import { LensCatalogApiService } from '../shared/lens-catalog/lens-catalog.service';
 import { IProduct } from '../shared/models/product';
 import { IBrand } from '../shared/models/brand';
 import { IType } from '../shared/models/type';
@@ -20,6 +21,28 @@ interface IHeroShowcaseItem {
   productId: number;
   swatches: string[];
   product?: IProduct;
+}
+
+interface IHeroLensFamily {
+  name: string;
+  count: number;
+  hex: string;
+  colorName: string;
+  image: string;
+}
+
+interface IRainbowLens {
+  name: string;
+  slug: string;
+  short: string;
+  color: string;
+  c2: string;
+  dia: string;
+  bc: string;
+  sph: string;
+  desc: string;
+  eye: string;
+  model: string;
 }
 
 @Component({
@@ -43,6 +66,8 @@ interface IHeroShowcaseItem {
 })
 export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('brandTrack') brandTrack?: ElementRef<HTMLElement>;
+  @ViewChild('rbwBar') rbwBar?: ElementRef<HTMLElement>;
+  @ViewChildren('rbwEye') rbwEyes?: QueryList<ElementRef<HTMLElement>>;
 
   private subs = new Subscription();
   private heroTimer: ReturnType<typeof setInterval> | null = null;
@@ -133,14 +158,93 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   brandProgress = 0;
   loading = true;
 
+  /** Soft pastel tints for the glass category bubbles (frame types). */
+  readonly frameTints = ['#ecdad6', '#e6e1d2', '#dbe5ec', '#e3def0', '#dfe7dc', '#d9dde4'];
+  lensFamilies: IHeroLensFamily[] = [];
+
   heroSlides: IHeroSlide[] = DEFAULT_HERO_SLIDES;
 
-  lenses = [
-    { icon: 'fa-glasses', title: 'عدسی طبی نسخه‌دار', desc: 'نصب دقیق عدسی مطابق نسخهٔ چشم‌پزشک، از ساده تا چندکانونی.' },
-    { icon: 'fa-shield-halved', title: 'فیلتر نور آبی', desc: 'کاهش خستگی چشم در ساعت‌های طولانی کار با نمایشگر.' },
-    { icon: 'fa-sun', title: 'عدسی فتوسماتیک', desc: 'شفاف در فضای بسته، آفتابی در بیرون؛ همیشه همراه تو.' },
-    { icon: 'fa-screwdriver-wrench', title: 'تنظیم و تعمیر فریم', desc: 'تنظیم پیچ و پل، تعویض لاستیک و پولیش حرفه‌ای فریم.' }
+  /** Rainbow colour-lens teaser (design ported from the supplied play.html). */
+  readonly rainbowMs = 5200;
+  readonly rainbowLenses: IRainbowLens[] = [
+    {
+      name: 'SOLE HAZEL 3T',
+      slug: 'sole-hazel-3t',
+      short: 'هیزل',
+      color: 'عسلی گرم',
+      c2: '#d9b477',
+      dia: '۱۴.۲ میلی‌متر',
+      bc: '۸.۶ میلی‌متر',
+      sph: '۰.۰۰ تا ۱۰.۰۰',
+      desc: 'قهوه‌ای عسلیِ گرم با حاشیهٔ نرم؛ روی چشم تیره رنگ را روشن می‌کند و حالتی طبیعی دارد.',
+      eye: 'assets/images/rainbow/eye-sole-hazel-3t.jpg',
+      model: 'assets/images/rainbow/model-sole-hazel-3t.webp'
+    },
+    {
+      name: 'VEGA GRAY',
+      slug: 'vega-gray',
+      short: 'وگا گری',
+      color: 'خاکستری دودی',
+      c2: '#b9c4b4',
+      dia: '۱۴.۵ میلی‌متر',
+      bc: '۸.۶ میلی‌متر',
+      sph: '۰.۰۰ تا ۱۰.۰۰',
+      desc: 'خاکستریِ مایل به سبز با لبهٔ محو؛ روی چشم قهوه‌ای هم طبیعی می‌نشیند و نگاه را روشن‌تر نشان می‌دهد.',
+      eye: 'assets/images/rainbow/eye-vega-gray.jpg',
+      model: 'assets/images/rainbow/model-vega-gray.webp'
+    },
+    {
+      name: 'VEGA BLUE',
+      slug: 'vega-blue',
+      short: 'وگا بلو',
+      color: 'آبی یخی',
+      c2: '#a3c8dd',
+      dia: '۱۴.۵ میلی‌متر',
+      bc: '۸.۶ میلی‌متر',
+      sph: '۰.۰۰ تا ۱۰.۰۰',
+      desc: 'آبیِ یخی با مرکز شفاف؛ چشم را بازتر نشان می‌دهد و با آرایش صورتی و نقره‌ای خوب جفت می‌شود.',
+      eye: 'assets/images/rainbow/eye-vega-blue.jpg',
+      model: 'assets/images/rainbow/model-vega-blue.webp'
+    },
+    {
+      name: 'WHITE GRAY 3T',
+      slug: 'white-gray-3t',
+      short: 'وایت گری',
+      color: 'بنفش دودی',
+      c2: '#c6b6d8',
+      dia: '۱۴.۲ میلی‌متر',
+      bc: '۸.۶ میلی‌متر',
+      sph: 'فقط پلانو (۰.۰۰)',
+      desc: 'خاکستریِ بنفش‌زده با هالهٔ روشن دور عنبیه؛ گزینه‌ای نرم برای عصر و نور کم.',
+      eye: 'assets/images/rainbow/eye-white-gray-3t.jpg',
+      model: 'assets/images/rainbow/model-white-gray-3t.webp'
+    },
+    {
+      name: 'SOLE GREEN 3T',
+      slug: 'sole-green-3t',
+      short: 'سول گرین',
+      color: 'سبز زیتونی',
+      c2: '#b0c48f',
+      dia: '۱۴.۲ میلی‌متر',
+      bc: '۸.۶ میلی‌متر',
+      sph: '۰.۰۰ تا ۱۰.۰۰',
+      desc: 'سبز زیتونیِ مات با حاشیهٔ محو؛ روی چشم روشن و قهوه‌ای، ته‌رنگ خاص و طبیعی می‌سازد.',
+      eye: 'assets/images/rainbow/eye-sole-green-3t.jpg',
+      model: 'assets/images/rainbow/model-sole-green-3t.webp'
+    }
   ];
+  rainbowIndex = 0;
+  rainbowFront = 0;
+  rainbowLayers: string[] = ['assets/images/rainbow/model-sole-hazel-3t.webp', ''];
+  rainbowPlaying = true;
+  rainbowReduced = false;
+  rainbowToastOn = false;
+  rainbowToast = '';
+  private rbwAnim: Animation | null = null;
+  private rbwPointerX: number | null = null;
+  private rbwPointerY: number | null = null;
+  private rbwToastTimer: ReturnType<typeof setTimeout> | null = null;
+  private rbwScrollTimer: ReturnType<typeof setTimeout> | null = null;
 
   categoryMeta: { [key: number]: { desc: string; image: string; tag: string; en: string } } = {
     1: {
@@ -188,18 +292,34 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     { name: 'سارا کریمی', role: 'طراح گرافیک', text: 'پشتیبانی خیلی حرفه‌ای بود؛ در انتخاب فرم مناسب صورتم کمکم کردند و نتیجه از انتظارم بهتر شد.' }
   ];
 
-  constructor(private shopService: ShopService, private basketService: BasketService, private router: Router) {}
+  constructor(
+    private shopService: ShopService,
+    private basketService: BasketService,
+    private lensCatalog: LensCatalogApiService,
+    private router: Router
+  ) {}
 
   ngOnInit(): void {
+    this.rainbowReduced = this.prefersReducedMotion();
+    this.rainbowPlaying = !this.rainbowReduced;
+    this.rainbowLayers = [this.rainbowLenses[0].model, ''];
+    if (typeof Image !== 'undefined') {
+      this.rainbowLenses.forEach((l) => {
+        const img = new Image();
+        img.src = l.model;
+      });
+    }
     this.loadProducts();
     this.loadTypes();
     this.loadBrands();
     this.loadHeroSlides();
+    this.loadLensFamilies();
     this.restartHeroTimer();
   }
 
   ngAfterViewInit(): void {
     this.restartBrandTimer();
+    this.selectRainbow(0, true);
   }
 
   ngOnDestroy(): void {
@@ -209,7 +329,166 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.toastTimer) clearTimeout(this.toastTimer);
     if (this.detailTimer) clearTimeout(this.detailTimer);
     if (this.bumpTimer) clearTimeout(this.bumpTimer);
+    if (this.rbwAnim) {
+      this.rbwAnim.onfinish = null;
+      this.rbwAnim.cancel();
+      this.rbwAnim = null;
+    }
+    if (this.rbwToastTimer) clearTimeout(this.rbwToastTimer);
+    if (this.rbwScrollTimer) clearTimeout(this.rbwScrollTimer);
     this.subs.unsubscribe();
+  }
+
+  get activeRainbow(): IRainbowLens {
+    return this.rainbowLenses[this.rainbowIndex] || this.rainbowLenses[0];
+  }
+
+  trackRainbow(_index: number, item: IRainbowLens): string {
+    return item.slug;
+  }
+
+  /** Selects a Rainbow lens, cross-fades the model layer and restarts the auto-play bar. */
+  selectRainbow(index: number, skipScroll = false): void {
+    const n = this.rainbowLenses.length;
+    if (!n) return;
+    const i = ((index % n) + n) % n;
+    this.rainbowIndex = i;
+    const lens = this.rainbowLenses[i];
+    const current = this.rainbowLayers[this.rainbowFront];
+    if (current !== lens.model) {
+      const back = 1 - this.rainbowFront;
+      this.rainbowLayers[back] = lens.model;
+      this.rainbowFront = back;
+    }
+    this.startRainbowBar();
+    if (!skipScroll) this.scrollRainbowEye(i);
+  }
+
+  stepRainbow(dir: number): void {
+    this.selectRainbow(this.rainbowIndex + dir);
+  }
+
+  toggleRainbowPlay(): void {
+    const next = !this.rainbowPlaying;
+    this.rainbowPlaying = next;
+    if (!this.rbwAnim) {
+      if (next) this.startRainbowBar();
+      return;
+    }
+    if (next) {
+      if (this.rbwAnim.playState === 'finished') this.startRainbowBar();
+      else this.rbwAnim.play();
+    } else {
+      this.rbwAnim.pause();
+    }
+  }
+
+  restartRainbow(): void {
+    this.rainbowPlaying = true;
+    this.selectRainbow(0);
+    this.flashRainbow('تیزر از ابتدا پخش می‌شود');
+  }
+
+  onRainbowKeydown(event: KeyboardEvent): void {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const tag = (event.target as HTMLElement | null)?.tagName || '';
+    const k = event.key;
+    if (k === 'ArrowLeft') {
+      event.preventDefault();
+      this.stepRainbow(1);
+    } else if (k === 'ArrowRight') {
+      event.preventDefault();
+      this.stepRainbow(-1);
+    } else if (k === 'Home') {
+      event.preventDefault();
+      this.selectRainbow(0);
+    } else if (k === 'End') {
+      event.preventDefault();
+      this.selectRainbow(this.rainbowLenses.length - 1);
+    } else if (k === ' ' || k === 'Spacebar') {
+      if (tag === 'BUTTON' || tag === 'A') return;
+      event.preventDefault();
+      this.toggleRainbowPlay();
+    } else if (k >= '1' && k <= '5' && k.length === 1) {
+      this.selectRainbow(+k - 1);
+    } else if (k === 'r' || k === 'R') {
+      this.restartRainbow();
+    }
+  }
+
+  onRainbowPointerDown(event: PointerEvent): void {
+    if ((event.target as HTMLElement | null)?.closest?.('button, a')) return;
+    this.rbwPointerX = event.clientX;
+    this.rbwPointerY = event.clientY;
+  }
+
+  onRainbowPointerUp(event: PointerEvent): void {
+    if (this.rbwPointerX === null) return;
+    const dx = event.clientX - this.rbwPointerX;
+    const dy = event.clientY - (this.rbwPointerY ?? event.clientY);
+    this.rbwPointerX = null;
+    this.rbwPointerY = null;
+    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) this.stepRainbow(dx < 0 ? 1 : -1);
+  }
+
+  onRainbowPointerCancel(): void {
+    this.rbwPointerX = null;
+    this.rbwPointerY = null;
+  }
+
+  private startRainbowBar(): void {
+    const bar = this.rbwBar?.nativeElement;
+    if (!bar) return;
+    if (this.rbwAnim) {
+      this.rbwAnim.onfinish = null;
+      this.rbwAnim.cancel();
+      this.rbwAnim = null;
+    }
+    bar.style.width = '0%';
+    if (this.rainbowReduced || typeof bar.animate !== 'function') return;
+    const anim = bar.animate([{ width: '0%' }, { width: '100%' }], {
+      duration: this.rainbowMs,
+      easing: 'linear',
+      fill: 'forwards'
+    });
+    anim.onfinish = () => {
+      if (!this.rainbowPlaying) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.startRainbowBar();
+        return;
+      }
+      this.selectRainbow(this.rainbowIndex + 1);
+    };
+    if (!this.rainbowPlaying) anim.pause();
+    this.rbwAnim = anim;
+  }
+
+  private scrollRainbowEye(index: number): void {
+    if (this.rbwScrollTimer) clearTimeout(this.rbwScrollTimer);
+    this.rbwScrollTimer = setTimeout(() => {
+      const el = this.rbwEyes?.toArray()[index]?.nativeElement;
+      const rail = el?.parentElement;
+      if (!el || !rail || typeof rail.scrollTo !== 'function') return;
+      const er = el.getBoundingClientRect();
+      const rr = rail.getBoundingClientRect();
+      const maxLeft = Math.max(0, rail.scrollWidth - rail.clientWidth);
+      const maxTop = Math.max(0, rail.scrollHeight - rail.clientHeight);
+      const left = Math.min(maxLeft, Math.max(0, rail.scrollLeft + (er.left - rr.left) - (rail.clientWidth - er.width) / 2));
+      const top = Math.min(maxTop, Math.max(0, rail.scrollTop + (er.top - rr.top) - (rail.clientHeight - er.height) / 2));
+      try {
+        rail.scrollTo({ left, top, behavior: this.rainbowReduced ? 'auto' : 'smooth' });
+      } catch {
+        rail.scrollLeft = left;
+        rail.scrollTop = top;
+      }
+    }, 0);
+  }
+
+  private flashRainbow(message: string): void {
+    this.rainbowToast = message;
+    this.rainbowToastOn = true;
+    if (this.rbwToastTimer) clearTimeout(this.rbwToastTimer);
+    this.rbwToastTimer = setTimeout(() => (this.rainbowToastOn = false), 1900);
   }
 
   @HostListener('document:keydown.escape')
@@ -227,6 +506,65 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     if (type?.id === 2) return 'cat-frame-men.png';
     if (type?.id === 3) return 'cat-frame-screen.png';
     return 'cat-frame-women.png';
+  }
+
+  frameTint(index: number): string {
+    return this.frameTints[index % this.frameTints.length];
+  }
+
+  trackLensFamily(_index: number, item: IHeroLensFamily) {
+    return item.name;
+  }
+
+  /** Minimal 3D tilt for the category bubbles (skipped for touch / reduced motion). */
+  onCatMove(event: PointerEvent) {
+    if (event.pointerType === 'touch' || this.prefersReducedMotion()) return;
+    const el = event.currentTarget as HTMLElement | null;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const px = (event.clientX - rect.left) / rect.width - 0.5;
+    const py = (event.clientY - rect.top) / rect.height - 0.5;
+    el.style.setProperty('--cry', (px * 20).toFixed(2) + 'deg');
+    el.style.setProperty('--crx', (-py * 18).toFixed(2) + 'deg');
+    el.classList.add('is-tilting');
+  }
+
+  onCatLeave(event: PointerEvent) {
+    const el = event.currentTarget as HTMLElement | null;
+    if (!el) return;
+    el.classList.remove('is-tilting');
+    el.style.removeProperty('--cry');
+    el.style.removeProperty('--crx');
+  }
+
+  private loadLensFamilies() {
+    const sub$ = this.lensCatalog.getModels().subscribe({
+      next: (res) => {
+        const counts = new Map<string, number>();
+        (res?.filters?.colorFamilies || []).forEach((f) => counts.set(f.name, f.count));
+        const picks = new Map<string, IHeroLensFamily>();
+        (res?.items || []).forEach((m) => {
+          const name = (m.colorFamily || '').trim();
+          if (!name || picks.has(name)) return;
+          picks.set(name, {
+            name,
+            count: counts.get(name) || 0,
+            hex: m.colorHex || '#9da793',
+            colorName: m.colorName || name,
+            image: this.lensCatalog.resolveAssetUrl(m.textureUrl || m.imageUrl)
+          });
+        });
+        const order = ['آبی', 'قهوه‌ای', 'سبز', 'خاکستری', 'زیتونی', 'عاجی'];
+        const rank = (name: string) => {
+          const i = order.indexOf(name);
+          return i < 0 ? 99 : i;
+        };
+        this.lensFamilies = [...picks.values()].sort((a, b) => rank(a.name) - rank(b.name));
+      },
+      error: () => {}
+    });
+    this.subs.add(sub$);
   }
 
   trackById(_index: number, item: IType) {

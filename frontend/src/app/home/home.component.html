@@ -166,23 +166,240 @@
   </div>
 </section>
 
-<!-- ================= COLLECTIONS ================= -->
-<section class="ed-collections" id="categories" aria-label="دسته‌بندی‌ها">
-  <div class="ed-cats">
-    <a
-      class="ed-cat"
-      *ngFor="let t of types; let i = index; trackBy: trackById"
-      routerLink="/shop"
-      [queryParams]="{ typeId: t.id }"
-      [attr.aria-label]="t.title"
-      appReveal="up"
-      [appRevealDelay]="i * 90"
-    >
-      <span class="ed-cat-shape" aria-hidden="true">
-        <img [src]="siteImg + frameImage(t)" alt="" width="460" height="180" />
-      </span>
-      <span class="ed-cat-name">{{ t.title }}</span>
-    </a>
+<!-- ================= RAINBOW LENS TEASER ================= -->
+<section class="rbw" id="services" tabindex="0" aria-label="لنز رنگی Rainbow" (keydown)="onRainbowKeydown($event)">
+  <div class="container-lux">
+    <div class="rbw-stage" [style.--c2]="activeRainbow.c2" [class.rbw-reduced]="rainbowReduced">
+      <span class="rbw-blob rbw-blob-a" aria-hidden="true"></span>
+      <span class="rbw-blob rbw-blob-b" aria-hidden="true"></span>
+
+      <header class="rbw-top">
+        <div class="rbw-brand">
+          <svg class="rbw-rbow" viewBox="0 0 72 40" aria-hidden="true">
+            <g fill="none" stroke-width="3.4" stroke-linecap="round">
+              <path d="M7 34a29 29 0 0 1 58 0" stroke="#9da793" />
+              <path d="M13 34a23 23 0 0 1 46 0" stroke="#ef8a3c" />
+              <path d="M19 34a17 17 0 0 1 34 0" stroke="#e5c04b" />
+              <path d="M25 34a11 11 0 0 1 22 0" stroke="#57b399" />
+              <path d="M31 34a5 5 0 0 1 10 0" stroke="#6d8fe0" />
+            </g>
+          </svg>
+          <div class="rbw-bt">
+            <b>Rainbow</b>
+            <span>لنز رنگی · کاتالوگ <i>P-CON</i></span>
+          </div>
+        </div>
+
+        <div class="rbw-tools">
+          <button
+            class="rbw-tbtn"
+            type="button"
+            [class.paused]="!rainbowPlaying"
+            (click)="toggleRainbowPlay()"
+            [attr.aria-pressed]="rainbowPlaying"
+            [attr.aria-label]="rainbowPlaying ? 'توقف پخش' : 'پخش خودکار'"
+            [title]="rainbowPlaying ? 'توقف پخش' : 'پخش خودکار'"
+          >
+            <svg class="rbw-ico rbw-ico-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" /></svg>
+            <svg class="rbw-ico rbw-ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.52.85l11-6.8a1 1 0 0 0 0-1.7l-11-6.8A1 1 0 0 0 8 5.2z" /></svg>
+          </button>
+          <button class="rbw-tbtn" type="button" (click)="restartRainbow()" title="پخش از ابتدا" aria-label="پخش از ابتدا">
+            <svg class="rbw-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5a7 7 0 1 1-6.55 4.55" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M4 4.5V10h5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <a class="rbw-catalog" routerLink="/lenses" title="کاتالوگ لنزهای رنگی" aria-label="مشاهده کاتالوگ لنزهای رنگی">
+            <svg class="rbw-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 8h14l-1.2 10.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+              <path d="M9 8V6.5a3 3 0 0 1 6 0V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <span>کاتالوگ</span>
+          </a>
+        </div>
+      </header>
+
+      <div class="rbw-layout">
+        <section class="rbw-left" aria-label="انتخاب لنز رنگی">
+          <div class="rbw-rail" role="listbox" aria-label="لنزهای رنگی Rainbow" aria-orientation="vertical">
+            <button
+              *ngFor="let l of rainbowLenses; let i = index; trackBy: trackRainbow"
+              #rbwEye
+              type="button"
+              class="rbw-eye"
+              role="option"
+              [attr.aria-selected]="i === rainbowIndex"
+              [attr.aria-label]="'انتخاب لنز ' + l.short"
+              [title]="l.short"
+              (click)="selectRainbow(i)"
+            >
+              <img [src]="l.eye" [alt]="'نمونهٔ چشم با لنز ' + l.short" loading="lazy" draggable="false" />
+              <span class="rbw-lbl">{{ l.short }}</span>
+            </button>
+          </div>
+
+          <article class="rbw-panel" aria-live="polite">
+            <div class="rbw-chips">
+              <span class="rbw-chip">P-CON SERIES</span>
+              <span class="rbw-chip rbw-chip--color">{{ activeRainbow.color }}</span>
+            </div>
+            <h3 class="rbw-lname" dir="ltr">{{ activeRainbow.name }}</h3>
+            <p class="rbw-lsub">رنگ چشم: {{ activeRainbow.color }}</p>
+            <p class="rbw-desc">{{ activeRainbow.desc }}</p>
+            <dl class="rbw-specs">
+              <div>
+                <dt>قطر</dt>
+                <dd>{{ activeRainbow.dia }}</dd>
+              </div>
+              <div>
+                <dt>انحنای پایه</dt>
+                <dd>{{ activeRainbow.bc }}</dd>
+              </div>
+              <div>
+                <dt>محدودهٔ نمره</dt>
+                <dd>{{ activeRainbow.sph }}</dd>
+              </div>
+            </dl>
+            <div class="rbw-buy">
+              <div class="rbw-price">
+                <small>قیمت</small>
+                <b>استعلام قیمت</b>
+              </div>
+              <a class="rbw-add" [routerLink]="['/lenses', activeRainbow.slug]">مشاهده و سفارش</a>
+            </div>
+          </article>
+        </section>
+
+        <section
+          class="rbw-right"
+          aria-label="پیش‌نمایش لنز روی مدل"
+          (pointerdown)="onRainbowPointerDown($event)"
+          (pointerup)="onRainbowPointerUp($event)"
+          (pointercancel)="onRainbowPointerCancel()"
+        >
+          <div class="rbw-modelbox">
+            <img
+              class="rbw-mlayer"
+              [class.on]="rainbowFront === 0"
+              [src]="rainbowLayers[0]"
+              [alt]="rainbowFront === 0 ? 'مدل با لنز رنگی ' + activeRainbow.short : ''"
+              [attr.aria-hidden]="rainbowFront === 0 ? null : 'true'"
+              draggable="false"
+            />
+            <img
+              class="rbw-mlayer"
+              [class.on]="rainbowFront === 1"
+              [src]="rainbowLayers[1]"
+              [alt]="rainbowFront === 1 ? 'مدل با لنز رنگی ' + activeRainbow.short : ''"
+              [attr.aria-hidden]="rainbowFront === 1 ? null : 'true'"
+              draggable="false"
+            />
+          </div>
+          <span class="rbw-shot">{{ activeRainbow.short }} · {{ activeRainbow.color }}</span>
+          <button class="rbw-nav rbw-prev" type="button" (click)="stepRainbow(-1)" aria-label="لنز قبلی" title="لنز قبلی">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <button class="rbw-nav rbw-next" type="button" (click)="stepRainbow(1)" aria-label="لنز بعدی" title="لنز بعدی">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+        </section>
+      </div>
+
+      <div class="rbw-progress" aria-hidden="true"><i #rbwBar></i></div>
+      <div class="rbw-toast" [class.on]="rainbowToastOn" role="status" aria-live="polite">{{ rainbowToast }}</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= COLLECTIONS / CATEGORIES ================= -->
+<section class="ed-collections vcat" id="categories" aria-label="دسته‌بندی محصولات">
+  <div class="container-lux">
+    <header class="vcat-head" appReveal="up">
+      <span class="micro">01 — Categories</span>
+      <h2>دسته‌بندی <span class="vcat-outline">محصولات</span></h2>
+      <p>فریم‌های طبی و آفتابی و لنزهای رنگی؛ روی هر حباب بزن تا مستقیم به همان دسته بروی.</p>
+    </header>
+
+    <div class="vcat-group" appReveal="up">
+      <div class="vcat-group-head">
+        <h3>دسته‌بندی عینک‌ها</h3>
+        <span class="vcat-rule" aria-hidden="true"></span>
+        <a routerLink="/shop" class="vcat-all">همه فریم‌ها <span class="fas fa-arrow-left" aria-hidden="true"></span></a>
+      </div>
+      <ul class="vcat-row vcat-row--frames" role="list">
+        <li class="vcat-item" *ngFor="let t of types; let i = index; trackBy: trackById" appReveal="up" [appRevealDelay]="i * 70">
+          <a
+            class="vcat-tile"
+            routerLink="/shop"
+            [queryParams]="{ typeId: t.id }"
+            [attr.aria-label]="'مشاهده ' + t.title"
+            (pointermove)="onCatMove($event)"
+            (pointerleave)="onCatLeave($event)"
+          >
+            <span class="vcat-float" aria-hidden="true" [style.--d]="(i * -0.8) + 's'">
+              <span class="vcat-tilt">
+                <span class="vcat-sphere" [style.--tint]="frameTint(i)">
+                  <img class="vcat-frame" [src]="siteImg + frameImage(t)" alt="" draggable="false" loading="lazy" />
+                  <span class="vcat-gloss"></span>
+                </span>
+              </span>
+            </span>
+            <span class="vcat-label">{{ t.title }}</span>
+          </a>
+        </li>
+        <li class="vcat-item" appReveal="up" [appRevealDelay]="types.length * 70">
+          <a
+            class="vcat-tile vcat-tile--all"
+            routerLink="/shop"
+            aria-label="مشاهده همه عینک‌ها"
+            (pointermove)="onCatMove($event)"
+            (pointerleave)="onCatLeave($event)"
+          >
+            <span class="vcat-float" aria-hidden="true" [style.--d]="(types.length * -0.8) + 's'">
+              <span class="vcat-tilt">
+                <span class="vcat-sphere" [style.--tint]="frameTint(types.length)">
+                  <img class="vcat-frame" src="assets/images/hero/glasses-lumen.png" alt="" draggable="false" loading="lazy" />
+                  <span class="vcat-gloss"></span>
+                </span>
+              </span>
+            </span>
+            <span class="vcat-label">همه عینک‌ها</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    @if (lensFamilies.length) {
+      <div class="vcat-group" appReveal="up">
+        <div class="vcat-group-head">
+          <h3>دسته‌بندی لنزها</h3>
+          <span class="vcat-rule" aria-hidden="true"></span>
+          <a routerLink="/lenses" class="vcat-all">کاتالوگ لنز رنگی <span class="fas fa-arrow-left" aria-hidden="true"></span></a>
+        </div>
+        <ul class="vcat-row vcat-row--lenses" role="list">
+          <li class="vcat-item" *ngFor="let f of lensFamilies; let i = index; trackBy: trackLensFamily" appReveal="up" [appRevealDelay]="i * 70">
+            <a
+              class="vcat-tile vcat-tile--lens"
+              routerLink="/lenses"
+              [queryParams]="{ colorFamily: f.name }"
+              [attr.aria-label]="'لنز رنگی ' + f.name + ' — ' + f.count + ' مدل'"
+              (pointermove)="onCatMove($event)"
+              (pointerleave)="onCatLeave($event)"
+            >
+              <span class="vcat-float" aria-hidden="true" [style.--d]="(i * -0.8 - 0.4) + 's'">
+                <span class="vcat-tilt">
+                  <span class="vcat-sphere" [style.--tint]="f.hex">
+                    <img class="vcat-lens" [src]="f.image" alt="" draggable="false" loading="lazy" />
+                    <span class="vcat-gloss"></span>
+                  </span>
+                </span>
+              </span>
+              <span class="vcat-label">لنز {{ f.name }}</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    }
   </div>
 </section>
 
@@ -217,65 +434,6 @@
         </div>
       </div>
     </ng-template>
-  </div>
-</section>
-
-<!-- ================= LENS ATELIER ================= -->
-<section class="ed-lenses" id="services">
-  <div class="container-lux">
-    <span class="sec-ghost" aria-hidden="true">03</span>
-    <div class="lenses-head">
-      <div appReveal="up">
-        <span class="micro">Lens Atelier — 03</span>
-        <h2>عدسی‌ای که برای چشم تو ساخته می‌شود.</h2>
-      </div>
-      <p appReveal="up" [appRevealDelay]="120">
-        بعد از انتخاب فریم، کار ما تازه شروع می‌شود؛ نسخهٔ چشم‌پزشک را می‌گیریم، عدسی را با دستگاه دقیق روی فریم می‌نشانیم و
-        تحویل می‌دهیم.
-      </p>
-    </div>
-
-    <div class="lenses-grid">
-      <div class="lenses-copy">
-        <div class="lenses-cards">
-          <article class="lens-card" *ngFor="let l of lenses; let i = index" appReveal="up" [appRevealDelay]="120 + i * 70">
-            <span class="lens-card-no font-serif" aria-hidden="true">{{ '0' + (i + 1) }}</span>
-            <span class="lens-ic" aria-hidden="true"><span class="fas" [ngClass]="l.icon"></span></span>
-            <h3>{{ l.title }}</h3>
-            <p>{{ l.desc }}</p>
-          </article>
-        </div>
-
-        <div class="lenses-actions" appReveal="up" [appRevealDelay]="420">
-          <a routerLink="/shop" class="btn-lux btn-lux-primary">انتخاب فریم و عدسی <span class="fas fa-arrow-left"></span></a>
-          <a href="tel:09153034355" class="lenses-phone">
-            <small>مشاوره با کارشناس عدسی</small>
-            <strong>۰۹۱۵ ۳۰۳ ۴۳۵۵</strong>
-          </a>
-        </div>
-      </div>
-
-      <figure class="lenses-media" appReveal="mask" [appRevealDelay]="120">
-        <div class="lens-stage" aria-hidden="true">
-          <span class="lens-orbit lens-orbit-1"></span>
-          <span class="lens-orbit lens-orbit-2"></span>
-          <span class="lens-orbit lens-orbit-3"></span>
-          <span class="lens-disc"><span class="lens-sheen"></span></span>
-          <span class="lens-note lens-note-1"><b>ضد انعکاس</b><small>AR Coating</small></span>
-          <span class="lens-note lens-note-2"><b>فیلتر نور آبی</b><small>Blue Light Filter</small></span>
-          <span class="lens-note lens-note-3"><b>ضد آفتاب</b><small>UV400</small></span>
-          <span class="lens-note lens-note-4"><b>ضریب شکست</b><small>1.67 High Index</small></span>
-          <span class="lens-stamp font-serif">Lens Atelier</span>
-        </div>
-        <figcaption class="lenses-chip">
-          <span class="lens-chip-ic" aria-hidden="true"><span class="fas fa-circle-check"></span></span>
-          <span>
-            <strong>نصب عدسی تخصصی</strong>
-            <small>زیر نظر متخصص اپتومتری، با دستگاه دیجیتال</small>
-          </span>
-        </figcaption>
-      </figure>
-    </div>
   </div>
 </section>
 
