@@ -311,129 +311,89 @@
   </div>
 </section>
 
-<!-- ================= COLLECTIONS / CATEGORIES ================= -->
+<!-- ================= COLLECTIONS / CATEGORIES + PRODUCTS (glass bubbles + live grid) ================= -->
 <section class="ed-collections vcat" id="categories" aria-label="دسته‌بندی محصولات">
   <div class="container-lux">
-    <header class="vcat-head" appReveal="up">
-      <span class="micro">01 — Categories</span>
-      <h2>دسته‌بندی <span class="vcat-outline">محصولات</span></h2>
-      <p>فریم‌های طبی و آفتابی و لنزهای رنگی؛ روی هر حباب بزن تا مستقیم به همان دسته بروی.</p>
-    </header>
+    <ul class="vcat-row vcat-row--frames" role="list" aria-label="انتخاب دسته‌بندی">
+      <li class="vcat-item" *ngFor="let t of types; let i = index; trackBy: trackById" appReveal="up" [appRevealDelay]="i * 70">
+        <button
+          type="button"
+          class="vcat-tile"
+          [class.is-active]="categoryTypeId === t.id"
+          [attr.aria-pressed]="categoryTypeId === t.id"
+          [attr.aria-label]="'نمایش محصولات ' + t.title"
+          (click)="selectCategory(t.id)"
+          (pointermove)="onCatMove($event)"
+          (pointerleave)="onCatLeave($event)"
+        >
+          <span class="vcat-float" aria-hidden="true" [style.--d]="(i * -0.8) + 's'">
+            <span class="vcat-tilt">
+              <span class="vcat-sphere" [style.--tint]="frameTint(i)">
+                <img class="vcat-frame" [src]="siteImg + frameImage(t)" alt="" draggable="false" loading="lazy" />
+                <span class="vcat-gloss"></span>
+              </span>
+            </span>
+          </span>
+          <span class="vcat-label">{{ t.title }}</span>
+        </button>
+      </li>
+      <li class="vcat-item" appReveal="up" [appRevealDelay]="types.length * 70">
+        <button
+          type="button"
+          class="vcat-tile vcat-tile--all"
+          [class.is-active]="categoryTypeId === 0"
+          [attr.aria-pressed]="categoryTypeId === 0"
+          aria-label="نمایش همه عینک‌ها"
+          (click)="selectCategory(0)"
+          (pointermove)="onCatMove($event)"
+          (pointerleave)="onCatLeave($event)"
+        >
+          <span class="vcat-float" aria-hidden="true" [style.--d]="(types.length * -0.8) + 's'">
+            <span class="vcat-tilt">
+              <span class="vcat-sphere" [style.--tint]="frameTint(types.length)">
+                <img class="vcat-frame" src="assets/images/hero/glasses-lumen.png" alt="" draggable="false" loading="lazy" />
+                <span class="vcat-gloss"></span>
+              </span>
+            </span>
+          </span>
+          <span class="vcat-label">همه عینک‌ها</span>
+        </button>
+      </li>
+    </ul>
 
-    <div class="vcat-group" appReveal="up">
-      <div class="vcat-group-head">
-        <h3>دسته‌بندی عینک‌ها</h3>
+    <div class="vcat-products" [attr.aria-busy]="categoryLoading">
+      <div class="vcat-products-head" appReveal="up">
+        <h3>{{ activeCategoryTitle }}</h3>
         <span class="vcat-rule" aria-hidden="true"></span>
-        <a routerLink="/shop" class="vcat-all">همه فریم‌ها <span class="fas fa-arrow-left" aria-hidden="true"></span></a>
+        <span class="vcat-count" aria-live="polite">{{ categoryLoading ? 'در حال بارگذاری…' : activeCategoryCount }}</span>
       </div>
-      <ul class="vcat-row vcat-row--frames" role="list">
-        <li class="vcat-item" *ngFor="let t of types; let i = index; trackBy: trackById" appReveal="up" [appRevealDelay]="i * 70">
-          <a
-            class="vcat-tile"
-            routerLink="/shop"
-            [queryParams]="{ typeId: t.id }"
-            [attr.aria-label]="'مشاهده ' + t.title"
-            (pointermove)="onCatMove($event)"
-            (pointerleave)="onCatLeave($event)"
-          >
-            <span class="vcat-float" aria-hidden="true" [style.--d]="(i * -0.8) + 's'">
-              <span class="vcat-tilt">
-                <span class="vcat-sphere" [style.--tint]="frameTint(i)">
-                  <img class="vcat-frame" [src]="siteImg + frameImage(t)" alt="" draggable="false" loading="lazy" />
-                  <span class="vcat-gloss"></span>
-                </span>
-              </span>
-            </span>
-            <span class="vcat-label">{{ t.title }}</span>
-          </a>
-        </li>
-        <li class="vcat-item" appReveal="up" [appRevealDelay]="types.length * 70">
-          <a
-            class="vcat-tile vcat-tile--all"
-            routerLink="/shop"
-            aria-label="مشاهده همه عینک‌ها"
-            (pointermove)="onCatMove($event)"
-            (pointerleave)="onCatLeave($event)"
-          >
-            <span class="vcat-float" aria-hidden="true" [style.--d]="(types.length * -0.8) + 's'">
-              <span class="vcat-tilt">
-                <span class="vcat-sphere" [style.--tint]="frameTint(types.length)">
-                  <img class="vcat-frame" src="assets/images/hero/glasses-lumen.png" alt="" draggable="false" loading="lazy" />
-                  <span class="vcat-gloss"></span>
-                </span>
-              </span>
-            </span>
-            <span class="vcat-label">همه عینک‌ها</span>
-          </a>
-        </li>
-      </ul>
-    </div>
 
-    @if (lensFamilies.length) {
-      <div class="vcat-group" appReveal="up">
-        <div class="vcat-group-head">
-          <h3>دسته‌بندی لنزها</h3>
-          <span class="vcat-rule" aria-hidden="true"></span>
-          <a routerLink="/lenses" class="vcat-all">کاتالوگ لنز رنگی <span class="fas fa-arrow-left" aria-hidden="true"></span></a>
+      @if (categoryLoading) {
+        <div class="products-grid">
+          <div class="skeleton-card" *ngFor="let s of [1, 2, 3, 4]">
+            <div class="sk-media"></div>
+            <div class="sk-line sk-title"></div>
+            <div class="sk-line"></div>
+            <div class="sk-line sk-short"></div>
+          </div>
         </div>
-        <ul class="vcat-row vcat-row--lenses" role="list">
-          <li class="vcat-item" *ngFor="let f of lensFamilies; let i = index; trackBy: trackLensFamily" appReveal="up" [appRevealDelay]="i * 70">
-            <a
-              class="vcat-tile vcat-tile--lens"
-              routerLink="/lenses"
-              [queryParams]="{ colorFamily: f.name }"
-              [attr.aria-label]="'لنز رنگی ' + f.name + ' — ' + f.count + ' مدل'"
-              (pointermove)="onCatMove($event)"
-              (pointerleave)="onCatLeave($event)"
-            >
-              <span class="vcat-float" aria-hidden="true" [style.--d]="(i * -0.8 - 0.4) + 's'">
-                <span class="vcat-tilt">
-                  <span class="vcat-sphere" [style.--tint]="f.hex">
-                    <img class="vcat-lens" [src]="f.image" alt="" draggable="false" loading="lazy" />
-                    <span class="vcat-gloss"></span>
-                  </span>
-                </span>
-              </span>
-              <span class="vcat-label">لنز {{ f.name }}</span>
-            </a>
-          </li>
-        </ul>
-      </div>
-    }
-  </div>
-</section>
-
-<!-- ================= FEATURED PRODUCTS ================= -->
-<section class="section-pad ed-featured">
-  <div class="container-lux">
-    <div class="section-head">
-      <div appReveal="up">
-        <span class="micro">02 — New Arrivals</span>
-        <h2>منتخب این فصل</h2>
-        <p>محبوب‌ترین فریم‌های اورجینال کالکشن جدید؛ همه با امکان تست مجازی روی چهره قبل از خرید.</p>
-      </div>
-      <a routerLink="/shop" class="link-more" appReveal="left" [appRevealDelay]="140">مشاهده فروشگاه <span class="fas fa-arrow-left"></span></a>
-    </div>
-
-    <div class="products-grid" *ngIf="!loading; else skeletons">
-      <app-card-shop
-        *ngFor="let p of featured; let i = index; trackBy: trackProduct"
-        [product]="p"
-        appReveal="up"
-        [appRevealDelay]="(i % 4) * 80"
-      ></app-card-shop>
-    </div>
-
-    <ng-template #skeletons>
-      <div class="products-grid">
-        <div class="skeleton-card" *ngFor="let s of [1, 2, 3, 4]">
-          <div class="sk-media"></div>
-          <div class="sk-line sk-title"></div>
-          <div class="sk-line"></div>
-          <div class="sk-line sk-short"></div>
+      } @else if (categoryProducts.length) {
+        <div class="products-grid">
+          <app-card-shop
+            *ngFor="let p of categoryProducts; let i = index; trackBy: trackProduct"
+            [product]="p"
+            appReveal="up"
+            [appRevealDelay]="(i % 4) * 70"
+          ></app-card-shop>
         </div>
-      </div>
-    </ng-template>
+      } @else {
+        <div class="vcat-empty">
+          <span class="vcat-empty-ic" aria-hidden="true"><span class="fas fa-glasses"></span></span>
+          <strong>هنوز محصولی در این دسته ثبت نشده است</strong>
+          <p>به‌زودی فریم‌های این دسته اضافه می‌شوند؛ فعلاً می‌توانی دسته دیگری را انتخاب کنی.</p>
+        </div>
+      }
+    </div>
   </div>
 </section>
 
@@ -480,84 +440,6 @@
   </div>
 </section>
 
-<!-- ================= 3D STUDIO ================= -->
-<section class="section-pad ed-studio">
-  <div class="container-lux">
-    <span class="sec-ghost" aria-hidden="true">05</span>
-    <div class="studio-grid">
-      <div class="studio-copy">
-        <span class="micro" appReveal="up">05 — 3D Studio</span>
-        <h2 appReveal="up" [appRevealDelay]="80">فریم را از هر زاویه ببین.</h2>
-        <p appReveal="up" [appRevealDelay]="150">
-          فریم انتخابی‌ات را در یک استودیوی سه‌بعدی بچرخان، جزئیات دسته، پل و ابرو را از نزدیک بررسی کن و عدسی دلخواه را
-          روی همان فریم امتحان کن.
-        </p>
-
-        <ul class="studio-perks">
-          <li *ngFor="let item of studioPerks; let i = index" appReveal="right" [appRevealDelay]="200 + i * 90">
-            <span class="perk-num font-serif">{{ item.n }}</span>
-            <div>
-              <strong>{{ item.title }}</strong>
-              <small>{{ item.desc }}</small>
-            </div>
-          </li>
-        </ul>
-
-        <div class="studio-actions" appReveal="up" [appRevealDelay]="480">
-          <a routerLink="/try-on" class="btn-lux btn-lux-primary">
-            <span class="fas fa-camera-retro"></span>
-            تست روی چهره من
-          </a>
-          <a [routerLink]="studioProduct ? ['/shop', studioProduct.id] : ['/shop']" class="btn-lux btn-lux-ghost">
-            جزئیات فریم
-            <span class="fas fa-arrow-left"></span>
-          </a>
-        </div>
-      </div>
-
-      <div class="studio-panel" appReveal="mask" [appRevealDelay]="160">
-        <span class="panel-corner panel-corner--start micro">360° — Drag</span>
-        <span class="panel-corner panel-corner--end micro">{{ studioProduct?.productBrand || 'MSN OPTIC' }}</span>
-
-        <app-glasses-3d
-          *ngIf="studioProduct; else studioLoading"
-          [productId]="studioProduct.id"
-          variant="hero"
-          [showHint]="false"
-          [showLensToggle]="true"
-        ></app-glasses-3d>
-        <ng-template #studioLoading>
-          <div class="studio-loading">
-            <span class="g3d-spinner"></span>
-            <small>در حال آماده‌سازی نمایش سه‌بعدی...</small>
-          </div>
-        </ng-template>
-
-        <div class="studio-picker" *ngIf="featured.length > 1" role="tablist" aria-label="انتخاب فریم برای نمایش سه‌بعدی">
-          <button
-            type="button"
-            role="tab"
-            *ngFor="let p of featured.slice(0, 4); let i = index"
-            class="studio-dot"
-            [class.active]="studioIndex === i"
-            (click)="selectStudio(i)"
-            [title]="p.productBrand + ' — ' + p.title"
-            [attr.aria-label]="p.title"
-            [attr.aria-selected]="studioIndex === i"
-          >
-            <img [src]="p.pictureUrl" [alt]="p.title" loading="lazy" />
-          </button>
-        </div>
-
-        <div class="studio-caption" *ngIf="studioProduct as sp">
-          <span class="studio-caption-brand">{{ sp.productBrand }}</span>
-          <a class="studio-caption-title" [routerLink]="['/shop', sp.id]">{{ sp.title }}</a>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
 <!-- ================= BRANDS ================= -->
 <section class="ed-brands" aria-label="برندهای عینک مهندس">
   <div class="container-lux">
@@ -576,7 +458,20 @@
       (mouseleave)="onBrandLeave()"
       (focusin)="onBrandFocusIn()"
       (focusout)="onBrandFocusOut($event)"
+      (touchstart)="onBrandTouchStart()"
+      (touchend)="onBrandTouchEnd()"
+      (touchcancel)="onBrandTouchEnd()"
     >
+      <button
+        type="button"
+        class="brand-nav brand-nav--prev"
+        (click)="prevBrand()"
+        [disabled]="brandPrevDisabled"
+        aria-label="برند قبلی"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.6 11.4 8 6 13.4" /></svg>
+      </button>
+
       <div
         class="brand-viewport"
         #brandTrack
@@ -593,28 +488,21 @@
           [queryParams]="{ brandId: b.id }"
           [attr.aria-label]="'مشاهده فریم‌های ' + b.title"
         >
-          <span class="brand-slide-logo">
+          <span class="brand-slide-logo" [style.--logo]="'url(' + brandLogo(b) + ')'">
             <img [src]="brandLogo(b)" alt="" draggable="false" />
           </span>
         </a>
       </div>
 
-      <div class="brand-controls">
-        <div class="brand-progress" aria-hidden="true">
-          <span class="brand-progress-fill" [style.width.%]="brandProgress"></span>
-        </div>
-        <span class="brand-count font-serif" aria-hidden="true">
-          {{ (brandIndex + 1) < 10 ? '0' + (brandIndex + 1) : brandIndex + 1 }} / {{ brands.length < 10 ? '0' + brands.length : brands.length }}
-        </span>
-        <div class="brand-btns">
-          <button type="button" class="brand-btn" (click)="prevBrand()" aria-label="برند قبلی">
-            <span class="fas fa-arrow-right"></span>
-          </button>
-          <button type="button" class="brand-btn" (click)="nextBrand()" aria-label="برند بعدی">
-            <span class="fas fa-arrow-left"></span>
-          </button>
-        </div>
-      </div>
+      <button
+        type="button"
+        class="brand-nav brand-nav--next"
+        (click)="nextBrand()"
+        [disabled]="brandNextDisabled"
+        aria-label="برند بعدی"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2.6 4.6 8 10 13.4" /></svg>
+      </button>
     </div>
   </div>
 </section>

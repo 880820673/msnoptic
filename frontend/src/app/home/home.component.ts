@@ -4,7 +4,6 @@ import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ShopService } from '../shop/shop.service';
 import { BasketService } from '../basket/basket.service';
-import { LensCatalogApiService } from '../shared/lens-catalog/lens-catalog.service';
 import { IProduct } from '../shared/models/product';
 import { IBrand } from '../shared/models/brand';
 import { IType } from '../shared/models/type';
@@ -21,14 +20,6 @@ interface IHeroShowcaseItem {
   productId: number;
   swatches: string[];
   product?: IProduct;
-}
-
-interface IHeroLensFamily {
-  name: string;
-  count: number;
-  hex: string;
-  colorName: string;
-  image: string;
 }
 
 interface IRainbowLens {
@@ -71,11 +62,19 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private subs = new Subscription();
   private heroTimer: ReturnType<typeof setInterval> | null = null;
-  private brandTimer: ReturnType<typeof setInterval> | null = null;
   private brandRaf = 0;
+  private brandScrollRaf = 0;
+  private brandTouchTimer: ReturnType<typeof setTimeout> | null = null;
   private brandHover = false;
   private brandFocus = false;
-  private readonly brandMs = 3800;
+  private brandTouch = false;
+  private brandPaused = false;
+  private brandPos = 0;
+  private brandDir = 1;
+  private brandLastTs = 0;
+  private readonly brandSpeed = 0.045;
+  brandPrevDisabled = true;
+  brandNextDisabled = false;
   private readonly brandLogosById: { [key: number]: string } = {
     1: 'rayban.svg',
     2: 'persol.svg',
@@ -89,7 +88,13 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   };
   readonly heroMs = 6000;
   readonly siteImg = environment.backendUrl.replace(/\/api\/?$/, '') + '/images/site/';
-  featured: IProduct[] = [];
+  /** Products listed under the category bubbles (typeId 0 = all frames). */
+  categoryTypeId = 0;
+  categoryProducts: IProduct[] = [];
+  categoryCount = 0;
+  categoryLoading = true;
+  private categoryCache = new Map<number, { items: IProduct[]; count: number }>();
+  private categoryReq = 0;
   heroIndex = 0;
   heroView: 'list' | 'grid' | 'detail' = 'list';
   heroHover = false;
@@ -144,8 +149,6 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
       swatches: ['#b07a3a', '#8d8d8c', '#e7dcc4']
     }
   ];
-  studioIndex = 0;
-  studioProduct: IProduct = null;
   types: IType[] = [
     { id: 1, title: 'عینک طبی زنانه' },
     { id: 2, title: 'عینک طبی مردانه' },
@@ -154,13 +157,9 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     { id: 5, title: 'عینک آفتابی مردانه' }
   ];
   brands: IBrand[] = [];
-  brandIndex = 0;
-  brandProgress = 0;
-  loading = true;
 
   /** Soft pastel tints for the glass category bubbles (frame types). */
   readonly frameTints = ['#ecdad6', '#e6e1d2', '#dbe5ec', '#e3def0', '#dfe7dc', '#d9dde4'];
-  lensFamilies: IHeroLensFamily[] = [];
 
   heroSlides: IHeroSlide[] = DEFAULT_HERO_SLIDES;
 
@@ -273,12 +272,6 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     { n: '03', title: 'ذخیره کن و خرید کن', desc: 'عکس تست را ذخیره کن و اگر پسندیدی، همان فریم را به سبد خرید اضافه کن.' }
   ];
 
-  studioPerks = [
-    { n: '01', title: 'چرخش ۳۶۰ درجه', desc: 'فریم را با ماوس یا لمس بچرخان و از هر زاویه ببین.' },
-    { n: '02', title: 'تغییر عدسی', desc: 'شفاف، آفتابی، فیلتر نور آبی یا بدون عدسی.' },
-    { n: '03', title: 'همگام با تست مجازی', desc: 'همان فریمی که روی صورتت امتحان می‌کنی، اینجا هم می‌بینی.' }
-  ];
-
   features = [
     { icon: 'fa-certificate', title: 'ضمانت اصالت کالا', desc: 'تمامی فریم‌ها اورجینال و همراه با کارت ضمانت ۲۴ ماهه هستند.' },
     { icon: 'fa-truck-fast', title: 'ارسال سریع و مطمئن', desc: 'ارسال به سراسر کشور با بسته‌بندی ویژه و امکان تحویل اکسپرس.' },
@@ -295,7 +288,6 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   constructor(
     private shopService: ShopService,
     private basketService: BasketService,
-    private lensCatalog: LensCatalogApiService,
     private router: Router
   ) {}
 
@@ -313,19 +305,19 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.loadTypes();
     this.loadBrands();
     this.loadHeroSlides();
-    this.loadLensFamilies();
     this.restartHeroTimer();
   }
 
   ngAfterViewInit(): void {
-    this.restartBrandTimer();
+    this.startBrandAuto();
     this.selectRainbow(0, true);
   }
 
   ngOnDestroy(): void {
     this.stopHeroTimer();
-    this.stopBrandTimer();
-    if (this.brandRaf) cancelAnimationFrame(this.brandRaf);
+    this.stopBrandAuto();
+    if (this.brandScrollRaf) cancelAnimationFrame(this.brandScrollRaf);
+    if (this.brandTouchTimer) clearTimeout(this.brandTouchTimer);
     if (this.toastTimer) clearTimeout(this.toastTimer);
     if (this.detailTimer) clearTimeout(this.detailTimer);
     if (this.bumpTimer) clearTimeout(this.bumpTimer);
@@ -512,8 +504,52 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.frameTints[index % this.frameTints.length];
   }
 
-  trackLensFamily(_index: number, item: IHeroLensFamily) {
-    return item.name;
+  get activeCategoryTitle(): string {
+    if (!this.categoryTypeId) return 'همه عینک‌ها';
+    return this.types.find((t) => t.id === this.categoryTypeId)?.title || 'همه عینک‌ها';
+  }
+
+  get activeCategoryCount(): string {
+    return this.faDigits(this.categoryCount) + ' مدل';
+  }
+
+  private faDigits(value: number): string {
+    return String(value).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d]);
+  }
+
+  /** Category bubbles filter the product grid in place instead of navigating away. */
+  selectCategory(typeId: number) {
+    const id = Number(typeId) || 0;
+    if (id === this.categoryTypeId) return;
+    this.categoryTypeId = id;
+    const cached = this.categoryCache.get(id);
+    if (cached) {
+      this.categoryReq++;
+      this.categoryProducts = cached.items;
+      this.categoryCount = cached.count;
+      this.categoryLoading = false;
+      return;
+    }
+    const token = ++this.categoryReq;
+    this.categoryLoading = true;
+    const sub$ = this.shopService.getProductsByType(id).subscribe({
+      next: (res) => {
+        const items = res?.result || [];
+        const count = res?.count ?? items.length;
+        this.categoryCache.set(id, { items, count });
+        if (token !== this.categoryReq) return;
+        this.categoryProducts = items;
+        this.categoryCount = count;
+        this.categoryLoading = false;
+      },
+      error: () => {
+        if (token !== this.categoryReq) return;
+        this.categoryProducts = [];
+        this.categoryCount = 0;
+        this.categoryLoading = false;
+      }
+    });
+    this.subs.add(sub$);
   }
 
   /** Minimal 3D tilt for the category bubbles (skipped for touch / reduced motion). */
@@ -536,35 +572,6 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     el.classList.remove('is-tilting');
     el.style.removeProperty('--cry');
     el.style.removeProperty('--crx');
-  }
-
-  private loadLensFamilies() {
-    const sub$ = this.lensCatalog.getModels().subscribe({
-      next: (res) => {
-        const counts = new Map<string, number>();
-        (res?.filters?.colorFamilies || []).forEach((f) => counts.set(f.name, f.count));
-        const picks = new Map<string, IHeroLensFamily>();
-        (res?.items || []).forEach((m) => {
-          const name = (m.colorFamily || '').trim();
-          if (!name || picks.has(name)) return;
-          picks.set(name, {
-            name,
-            count: counts.get(name) || 0,
-            hex: m.colorHex || '#9da793',
-            colorName: m.colorName || name,
-            image: this.lensCatalog.resolveAssetUrl(m.textureUrl || m.imageUrl)
-          });
-        });
-        const order = ['آبی', 'قهوه‌ای', 'سبز', 'خاکستری', 'زیتونی', 'عاجی'];
-        const rank = (name: string) => {
-          const i = order.indexOf(name);
-          return i < 0 ? 99 : i;
-        };
-        this.lensFamilies = [...picks.values()].sort((a, b) => rank(a.name) - rank(b.name));
-      },
-      error: () => {}
-    });
-    this.subs.add(sub$);
   }
 
   trackById(_index: number, item: IType) {
@@ -718,17 +725,17 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onBrandEnter(): void {
     this.brandHover = true;
-    this.syncBrandTimer();
+    this.updateBrandPause();
   }
 
   onBrandLeave(): void {
     this.brandHover = false;
-    this.syncBrandTimer();
+    this.updateBrandPause();
   }
 
   onBrandFocusIn(): void {
     this.brandFocus = true;
-    this.syncBrandTimer();
+    this.updateBrandPause();
   }
 
   onBrandFocusOut(event: FocusEvent): void {
@@ -736,8 +743,26 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     const next = event.relatedTarget as Node | null;
     if (!host || !next || !host.contains(next)) {
       this.brandFocus = false;
-      this.syncBrandTimer();
+      this.updateBrandPause();
     }
+  }
+
+  onBrandTouchStart(): void {
+    this.brandTouch = true;
+    if (this.brandTouchTimer) {
+      clearTimeout(this.brandTouchTimer);
+      this.brandTouchTimer = null;
+    }
+    this.updateBrandPause();
+  }
+
+  onBrandTouchEnd(): void {
+    if (this.brandTouchTimer) clearTimeout(this.brandTouchTimer);
+    this.brandTouchTimer = setTimeout(() => {
+      this.brandTouchTimer = null;
+      this.brandTouch = false;
+      this.updateBrandPause();
+    }, 150);
   }
 
   onBrandKeydown(event: KeyboardEvent): void {
@@ -751,82 +776,115 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onBrandScroll(): void {
-    if (this.brandRaf) return;
-    this.brandRaf = requestAnimationFrame(() => {
-      this.brandRaf = 0;
-      const m = this.brandMetrics();
-      if (!m) return;
-      const rawIdx = m.el.scrollLeft / m.step;
-      const idx = Math.min(m.maxIndex, Math.max(0, Math.round(rawIdx)));
-      const progress = m.max > 0 ? Math.min(100, Math.max(0, (m.el.scrollLeft / m.max) * 100)) : 0;
-      if (Math.abs(rawIdx - idx) * m.step < 2 && idx !== this.brandIndex) this.brandIndex = idx;
-      if (Math.abs(progress - this.brandProgress) > 0.4) this.brandProgress = progress;
+    if (this.brandScrollRaf) return;
+    this.brandScrollRaf = requestAnimationFrame(() => {
+      this.brandScrollRaf = 0;
+      this.updateBrandButtons();
     });
   }
 
   nextBrand(): void {
-    const m = this.brandMetrics();
-    if (!m || m.max <= 0) return;
-    const next = this.brandIndex >= m.maxIndex ? 0 : this.brandIndex + 1;
-    this.brandIndex = next;
-    this.scrollBrandTo(Math.min(m.max, next * m.step));
+    this.scrollBrandBy(1);
   }
 
   prevBrand(): void {
-    const m = this.brandMetrics();
-    if (!m || m.max <= 0) return;
-    const prev = this.brandIndex <= 0 ? m.maxIndex : this.brandIndex - 1;
-    this.brandIndex = prev;
-    this.scrollBrandTo(Math.min(m.max, prev * m.step));
+    this.scrollBrandBy(-1);
   }
 
-  private scrollBrandTo(left: number): void {
+  private scrollBrandBy(direction: number): void {
     const el = this.brandTrack?.nativeElement;
     if (!el) return;
-    el.scrollTo({ left, behavior: this.prefersReducedMotion() ? 'auto' : 'smooth' });
-  }
-
-  private brandMetrics(): { el: HTMLElement; step: number; max: number; maxIndex: number } | null {
-    const el = this.brandTrack?.nativeElement;
-    if (!el) return null;
-    const first = el.querySelector('.brand-slide') as HTMLElement | null;
-    const step = first ? first.getBoundingClientRect().width : el.clientWidth;
-    if (!step) return null;
+    const slides = Array.from(el.querySelectorAll<HTMLElement>('.brand-slide'));
+    if (!slides.length) return;
     const max = Math.max(0, el.scrollWidth - el.clientWidth);
-    const perView = Math.max(1, Math.round(el.clientWidth / step));
-    const maxIndex = Math.max(0, this.brands.length - perView);
-    return { el, step, max, maxIndex };
-  }
-
-  private restartBrandTimer(): void {
-    this.stopBrandTimer();
-    if (this.prefersReducedMotion()) return;
-    this.brandTimer = setInterval(() => this.advanceBrands(), this.brandMs);
-  }
-
-  private stopBrandTimer(): void {
-    if (this.brandTimer) {
-      clearInterval(this.brandTimer);
-      this.brandTimer = null;
-    }
-  }
-
-  private syncBrandTimer(): void {
-    if (this.brandHover || this.brandFocus) {
-      this.stopBrandTimer();
+    if (max <= 0) return;
+    const step = slides.length > 1 ? slides[1].offsetLeft - slides[0].offsetLeft : slides[0].offsetWidth;
+    if (step <= 0) return;
+    const index = Math.round(el.scrollLeft / step);
+    const target = Math.max(0, Math.min(max, (index + direction) * step));
+    this.brandPos = target;
+    this.brandDir = direction < 0 ? -1 : 1;
+    if (this.prefersReducedMotion()) {
+      el.scrollLeft = target;
+      this.updateBrandButtons();
     } else {
-      this.restartBrandTimer();
+      el.scrollTo({ left: target, behavior: 'smooth' });
     }
   }
 
-  private advanceBrands(): void {
-    if (this.brandHover || this.brandFocus) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
-    const m = this.brandMetrics();
-    if (!m || m.max <= 0 || this.brands.length < 2) return;
-    const next = this.brandIndex >= m.maxIndex ? 0 : this.brandIndex + 1;
-    this.brandIndex = next;
-    this.scrollBrandTo(Math.min(m.max, next * m.step));
+  private startBrandAuto(): void {
+    this.stopBrandAuto();
+    const el = this.brandTrack?.nativeElement;
+    if (!el || typeof window === 'undefined') return;
+    const reduced = this.prefersReducedMotion();
+    el.style.scrollSnapType = reduced ? '' : 'none';
+    el.style.scrollBehavior = reduced ? '' : 'auto';
+    this.brandPos = el.scrollLeft;
+    this.brandDir = 1;
+    this.brandLastTs = 0;
+    this.brandPaused = !reduced && (this.brandHover || this.brandFocus || this.brandTouch || el.matches(':hover, :focus-within'));
+    this.updateBrandButtons();
+    if (reduced) return;
+
+    const tick = (ts: number) => {
+      this.brandRaf = requestAnimationFrame(tick);
+      if (this.brandPaused || document.hidden) {
+        this.brandLastTs = ts;
+        return;
+      }
+      const dt = this.brandLastTs ? Math.min(64, Math.max(0, ts - this.brandLastTs)) : 16;
+      this.brandLastTs = ts;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 1) return;
+      if (this.brandPos <= 0) this.brandDir = 1;
+      else if (this.brandPos >= max) this.brandDir = -1;
+      const next = this.brandPos + this.brandDir * this.brandSpeed * dt;
+      this.brandPos = Math.max(0, Math.min(max, next));
+      el.scrollLeft = this.brandPos;
+    };
+    this.brandRaf = requestAnimationFrame(tick);
+  }
+
+  private stopBrandAuto(): void {
+    if (this.brandRaf) {
+      cancelAnimationFrame(this.brandRaf);
+      this.brandRaf = 0;
+    }
+  }
+
+  private updateBrandPause(): void {
+    const el = this.brandTrack?.nativeElement;
+    if (!el || this.prefersReducedMotion()) return;
+    const paused = this.brandHover || this.brandFocus || this.brandTouch || el.matches(':hover, :focus-within');
+    if (paused === this.brandPaused) return;
+    this.brandPaused = paused;
+    if (paused) {
+      el.style.scrollBehavior = '';
+    } else {
+      el.style.scrollBehavior = 'auto';
+      this.brandPos = el.scrollLeft;
+      this.brandLastTs = 0;
+    }
+  }
+
+  private updateBrandButtons(): void {
+    const el = this.brandTrack?.nativeElement;
+    if (!el) return;
+    const max = Math.max(0, el.scrollWidth - el.clientWidth);
+    const left = el.scrollLeft;
+    const prev = left <= 1;
+    const next = max <= 1 || left >= max - 1;
+    if (this.brandPrevDisabled !== prev) this.brandPrevDisabled = prev;
+    if (this.brandNextDisabled !== next) this.brandNextDisabled = next;
+  }
+
+  @HostListener('window:resize')
+  onViewportResize(): void {
+    const el = this.brandTrack?.nativeElement;
+    if (!el) return;
+    const max = Math.max(0, el.scrollWidth - el.clientWidth);
+    if (this.brandPos > max) this.brandPos = max;
+    this.updateBrandButtons();
   }
 
   private prefersReducedMotion(): boolean {
@@ -938,22 +996,22 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.heroIndex = (this.heroIndex + 1) % count;
   }
 
-  selectStudio(index: number) {
-    const list = this.featured.slice(0, 4);
-    if (!list[index]) return;
-    this.studioIndex = index;
-    this.studioProduct = list[index];
-  }
-
   private loadProducts() {
-    const sub$ = this.shopService.getProducts().subscribe({
+    const token = ++this.categoryReq;
+    const sub$ = this.shopService.getProductsByType(0).subscribe({
       next: (res) => {
-        this.featured = (res?.result || []).slice(0, 8);
-        this.studioProduct = this.featured[0] || null;
-        this.studioIndex = 0;
-        this.loading = false;
+        const items = res?.result || [];
+        const count = res?.count ?? items.length;
+        this.categoryCache.set(0, { items, count });
+        if (token === this.categoryReq && this.categoryTypeId === 0) {
+          this.categoryProducts = items;
+          this.categoryCount = count;
+          this.categoryLoading = false;
+        }
       },
-      error: () => (this.loading = false)
+      error: () => {
+        if (token === this.categoryReq) this.categoryLoading = false;
+      }
     });
     this.subs.add(sub$);
     this.heroItems.forEach((item) => {
@@ -983,12 +1041,13 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
       next: (res) => {
         if (res?.length) {
           this.brands = res;
-          this.brandIndex = 0;
-          this.brandProgress = 0;
           setTimeout(() => {
             const el = this.brandTrack?.nativeElement;
             if (el) el.scrollLeft = 0;
-            this.onBrandScroll();
+            this.brandPos = 0;
+            this.brandDir = 1;
+            this.startBrandAuto();
+            this.updateBrandButtons();
           });
         }
       },

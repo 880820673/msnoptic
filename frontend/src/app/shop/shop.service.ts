@@ -31,6 +31,16 @@ export class ShopService {
     let params = this.generateShopParams();
     return this.http.get<IPagination<IProduct>>(this.backendUrl + '/products', { params });
   }
+  /** Category query with its own params so it never touches the shop page filters. */
+  getProductsByType(typeId = 0, pageSize = 50): Observable<IPagination<IProduct>> {
+    let params = new HttpParams()
+      .append('sort', 1)
+      .append('typeSort', 1)
+      .append('pageIndex', 1)
+      .append('pageSize', pageSize);
+    if (typeId > 0) params = params.append('typeId', typeId);
+    return this.http.get<IPagination<IProduct>>(this.backendUrl + '/products', { params });
+  }
   getProduct(id: number) {
     return this.http.get<IProduct>(`${this.backendUrl}/products/${id}`);
   }
