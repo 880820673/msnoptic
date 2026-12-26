@@ -1,5 +1,5 @@
-# Stops the local HTTPS front for the storefront (port 8443)
-$procs = Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -match 'https-server\.mjs' }
+﻿# Stops the local HTTPS front for the storefront (port 8443)
+$procs = Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -match 'https-server\.mjs' -and $_.CommandLine -notmatch '--http' }
 if (-not $procs) {
     Write-Host 'HTTPS server for MsnOptic is not running.'
     exit 0

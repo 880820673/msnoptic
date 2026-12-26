@@ -1,7 +1,8 @@
-// Local HTTPS front for the storefront (port 8443).
+// Local front for the storefront: HTTPS on 8443 (default) and plain HTTP on 8085 (--http).
 // Browsers only allow camera access (getUserMedia) on secure origins, so phones on the LAN
-// need HTTPS. This server serves the same static build as IIS Express and reverse-proxies
+// need HTTPS. This server serves the deployed static build (deploy/iis) and reverse-proxies
 // /api and /images to the backend on 127.0.0.1:9001, rewriting absolute backend URLs.
+// The production build uses same-origin relative /api URLs, so plain HTTP also needs this proxy.
 import https from 'node:https';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -9,7 +10,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.MSN_HTTPS_PORT || 8443);
+const HTTP_ONLY = process.argv.includes('--http') || process.env.MSN_HTTP === '1';
+const PROTOCOL = HTTP_ONLY ? 'http' : 'https';
+const PORT = Number(
+  process.env.MSN_PORT || (HTTP_ONLY ? process.env.MSN_HTTP_PORT || 8085 : process.env.MSN_HTTPS_PORT || 8443)
+);
 const ROOT = path.join(here, 'iis');
 const CERTS = path.join(here, 'certs');
 const BACKEND_HOST = '127.0.0.1';
@@ -66,7 +71,7 @@ function proxyToBackend(req, res, externalOrigin) {
   const isApi = req.url.startsWith('/api');
   const headers = { ...req.headers, host: `${BACKEND_HOST}:${BACKEND_PORT}` };
   delete headers['accept-encoding'];
-  if (req.headers['x-forwarded-proto'] === undefined) headers['x-forwarded-proto'] = 'https';
+  headers['x-forwarded-proto'] = PROTOCOL;
   headers['x-forwarded-host'] = req.headers.host || '';
 
   const upstream = http.request(
@@ -126,14 +131,14 @@ function serveFile(res, file, req) {
 function handler(req, res) {
   let pathname;
   try {
-    pathname = decodeURIComponent(new URL(req.url, 'https://local').pathname);
+    pathname = decodeURIComponent(new URL(req.url, `${PROTOCOL}://local`).pathname);
   } catch {
     res.writeHead(400);
     res.end('Bad request');
     return;
   }
 
-  const externalOrigin = `https://${req.headers.host || 'localhost:' + PORT}`;
+  const externalOrigin = `${PROTOCOL}://${req.headers.host || 'localhost:' + PORT}`;
 
   if (pathname === '/msn-optic-ca.crt' || pathname === '/msn-optic-ca.pem') {
     const body = readCert('ca.crt');
@@ -176,11 +181,13 @@ function handler(req, res) {
   res.end('Not found');
 }
 
-const server = https.createServer({ key: readCert('server.key'), cert: readCert('server.crt') }, handler);
+const server = HTTP_ONLY
+  ? http.createServer(handler)
+  : https.createServer({ key: readCert('server.key'), cert: readCert('server.crt') }, handler);
 server.on('error', (err) => {
-  console.error('HTTPS server error:', err.message);
+  console.error(`${PROTOCOL.toUpperCase()} server error:`, err.message);
   process.exit(1);
 });
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`MSN OPTIC HTTPS server listening on https://0.0.0.0:${PORT} (serving ${ROOT})`);
+  console.log(`MSN OPTIC ${PROTOCOL.toUpperCase()} server listening on ${PROTOCOL}://0.0.0.0:${PORT} (serving ${ROOT})`);
 });

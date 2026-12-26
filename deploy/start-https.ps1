@@ -1,7 +1,7 @@
-# Starts the local HTTPS front for the storefront (port 8443) so phones on the LAN can use the camera.
+﻿# Starts the local HTTPS front for the storefront (port 8443) so phones on the LAN can use the camera.
 $script = Join-Path $PSScriptRoot 'https-server.mjs'
 $port = 8443
-$existing = Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -match 'https-server\.mjs' }
+$existing = Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -match 'https-server\.mjs' -and $_.CommandLine -notmatch '--http' }
 if ($existing) {
     Write-Host "HTTPS server is already running on port $port (PID $($existing.ProcessId))."
     exit 0
